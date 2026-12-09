@@ -1,0 +1,696 @@
+/* Flair, interface : état, routage par hash, rendu de tous les écrans, événements. */
+(function () {
+  'use strict';
+  var F = window.Flair || {};
+  var E = F.engine, D = F.data;
+  var $view = document.getElementById('view');
+  var $root = document.getElementById('sheet-root');
+  var $sheet = document.getElementById('sheet');
+  var $sbody = document.getElementById('sheet-body');
+  var $toasts = document.getElementById('toasts');
+  var ROUTES = ['pour-toi', 'noter', 'chercher', 'liste', 'profil'];
+  var FALLBACK = { titles: (F.SEED || []).slice(), settings: { plateformes: [], strict: true, token: '' }, dbState: 'off', sampleState: 'off', busy: null };
+
+  var S = {
+    route: 'pour-toi', type: 'tout', mine: false, focus: null, tok: '', tokErr: null, connecting: false, editTok: false, tmdbRes: null, tmdbQ: '',
+    q: '', searched: '', local: [], found: null, foundErr: null, extra: {},
+    seg: 'a_voir', ltype: 'tout', lq: '',
+    sheetId: null, err: {}, busy: null, model: null, ev: null, sig: null,
+    ratedPending: false, exportText: null, impText: '', prevFocus: null
+  };
+  var memoP = {}, timer = null;
+
+  /* ---------- utilitaires ---------- */
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ds() { return (D && D.state) || FALLBACK; }
+  function titles() { return (ds().titles || []).filter(function (t) { return t && t.statut !== 'retire'; }); }
+  function settings() { var s = ds().settings || {}; return { plateformes: s.plateformes || [], strict: s.strict !== false }; }
+  function byId(id) { var a = titles(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function find(id) { return byId(id) || S.extra[id] || null; }
+  function fr1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
+  function pct(x) { return Math.round(x * 100) + ' %'; }
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function kind(t) { return t.type === 'serie' ? 'Série' : 'Film'; }
+  function busy() { return ds().busy || S.busy; }
+  function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function P(t) { var k = t.id + '|' + (t.maj || 0); if (!memoP[k]) memoP[k] = E.predict(S.model, t); return memoP[k]; }
+  function ownNote(t) {
+    if (!E.isRated(t)) return null;
+    var g = E.target(t); return g ? g.y : null;
+  }
+  function toast(msg, isErr) {
+    var d = document.createElement('div'); d.className = 'toast' + (isErr ? ' err' : ''); d.textContent = msg;
+    $toasts.appendChild(d); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, isErr ? 4500 : 2600);
+  }
+  function errMsg(e) {
+    var c = e && e.code;
+    if (c === 'cancelled') return null;
+    if (c === 'bad_token') return "Ce jeton n'est pas accepté par TMDB. Copie le « Jeton d'accès en lecture à l'API », la longue clé qui commence par eyJ.";
+    if (c === 'network') return 'TMDB ne répond pas. Vérifie ta connexion.';
+    if (c === 'rate_limited') return 'TMDB demande de ralentir. Attends une minute, puis réessaie.';
+    return "TMDB n'a pas pu répondre" + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : '') + '. Réessaie dans un instant.';
+  }
+  var UNAVAILABLE = 'TMDB n’est pas connecté : les recommandations existantes et tes notes restent utilisables.';
+  function safeUrl(u) { return typeof u === 'string' && /^https:\/\//i.test(u) ? u : null; }
+
+  /* ---------- affiches générées ---------- */
+  var HUES = { eni: [196, 62], emp: [352, 66], ruse: [30, 52], com: [24, 82], ado: [268, 48], act: [214, 10] };
+  var posterMemo = {};
+  function hsl(h, s, l, a) { return 'hsla(' + Math.round(h) + ',' + Math.round(s) + '%,' + Math.round(l) + '%,' + (a == null ? 1 : a) + ')'; }
+  function wrapTitle(title) {
+    var words = String(title || '').toUpperCase().split(/\s+/).filter(Boolean);
+    var sizes = [58, 50, 44, 38, 32, 28, 24];
+    for (var s = 0; s < sizes.length; s++) {
+      var fs = sizes[s], max = Math.floor(168 / (0.56 * fs)), lines = [], cur = '', ok = true;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i];
+        if (w.length > max) { ok = false; break; }
+        if (!cur) cur = w; else if ((cur + ' ' + w).length <= max) cur += ' ' + w; else { lines.push(cur); cur = w; }
+      }
+      if (cur) lines.push(cur);
+      if (ok && lines.length <= 4) return { fs: fs, lines: lines };
+    }
+    var fs2 = 24, mx = Math.floor(168 / (0.56 * fs2)), ls = [], c = '';
+    words.forEach(function (w) { if (w.length > mx) w = w.slice(0, mx - 1) + '…'; if (!c) c = w; else if ((c + ' ' + w).length <= mx) c += ' ' + w; else { ls.push(c); c = w; } });
+    if (c) ls.push(c);
+    if (ls.length > 4) { ls = ls.slice(0, 4); ls[3] = ls[3].slice(0, mx - 1) + '…'; }
+    return { fs: fs2, lines: ls };
+  }
+  function dominant(t) {
+    var order = ['eni', 'emp', 'ruse', 'com', 'ado', 'act'], best = null, bv = 0;
+    order.forEach(function (k) { var v = E.tv(t, k); if (v > bv) { bv = v; best = k; } });
+    return best;
+  }
+  function motif(dom, h, s, id, hv) {
+    var m = hsl(h, Math.min(80, s + 10), 78, 1), o = '';
+    var i, j;
+    if (dom === 'eni') {
+      for (i = 0; i < 9; i++) o += '<circle cx="' + (100 + i * 1.6) + '" cy="' + (112 - i * 1.2) + '" r="' + (12 + i * 13) + '" fill="none" stroke="' + m + '" stroke-width="' + (1.4 + (i % 3) * 0.8) + '" opacity="' + (0.62 - i * 0.05).toFixed(2) + '"/>';
+    } else if (dom === 'ruse') {
+      o += '<g transform="rotate(45 100 112)">';
+      for (i = 0; i < 9; i++) for (j = 0; j < 9; j++) if ((i + j) % 2 === 0) o += '<rect x="' + (-12 + i * 28) + '" y="' + (-24 + j * 28) + '" width="28" height="28" fill="' + m + '" opacity=".16"/>';
+      o += '</g><circle cx="100" cy="112" r="26" fill="none" stroke="' + m + '" stroke-width="2" opacity=".6"/>';
+    } else if (dom === 'emp') {
+      for (i = 0; i < 7; i++) { var w = 176 - i * 25, h2 = w * 1.18; o += '<rect x="' + (100 - w / 2) + '" y="' + (128 - h2 / 2) + '" width="' + w + '" height="' + h2 + '" fill="none" stroke="' + m + '" stroke-width="2" opacity="' + (0.2 + i * 0.07).toFixed(2) + '"/>'; }
+      o += '<rect x="90" y="112" width="20" height="24" fill="' + m + '" opacity=".5"/>';
+    } else if (dom === 'com') {
+      for (i = 0; i < 7; i++) for (j = 0; j < 6; j++) { var r = 4 + ((hv >> (i + j)) & 7) * 1.1 + j * 0.9; o += '<circle cx="' + (18 + i * 27) + '" cy="' + (30 + j * 28) + '" r="' + r.toFixed(1) + '" fill="' + m + '" opacity="' + (0.16 + ((i * j) % 3) * 0.07).toFixed(2) + '"/>'; }
+    } else if (dom === 'ado') {
+      o += '<mask id="m' + id + '"><rect width="200" height="300" fill="#fff"/><circle cx="148" cy="84" r="52" fill="#000"/></mask>';
+      o += '<circle cx="114" cy="104" r="64" fill="' + m + '" opacity=".78" mask="url(#m' + id + ')"/>';
+      [[36, 52, 2.4], [60, 30, 1.8], [168, 156, 2.2], [24, 130, 1.6], [150, 40, 2.4]].forEach(function (s2) { o += '<circle cx="' + s2[0] + '" cy="' + s2[1] + '" r="' + s2[2] + '" fill="#fff" opacity=".8"/>'; });
+    } else if (dom === 'act') {
+      o += '<g transform="rotate(-26 100 120)">';
+      for (i = 0; i < 10; i++) { var y = 10 + i * 24 + ((hv >> i) & 5), sw = 3 + ((i * 7 + hv) % 5) * 3; o += '<rect x="' + (-60 + ((i * 37) % 50)) + '" y="' + y + '" width="' + (180 + ((i * 53 + hv) % 90)) + '" height="' + sw + '" fill="' + m + '" opacity="' + (0.16 + (i % 4) * 0.07).toFixed(2) + '"/>'; }
+      o += '</g>';
+    } else {
+      for (i = 0; i < 12; i++) o += '<rect x="' + (12 + i * 15) + '" y="' + (40 + ((hv >> i) & 7) * 6) + '" width="5" height="' + (80 + ((hv >> (i + 3)) & 7) * 16) + '" fill="' + m + '" opacity=".2"/>';
+    }
+    return o;
+  }
+  function posterSvg(t) {
+    var key = t.id + '|' + t.titre + '|' + t.annee + '|' + t.type + '|' + JSON.stringify(t.t || {});
+    if (posterMemo[key]) return posterMemo[key];
+    var hv = hash(t.id || t.titre), dom = dominant(t);
+    var base = dom ? HUES[dom] : [hv % 360, 40];
+    var h = base[0] + ((hv % 17) - 8), s = base[1], id = 'p' + hv.toString(36);
+    var w = wrapTitle(t.titre), lh = w.fs * 0.94, y0 = 254 - (w.lines.length - 1) * lh;
+    var txt = w.lines.map(function (l, i) { return '<tspan x="16" y="' + (y0 + i * lh).toFixed(1) + '">' + esc(l) + '</tspan>'; }).join('');
+    var sat = dom === 'com' ? 80 : s;
+    var svg = '<svg class="poster" viewBox="0 0 200 300" role="img" aria-label="Affiche de ' + esc(t.titre) + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="g' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + hsl(h, sat, dom === 'com' ? 40 : 33) + '"/><stop offset="1" stop-color="' + hsl(h + 14, Math.min(100, sat + 6), dom === 'com' ? 14 : 9) + '"/></linearGradient>' +
+      '<linearGradient id="b' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></linearGradient>' +
+      '<radialGradient id="s' + id + '" cx=".3" cy=".05" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      '<clipPath id="c' + id + '"><rect width="200" height="300" rx="10"/></clipPath></defs>' +
+      '<g clip-path="url(#c' + id + ')"><rect width="200" height="300" fill="url(#g' + id + ')"/>' + motif(dom, h, sat, id, hv) +
+      '<rect width="200" height="300" fill="url(#s' + id + ')"/><rect y="110" width="200" height="190" fill="url(#b' + id + ')"/>' +
+      '<rect x="16" y="266" width="28" height="2.5" fill="' + hsl(h, 80, 80, 0.9) + '"/>' +
+      '<text style="font-family:\'Big Shoulders Display\',Oswald,\'Arial Narrow\',Impact,sans-serif;font-weight:900" font-size="' + w.fs + '" fill="#fff" letter-spacing=".5">' + txt + '</text>' +
+      '<text x="16" y="287" font-size="17" font-weight="700" fill="#fff" fill-opacity=".78" style="font-family:Manrope,system-ui,sans-serif">' + esc(t.annee || '') + ' · ' + kind(t) + '</text>' +
+      '<rect x="2.5" y="2.5" width="195" height="295" rx="8" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.5"/></g></svg>';
+    posterMemo[key] = svg;
+    return svg;
+  }
+
+  var fbMap = {};
+  function poster(t) {
+    var u = safeUrl(t.poster);
+    if (!u) return posterSvg(t);
+    var k = String(t.id || t.titre);
+    fbMap[k] = t;
+    return '<img class="poster poster-img" loading="lazy" decoding="async" src="' + esc(u) + '" alt="Affiche de ' + esc(t.titre) + '" data-fb="' + esc(k) + '">';
+  }
+
+  /* ---------- briques ---------- */
+  function ring(val, frac, cls, label) {
+    var size = 100, r = 44, C = 2 * Math.PI * r, f = clamp(frac, 0, 1);
+    return '<span class="ring ' + (cls || '') + '" role="img" aria-label="' + esc(label) + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rk" cx="50" cy="50" r="' + r + '" stroke-width="8"/><circle class="rf" cx="50" cy="50" r="' + r + '" stroke-width="8" stroke-dasharray="' + (f * C).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + esc(val) + '</b></span>';
+  }
+  function predRing(p, cls) { return ring(fr1(p.m), p.pLove, cls, 'Note prévue ' + fr1(p.m) + ' sur 10, ' + pct(p.pLove) + " de chances d'adorer"); }
+  function dbar(v, scale, lo, hi) {
+    var w = Math.min(50, Math.abs(v) / scale * 50), left = v >= 0 ? 50 : 50 - w;
+    var h = '<span class="dbar"><i class="dz"></i><i class="db ' + (v >= 0 ? 'pos' : 'neg') + '" style="left:' + left.toFixed(1) + '%;width:' + w.toFixed(1) + '%"></i>';
+    if (lo != null) { var a = 50 + clamp(lo / scale * 50, -50, 50), b = 50 + clamp(hi / scale * 50, -50, 50); h += '<i class="dw" style="left:' + a.toFixed(1) + '%;width:' + (b - a).toFixed(1) + '%"></i>'; }
+    return h + '</span>';
+  }
+  function sgn(v) { return (v >= 0 ? '+' : '−') + fr1(Math.abs(v)); }
+  function meta(t) { return esc(t.annee) + ' · ' + kind(t) + (t.pays ? ' · ' + esc(t.pays) : ''); }
+  function tagsFor(t, slot) {
+    var h = '';
+    if (slot === 'pari') h += '<span class="tag tag-pari">Pari</span>';
+    else if (S.model && t.statut !== 'vu' && E.predict(S.model, t).sure) h += '<span class="tag tag-sur">Sûr à 95 %</span>';
+    if (t.statut === 'a_voir') h += '<span class="tag">À voir</span>';
+    return h ? '<span class="tags">' + h + '</span>' : '';
+  }
+  /* Résumé court, coupé à quelques lignes ; le texte complet est dans la fiche. */
+  function resumeP(t, cls) { return t.resume ? '<p class="' + cls + '">' + esc(t.resume) + '</p>' : ''; }
+  function card(t, p, slot) {
+    return '<article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + tagsFor(t, slot) +
+      predRing(p) + '</div><div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' +
+      '<div class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '">' + pct(p.pLove) + " de chances d'adorer</div>" + resumeP(t, 'cr') + '</div></article>';
+  }
+  function rail(id, label, items) {
+    var chev = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>'; };
+    return '<div class="rail"><button class="rail-btn prev" type="button" data-act="rail" data-dir="-1" aria-label="Précédents : ' + esc(label) + '" tabindex="-1">' + chev(-1) + '</button>' +
+      '<div class="track" data-row="' + esc(id) + '" role="list" aria-label="' + esc(label) + '">' + items.map(function (x) { return '<div role="listitem">' + card(x.t, x.p, x.slot) + '</div>'; }).join('') + '</div>' +
+      '<button class="rail-btn next" type="button" data-act="rail" data-dir="1" aria-label="Suivants : ' + esc(label) + '" tabindex="-1">' + chev(1) + '</button></div>';
+  }
+  function banner(msg, key) { return '<div class="banner" role="alert"><span>' + esc(msg) + '</span><button type="button" data-act="dismiss" data-v="' + esc(key) + '" aria-label="Fermer ce message">Fermer</button></div>'; }
+  var BUSY_TXT = { discover: 'Je cherche de nouveaux titres pour toi sur TMDB…', identify: 'Je cherche ce titre sur TMDB…', search: 'Je cherche sur TMDB…', toRate: 'Je cherche des titres que tu as sans doute vus…', link: 'Je relie ta base à TMDB' };
+  function loader(kindName) {
+    var b = busy(); if (!b || b.kind !== kindName) return '';
+    var prog = '', hasP = b.total > 0;
+    if (hasP) {
+      var lab = (kindName === 'link' ? 'Je relie ta base à TMDB : ' : 'Avancement : ') + (b.done || 0) + ' / ' + b.total;
+      prog = '<div class="prog" role="progressbar" aria-label="' + esc(lab) + '" aria-valuemin="0" aria-valuemax="' + (+b.total) + '" aria-valuenow="' + (+b.done || 0) + '"><i style="width:' + Math.round(clamp((b.done || 0) / b.total, 0, 1) * 100) + '%"></i></div>';
+    }
+    var txt = hasP && kindName === 'link' ? 'Je relie ta base à TMDB : ' + (b.done || 0) + ' / ' + b.total : (BUSY_TXT[kindName] || 'Je travaille…') + (hasP ? ' ' + (b.done || 0) + ' / ' + b.total : '');
+    return '<div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow"><div>' + esc(txt) + '</div>' + prog + (kindName === 'link' ? '<div class="muted small">Une seule fois, quelques secondes.</div>' : '') + '</div><b data-since="' + (b.since || Date.now()) + '">0 s</b>' + (kindName === 'link' ? '' : '<button class="btn btn-s" type="button" data-act="cancel">Annuler</button>') + '</div>';
+  }
+  function head(title, lead) { return '<h1>' + esc(title) + '</h1><p class="lead">' + lead + '</p>'; }
+  function sampleOn() { return ds().sampleState === 'on'; }
+  function claudeNote() { return ds().sampleState === 'off' || !D ? '<p class="muted small">' + esc(UNAVAILABLE) + ' <a href="#pour-toi">Connecter TMDB</a></p>' : ''; }
+  var ATTR = '<p class="muted small">Ce produit utilise l’API <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> mais n’est ni approuvé ni certifié par TMDB.<br>Disponibilités : <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener">JustWatch</a></p>';
+  var FOCI = [[null, 'Tout'], ['eni', 'Énigme'], ['ruse', 'Ruse'], ['emp', 'Emprise'], ['com', 'Comédie chaleureuse'], ['ado', 'Surnaturel'], ['nouveau', 'Nouveautés']];
+  function viewConnect() {
+    var h = '<h1>Connecter TMDB</h1><p class="lead">Flair va chercher affiches, plateformes et recommandations sur TMDB. Il te faut un jeton gratuit, à créer une seule fois (2 minutes).</p>';
+    h += '<ol class="steps"><li><span class="n">1</span><div><b>Crée un compte TMDB</b><br><a class="btn btn-s" href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">Créer un compte</a></div></li>' +
+      '<li><span class="n">2</span><div><b>Demande une clé API</b> (usage personnel) dans les réglages.<br><a class="btn btn-s" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Ouvrir la page API</a></div></li>' +
+      '<li><span class="n">3</span><div><b>Copie le « Jeton d’accès en lecture à l’API »</b>, la longue clé qui commence par eyJ, et colle-le ici.</div></li></ol>';
+    h += '<form class="panel row-form" data-form="connect"><div class="field"><label for="tok">Jeton TMDB</label><input type="password" id="tok" data-bind="tok" value="' + esc(S.tok) + '" placeholder="eyJ…" autocomplete="off" autocapitalize="off" spellcheck="false"></div><button class="btn btn-p" type="submit"' + (S.connecting ? ' disabled' : '') + '>' + (S.connecting ? 'Vérification…' : 'Connecter') + '</button></form>';
+    if (S.tokErr) h += '<div class="banner" role="alert" style="margin-top:12px"><span>' + esc(S.tokErr) + '</span></div>';
+    h += '<p class="muted small" style="margin-top:12px">Le jeton reste dans ce navigateur. Tu peux déjà explorer tes notes dans les autres onglets.</p>' + ATTR;
+    return h;
+  }
+  function posterThumb(r) {
+    var u = safeUrl(r.poster);
+    return u ? '<img class="poster poster-img" loading="lazy" src="' + esc(u) + '" alt="Affiche de ' + esc(r.titre) + '" data-fb="' + esc('x:' + (r.tmdb ? r.tmdb.media + r.tmdb.id : r.titre)) + '">' : posterSvg(r);
+  }
+
+
+  /* ---------- Pour toi ---------- */
+  function planCard() {
+    var list = E.planner(S.model, titles(), settings().plateformes);
+    if (!list.length) return '<section class="panel plan" aria-labelledby="plan-h"><h2 id="plan-h">Abonnement du mois</h2><p class="muted" style="margin:0">Pas encore assez de titres à 7,5 ou plus sur une plateforme. Trouve de nouveaux titres ou note quelques candidats pour que le calcul ait de quoi comparer.</p></section>';
+    var top = list[0];
+    return '<section class="panel plan" aria-labelledby="plan-h"><h2 id="plan-h">Abonnement du mois</h2><div class="plan-top"><div class="plan-name">' + esc(top.plateforme) + '</div><div><b>' + top.n + ' titre' + (top.n > 1 ? 's' : '') + '</b> à 7,5 ou plus, environ <b>' + top.heures + ' h</b> de visionnage.<br><span class="muted small">' + (top.abonne ? 'Tu es déjà abonné : garde-le.' : "Tu n'y es pas abonné : c'est la meilleure valeur pour un mois.") + '</span></div></div>' +
+      '<div class="plan-list">' + list.slice(0, 5).map(function (e) { return '<div class="plan-item' + (e.abonne ? ' on' : '') + '"><b>' + esc(e.plateforme) + '</b>' + e.n + ' titre' + (e.n > 1 ? 's' : '') + ' · ' + e.heures + ' h' + (e.abonne ? ' · abonné' : '') + '</div>'; }).join('') + '</div>' +
+      '<div><a class="btn btn-s" href="#liste" data-act="goplan">Voir le détail dans Ma liste</a></div></section>';
+  }
+  function homeRows() {
+    var st = settings(), opts = { type: S.type === 'tout' ? undefined : S.type, platforms: S.mine ? st.plateformes : null };
+    var rows = E.rows(S.model, titles(), opts);
+    if (!st.strict) {
+      var pool = titles().filter(function (t) { return t.statut === 'candidat' || t.statut === 'a_voir'; });
+      if (opts.type) pool = pool.filter(function (t) { return t.type === opts.type; });
+      if (opts.platforms && opts.platforms.length) pool = pool.filter(function (t) { return (t.plateformes || []).some(function (p) { return opts.platforms.indexOf(p) >= 0; }); });
+      var items = E.rank(S.model, pool, { n: 15, strict: false });
+      rows = rows.filter(function (r) { return r.id !== 'chances'; });
+      if (items.length) rows.unshift({ id: 'chances', titre: 'Tes meilleures chances', sous: 'Grille souple : les pièges connus ne sont pas écartés.', items: items });
+    }
+    return rows;
+  }
+  function viewPourToi() {
+    if (D && ds().sampleState === 'off') return viewConnect();
+    var st = settings(), h = head('Pour toi', 'Chaque titre porte la note que Flair prévoit. Le badge « Sûr à 95 % » marque ceux où il ne se trompe presque jamais.');
+    if (S.err.discover) h += banner(S.err.discover, 'discover');
+    h += loader('link');
+    h += '<div class="chips" role="group" aria-label="Type de titre">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="type" data-v="' + x[0] + '" aria-pressed="' + (S.type === x[0]) + '">' + x[1] + '</button>'; }).join('') +
+      '<button class="chip" type="button" data-act="mine" aria-pressed="' + S.mine + '">Sur mes plateformes</button></div>';
+    if (S.mine && !st.plateformes.length) h += '<p class="muted small" style="margin-top:10px">Tu n’as choisi aucune plateforme : <a href="#profil">choisis-les dans ton profil</a>.</p>';
+    var b = busy(), rows = homeRows();
+    var secRow = function (r) { return '<section class="sec" aria-label="' + esc(r.titre) + '"><div class="sec-h"><h2>' + esc(r.titre) + '</h2><p>' + esc(r.sous) + '</p></div>' + rail(r.id, r.titre, r.items) + '</section>'; };
+    var form = '<form class="panel" data-form="discover" style="margin:16px 0 0"><div class="lbl" style="margin-top:0" id="foc-l">Envie du moment</div><div class="chips" role="group" aria-labelledby="foc-l" style="margin-bottom:12px">' +
+      FOCI.map(function (x) { return '<button class="chip" type="button" data-act="focus" data-v="' + (x[0] || '') + '" aria-pressed="' + (S.focus === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
+      '<button class="btn btn-p" type="submit"' + (b || !sampleOn() ? ' disabled' : '') + '>Trouver de nouveaux titres</button></form>' + loader('discover');
+    if (!sampleOn()) form += '<div style="margin-top:8px">' + (ds().sampleState === 'loading' && D ? '<p class="muted small">Connexion à TMDB…</p>' : claudeNote()) + '</div>';
+    if (rows.length) h += secRow(rows[0]) + form + '<div class="sec">' + planCard() + '</div>';
+    else h += form + '<div class="sec">' + planCard() + '</div>';
+    if (!rows.length) h += '<div class="empty"><h3>Aucune recommandation pour l’instant</h3><p>Il n’y a pas de titre à proposer' + (S.mine || S.type !== 'tout' ? ' avec ces filtres' : ' : tu as tout noté ou écarté') + '. Cherche de nouveaux titres sur TMDB, ils apparaîtront ici avec leur note prévue.</p></div>';
+    rows.slice(1).forEach(function (r) { h += secRow(r); });
+    return h;
+  }
+
+  /* ---------- Noter ---------- */
+  function viewNoter() {
+    var ev = S.ev, all = titles(), cand = all.filter(function (t) { return t.statut === 'candidat'; });
+    var first = cand.filter(function (t) { return t.aNoter; }), q = E.queue(S.model, all, 12), seen = {}, list = [];
+    first.concat(q).forEach(function (t) { if (!seen[t.id] && list.length < 12) { seen[t.id] = 1; list.push(t); } });
+    var b = busy();
+    var h = head('Noter', 'Note ce que tu as déjà vu : ce sont les titres dont ta note apprend le plus au modèle.');
+    h += '<div class="counter"><div><b>' + ev.n + '</b><span> notes</span></div><div><b>' + (ev.n ? Math.round(ev.acc * 100) + ' %' : '–') + '</b><span> de justesse sur tous les titres</span></div>' + (ev.accSure != null ? '<div><b>' + Math.round(ev.accSure * 100) + ' %</b><span> quand Flair est sûr</span></div>' : '') + '</div>';
+    if (S.err.toRate) h += banner(S.err.toRate, 'toRate');
+    h += loader('toRate');
+    if (!list.length) h += '<div class="empty"><h3>Plus rien à noter pour l’instant</h3><p>Aucun candidat n’attend ta note. Cherche d’autres titres très connus que tu as sans doute vus.</p></div>';
+    else h += '<div class="grid">' + list.map(function (t) { return tile(t); }).join('') + '</div>';
+    h += '<div style="margin-top:20px"><button class="btn btn-p" type="button" data-act="toRate"' + (b || !sampleOn() ? ' disabled' : '') + '>D’autres titres à noter</button>' + (sampleOn() ? '' : '<div style="margin-top:8px">' + claudeNote() + '</div>') + '</div>';
+    return h;
+  }
+  function tile(t) {
+    var p = P(t), id = esc(t.id);
+    var cls = [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+    return '<article class="tile"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + id + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button></div><div><button class="tt" type="button" data-act="open" data-id="' + id + '">' + esc(t.titre) + '</button><div class="cm" style="color:var(--mu);font-size:13px">' + meta(t) + '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-top:8px">' + predRing(p) + '<span class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '" style="margin:0">Prévu ' + fr1(p.m) + '<br>' + pct(p.pLove) + '</span></div>' + resumeP(t, 'cr cr4') + '</div>' +
+      '<div class="acts" role="group" aria-label="Ta note pour ' + esc(t.titre) + '">' + cls + '</div><div class="acts2"><button class="cls" type="button" data-act="status" data-id="' + id + '" data-v="passe">Pas vu</button><button class="cls" type="button" data-act="status" data-id="' + id + '" data-v="a_voir">À voir</button></div></article>';
+  }
+
+  /* ---------- Chercher ---------- */
+  function lrow(t, opts) {
+    opts = opts || {};
+    var own = ownNote(t), p = P(t), id = esc(t.id), right;
+    if (own != null) right = ring(fr1(own), own / 10, 'own', 'Ta note ' + fr1(own) + ' sur 10') + '<span>' + esc(t.statut === 'abandon' ? 'Abandonné' : E.classLabel(own)) + '</span>';
+    else right = predRing(p) + '<span>' + pct(p.pLove) + '</span>';
+    return '<div class="lrow"><button class="pbtn" type="button" data-act="open" data-id="' + id + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button><div><button class="tt" type="button" data-act="open" data-id="' + id + '">' + esc(t.titre) + '</button><div class="muted small">' + meta(t) + '</div>' +
+      (opts.sub ? '<div class="muted small">' + opts.sub + '</div>' : '') + resumeP(t, 'cr cr2') + (opts.extra || '') + '</div><div class="lright">' + right + '</div></div>';
+  }
+  function viewChercher() {
+    var b = busy();
+    var h = head('Vais-je aimer ?', 'Tape un titre : Flair te dit ce que tu en penseras, et pourquoi.');
+    h += '<form class="panel row-form" data-form="search"><div class="field"><label for="q">Titre d’un film ou d’une série</label><input type="search" id="q" data-bind="q" value="' + esc(S.q) + '" placeholder="Ex. Severance, Gone Girl…" autocomplete="off"></div><button class="btn btn-p" type="submit">Vais-je aimer ?</button></form>';
+    if (S.searched) {
+      h += '<section class="sec" aria-label="Résultats"><div class="sec-h"><h2>Dans ta base</h2><p>' + S.local.length + ' résultat' + (S.local.length > 1 ? 's' : '') + ' pour « ' + esc(S.searched) + ' »</p></div>';
+      h += S.local.length ? '<div>' + S.local.map(function (t) { return lrow(t); }).join('') + '</div>' : '<p class="muted">Aucun titre connu ne correspond.</p>';
+      h += '<div style="margin-top:16px">' + (sampleOn() ? '<button class="btn btn-p" type="button" data-act="tmdbsearch"' + (b ? ' disabled' : '') + '>Chercher sur TMDB : « ' + esc(S.searched) + ' »</button>' : claudeNote()) + '</div></section>';
+      h += loader('search');
+      if (S.tmdbRes && S.tmdbQ === S.searched) {
+        h += '<section class="sec" aria-label="Résultats TMDB"><div class="sec-h"><h2>Sur TMDB</h2><p>' + S.tmdbRes.length + ' résultat' + (S.tmdbRes.length > 1 ? 's' : '') + '</p></div>';
+        h += S.tmdbRes.length ? S.tmdbRes.map(function (r, i) {
+          var known = r.connu || r.known || r.deja || (D && D.findKnown && D.findKnown(r));
+          return '<div class="lrow tm"><button class="pbtn" type="button" data-act="pick" data-v="' + i + '" aria-label="Voir la prédiction : ' + esc(r.titre) + '">' + posterThumb(r) + '</button><div><button class="tt" type="button" data-act="pick" data-v="' + i + '">' + esc(r.titre) + '</button><div class="muted small">' + esc(r.annee || '') + ' · ' + kind(r) + '</div>' + (known ? '<div class="small good">déjà dans ta base</div>' : '') + '</div><div class="lright"><button class="btn btn-s" type="button" data-act="pick" data-v="' + i + '"' + (b ? ' disabled' : '') + '>Prédire</button></div></div>';
+        }).join('') : '<p class="muted">TMDB ne connaît pas ce titre. Vérifie l’orthographe.</p>';
+        h += '</section>';
+      }
+    } else {
+      h += '<div class="empty" style="margin-top:20px"><h3>Cherche un titre</h3><p>Flair regarde d’abord les titres déjà connus, puis peut chercher sur TMDB.</p></div>';
+    }
+    h += loader('identify');
+    if (S.err.search) h += banner(S.err.search, 'search');
+    if (S.err.identify) h += banner(S.err.identify, 'identify');
+    if (S.foundErr) h += '<div class="banner info" role="status"><span>' + esc(S.foundErr) + '</span></div>';
+    var f = S.found && find(S.found);
+    if (f) h += '<section class="sec panel" aria-label="Résultat"><div class="res-h">Le résultat</div>' + detail(f) + '</section>';
+    return h;
+  }
+
+  /* ---------- Ma liste ---------- */
+  var SEGS = [['a_voir', 'À voir'], ['vu', 'Vus'], ['abandon', 'Abandonnés'], ['ecarte', 'Écartés']];
+  function inSeg(t, k) { return k === 'ecarte' ? (t.statut === 'refuse' || t.statut === 'passe') : t.statut === k; }
+  function viewListe() {
+    var all = titles(), nq = E.norm(S.lq);
+    var h = head('Ma liste', 'Tout ce que tu as mis de côté, noté ou écarté.');
+    h += '<div class="seg" role="group" aria-label="Segments">' + SEGS.map(function (s) { var n = all.filter(function (t) { return inSeg(t, s[0]); }).length; return '<button class="chip" type="button" data-act="seg" data-v="' + s[0] + '" aria-pressed="' + (S.seg === s[0]) + '">' + s[1] + ' (' + n + ')</button>'; }).join('') + '</div>';
+    h += '<div class="filters"><div class="chips" role="group" aria-label="Type">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="ltype" data-v="' + x[0] + '" aria-pressed="' + (S.ltype === x[0]) + '">' + x[1] + '</button>'; }).join('') +
+      '</div><div class="field"><label class="sr" for="lq">Chercher dans la liste</label><input type="search" id="lq" data-bind="lq" value="' + esc(S.lq) + '" placeholder="Chercher dans la liste" autocomplete="off"></div></div>';
+    var list = all.filter(function (t) { return inSeg(t, S.seg) && (S.ltype === 'tout' || t.type === S.ltype) && (!nq || E.norm(t.titre + ' ' + (t.original || '')).indexOf(nq) >= 0); });
+    var eff = function (t) { return ownNote(t) || 0; };
+    if (S.seg === 'a_voir') list.sort(function (a, b) { return P(b).m - P(a).m; });
+    else if (S.seg === 'vu') list.sort(function (a, b) { return eff(b) - eff(a) || (b.maj || 0) - (a.maj || 0); });
+    else list.sort(function (a, b) { return (b.maj || 0) - (a.maj || 0); });
+    if (!list.length) {
+      var msg = { a_voir: 'Rien à voir pour l’instant. Ajoute un titre depuis Pour toi avec « À voir ».', vu: 'Aucun titre vu ne correspond.', abandon: 'Aucun titre abandonné.', ecarte: 'Aucun titre écarté.' }[S.seg];
+      h += '<div class="empty"><h3>Liste vide</h3><p>' + esc(msg) + '</p></div>';
+    } else {
+      h += '<div>' + list.map(function (t) {
+        var sub = S.seg === 'vu' && t.prev ? 'Prévu ' + fr1(t.prev.m) : (t.raisons && t.raisons.length ? esc(t.raisons.join(', ')) : '');
+        var extra = S.seg === 'ecarte' ? '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="status" data-id="' + esc(t.id) + '" data-v="candidat">Remettre dans les propositions</button></div>' :
+          '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="open" data-id="' + esc(t.id) + '">' + (S.seg === 'vu' ? 'Modifier ma note' : 'Ouvrir la fiche') + '</button></div>';
+        return lrow(t, { sub: sub, extra: extra });
+      }).join('') + '</div>';
+    }
+    h += '<section class="sec" id="abo" aria-labelledby="abo-h"><div class="sec-h"><h2 id="abo-h">Abonnement du mois</h2><p>Où se trouve la plus grande valeur pour toi.</p></div>' + planFull() + '</section>';
+    return h;
+  }
+  function planFull() {
+    var list = E.planner(S.model, titles(), settings().plateformes);
+    if (!list.length) return '<div class="empty">Pas encore assez de titres à 7,5 ou plus sur une plateforme.</div>';
+    return '<div class="panel" style="padding:8px 12px"><table class="tbl"><thead><tr><th scope="col">Plateforme</th><th scope="col">Titres</th><th scope="col">Heures</th><th scope="col">Abonné</th></tr></thead><tbody>' +
+      list.map(function (e) { return '<tr><td><b>' + esc(e.plateforme) + '</b><div class="muted small" style="font-weight:400">' + e.titres.slice(0, 3).map(function (x) { return esc(x.t.titre); }).join(', ') + '</div></td><td class="num">' + e.n + '</td><td class="num">' + e.heures + ' h</td><td>' + (e.abonne ? '<span class="good">Oui</span>' : 'Non') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- Profil ---------- */
+  function viewProfil() {
+    var ev = S.ev, st = settings(), d = ds();
+    var h = head('Profil', 'Ce que Flair a compris de ton goût, et à quel point il se trompe.');
+    h += '<div class="stats">' + (ev.accSure != null ? '<div class="stat stat-sur"><b>' + Math.round(ev.accSure * 100) + ' %</b><span>de justesse quand Flair est sûr (' + Math.round(ev.cover * 100) + ' % des titres). Chaque titre est prédit sans connaître sa note</span></div>' : '') + '<div class="stat"><b>' + ev.n + '</b><span>titres notés</span></div>' +
+      '<div class="stat"><b>' + (ev.n ? Math.round(ev.acc * 100) + ' %' : '–') + '</b><span>de justesse sur tous les titres' + (ev.n ? ', contre ' + Math.round(ev.accBase * 100) + ' % sans modèle' : '') + '</span></div>' +
+      '<div class="stat"><b>' + (ev.n ? fr1(ev.mae) : '–') + '</b><span>d’erreur moyenne sur 10' + (ev.n ? ', contre ' + fr1(ev.maeBase) + ' sans modèle' : '') + '</span></div></div>';
+    var ws = E.weights(S.model), sc = 3;
+    ws.forEach(function (w) { sc = Math.max(sc, Math.ceil(Math.max(Math.abs(w.lo), Math.abs(w.hi)))); });
+    h += '<section class="sec" aria-labelledby="dna-h"><div class="sec-h"><h2 id="dna-h">Ton ADN</h2><p>Effet de chaque trait sur ta note, en points sur 10. Le trait fin est l’intervalle à 95 %.</p></div><div class="panel dna" role="list">' +
+      ws.map(function (w) { return '<div class="dna-r" role="listitem"><span class="lb">' + esc(w.label) + '</span><span class="vl">' + sgn(w.mean) + '</span>' + dbar(w.mean, sc, w.lo, w.hi) + '</div>'; }).join('') + '</div></section>';
+    var ts = E.traitStats(titles());
+    h += '<section class="sec" aria-labelledby="ts-h"><div class="sec-h"><h2 id="ts-h">Par trait</h2><p>Parmi tes titres où le trait pèse (2 ou 3).</p></div><div class="panel" style="padding:8px 12px"><table class="tbl ts"><thead><tr><th scope="col">Trait</th><th scope="col">Titres</th><th scope="col">Adorés</th><th scope="col">Ratés</th></tr></thead><tbody>' +
+      ts.map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td class="num">' + r.n + '</td><td class="num">' + (r.n ? Math.round(r.love * 100) + ' %' : '–') + '</td><td class="num">' + (r.n ? Math.round(r.bad * 100) + ' %' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
+    var hon = E.honesty(titles());
+    h += '<section class="sec" aria-labelledby="hon-h"><div class="sec-h"><h2 id="hon-h">Prévisions contre réalité</h2><p>Le seul vrai test : ce que le modèle avait prévu avant que tu voies le titre.</p></div>';
+    if (!hon.n) h += '<div class="empty"><p>Aucune prévision figée pour l’instant. Note des titres proposés dans Noter : leur prévision est gardée avant ta note.</p></div>';
+    else h += '<p>' + hon.n + ' prévision' + (hon.n > 1 ? 's' : '') + ' vérifiée' + (hon.n > 1 ? 's' : '') + ' : erreur moyenne <b>' + fr1(hon.mae) + '</b>, bon côté du « j’aime » dans <b>' + Math.round(hon.acc * 100) + ' %</b> des cas.</p><ul class="pairs">' + hon.pairs.map(function (x) { return '<li><span>' + esc(x.titre) + '</span><span class="tabular">prévu ' + fr1(x.prevu) + ' · réel ' + fr1(x.reel) + '</span></li>'; }).join('') + '</ul>';
+    h += '</section>';
+    var sentences = String(F.PROFILE_TEXT || '').split('. ').filter(Boolean);
+    h += '<section class="sec" aria-labelledby="pt-h"><div class="sec-h"><h2 id="pt-h">Ton profil en phrases</h2></div><ul class="sent">' + sentences.map(function (s) { s = s.trim(); if (!/[.!?»)]$/.test(s)) s += '.'; return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
+    var plats = F.PLATFORMS || [];
+    h += '<section class="sec set" aria-labelledby="set-h"><h2 id="set-h">Réglages</h2>' +
+      '<div><h3>Mes plateformes</h3><div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div></div>' +
+      '<div><label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Grille stricte</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label></div>' +
+      '<div><h3>TMDB</h3>' + tmdbBlock() + '</div>' +
+      '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
+      (S.exportText != null ? '<p class="muted small" style="margin-top:10px">Le téléchargement n’est pas possible ici. Copie ce texte et garde-le :</p><textarea id="exp-text" readonly aria-label="Export JSON">' + esc(S.exportText) + '</textarea><button class="btn btn-s" type="button" data-act="copy">Copier dans le presse-papiers</button>' : '') + '</div>' +
+      '<div><h3>Importer</h3><div class="field"><label for="imp-file">Fichier JSON</label><input type="file" id="imp-file" accept="application/json,.json" data-act="importfile"></div><div class="field" style="margin-top:12px"><label for="imp-text">Ou colle le texte</label><textarea id="imp-text" data-bind="impText" placeholder="Colle ici un export Flair">' + esc(S.impText) + '</textarea></div><button class="btn" type="button" data-act="import" style="margin-top:10px">Importer le texte</button></div>' +
+      '<div class="status" role="status"><div><span class="dot ' + (d.sampleState === 'on' ? 'on' : d.sampleState === 'off' ? 'off' : '') + '"></span>' + esc(d.sampleState === 'on' ? 'TMDB : connecté.' : d.sampleState === 'off' ? UNAVAILABLE : d.sampleState === 'error' ? 'TMDB : erreur de connexion.' : 'TMDB : connexion en cours…') + '</div>' +
+      '<div><span class="dot on"></span>Base : mode local, tes notes restent dans ce navigateur.</div></div>' +
+      '<div>' + ATTR + '</div></section>';
+    return h;
+  }
+
+  function tmdbBlock() {
+    var d = ds(), tok = (d.settings || {}).token, lk = d.link || {}, h = '';
+    if (tok && !S.editTok) h += '<div class="row-form"><div class="field"><label for="tok-m">Jeton enregistré</label><input type="password" id="tok-m" value="••••••••••••" readonly></div><button class="btn" type="button" data-act="edittok">Changer</button></div>';
+    else h += '<form class="row-form" data-form="connect"><div class="field"><label for="tok">Jeton TMDB</label><input type="password" id="tok" data-bind="tok" value="' + esc(S.tok) + '" placeholder="eyJ…" autocomplete="off" autocapitalize="off" spellcheck="false"></div><button class="btn btn-p" type="submit"' + (S.connecting ? ' disabled' : '') + '>Connecter</button></form>' + (S.tokErr ? '<p class="small" style="color:var(--ac)" role="alert">' + esc(S.tokErr) + '</p>' : '');
+    var b = busy();
+    h += '<p class="muted small" style="margin-top:10px">' + (b && b.kind === 'link' ? 'Liaison en cours : ' + (b.done || 0) + ' / ' + (b.total || 0) : lk.total ? 'Liaison : ' + lk.done + ' / ' + lk.total + ' titres reliés' + (lk.errors ? ', ' + lk.errors + ' non trouvé' + (lk.errors > 1 ? 's' : '') : '') + '.' : 'Aucune liaison faite pour l’instant.') + '</p>' +
+      '<button class="btn btn-s" type="button" data-act="relink"' + (b || !tok ? ' disabled' : '') + '>Relier à nouveau</button>';
+    return h;
+  }
+
+  /* ---------- fiche ---------- */
+  function detail(t) {
+    var p = P(t), rated = E.isRated(t), own = ownNote(t), id = esc(t.id), h = '';
+    var dur = t.type === 'serie' ? [t.saisons ? t.saisons + ' saison' + (t.saisons > 1 ? 's' : '') : '', t.episodes ? t.episodes + ' épisodes' : '', t.duree ? t.duree + ' min' : ''].filter(Boolean).join(' · ') : (t.duree ? t.duree + ' min' : '');
+    h += '<div class="det"><div class="det-p">' + poster(t) + '</div><div>';
+    h += '<h2 class="dt" id="sheet-title">' + esc(t.titre) + '</h2><div class="meta">' + meta(t) + (dur ? ' · ' + esc(dur) : '') + (t.original && t.original !== t.titre ? '<br>Titre original : ' + esc(t.original) : '') + '</div>';
+    if (t.genres && t.genres.length) h += '<div class="chips" style="gap:6px;margin-bottom:8px">' + t.genres.map(function (g) { return '<span class="pill">' + esc(g) + '</span>'; }).join('') + '</div>';
+    if (t.resume) h += '<p>' + esc(t.resume) + '</p>';
+    if (t.pitch) h += '<p class="muted"><b style="color:var(--tx)">Pourquoi pour toi : </b>' + esc(t.pitch) + '</p>';
+    var verdict = p.sure ? (p.pLove >= 0.5 ? 'Sûr à 95 % : tu vas aimer, sans doute adorer' : 'Sûr à 95 % : tu vas aimer') : p.sureNo ? 'Sûr à 95 % : pas pour toi' : p.pLove >= 0.5 ? "Tu devrais l'adorer (pari)" : p.m >= E.LIKE ? 'Plutôt pour toi, sans certitude' : 'Probablement pas pour toi';
+    if (rated) {
+      h += '<div class="verdict">' + ring(fr1(own), own / 10, 'lg own', 'Ta note ' + fr1(own) + ' sur 10') + '<div><div class="vt">' + (t.statut === 'abandon' ? 'Abandonné' : 'Ta note : ' + esc(E.classLabel(own))) + '</div><div class="vs">' + (t.prev ? 'Le modèle prévoyait ' + fr1(t.prev.m) + ' avant que tu voies le titre.' : 'Prévision actuelle du modèle : ' + fr1(p.m) + '.') + '</div></div></div>';
+    } else {
+      h += '<div class="verdict">' + predRing(p, 'lg') + '<div><div class="vt' + (p.pLove >= 0.5 ? ' good' : '') + '">' + esc(verdict) + '</div><div class="vs">Note prévue ' + fr1(p.m) + ' sur 10 · ' + pct(p.pLove) + ' de chances d’adorer · ' + pct(p.pLike) + ' d’aimer' + (p.hors && p.hors.length ? ' · hors de ton terrain : ' + esc(p.hors.join(' ; ').toLowerCase()) : '') + (p.cap ? ' · plafond 8 (enquête réaliste)' : '') + '</div></div></div>';
+    }
+    h += '<p>' + esc(E.explain(p, t)) + '</p>';
+    if (p.contrib.length) {
+      var mx = 0.5; p.contrib.forEach(function (c) { mx = Math.max(mx, Math.abs(c.v)); });
+      h += '<div class="blk"><h3>Pourquoi</h3>' + p.contrib.map(function (c) { return '<div class="cb-r"><span>' + esc(c.label) + '</span><span class="vl">' + sgn(c.v) + '</span>' + dbar(c.v, mx) + '</div>'; }).join('') + '</div>';
+    }
+    if (p.near && p.near.length) h += '<div class="blk"><h3>Proche de</h3><ul class="near">' + p.near.map(function (n) { return '<li><span>' + esc(n.titre) + '</span><span class="muted">tu as mis ' + fr1(n.y) + '</span></li>'; }).join('') + '</ul></div>';
+    if (p.flags && p.flags.length) h += '<div class="blk"><h3>Risques</h3>' + p.flags.map(function (f) { return '<span class="flag">' + esc(f.txt) + '</span>'; }).join('') + '</div>';
+    var lien = safeUrl(t.lien), pl = (t.plateformes && t.plateformes.length) ? t.plateformes : [];
+    h += '<div class="blk plats"><h3>Où regarder</h3>' + (pl.length ? pl.map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join('') : '<p class="muted small">Aucune plateforme en abonnement connue en France.</p>') +
+      (t.plateforme_origine ? '<p class="small">Production originale : <b>' + esc(t.plateforme_origine) + '</b></p>' : '') +
+      (lien ? '<div style="margin-top:6px"><a class="btn btn-s" href="' + esc(lien) + '" target="_blank" rel="noopener">Où regarder</a></div><p class="muted small" style="margin-top:6px">Disponibilités : JustWatch</p>' : '') + '</div>';
+    if (t.vote > 0) h += '<p class="muted small">Note publique TMDB ' + fr1(t.vote) + (t.votes ? ' (' + String(Math.round(t.votes)).replace(/\B(?=(\d{3})+$)/g, '\u202f') + ' votes)' : '') + ', affichée pour info : Flair ne s’en sert pas pour classer.</p>';
+    if (t.kw && t.kw.length) h += '<div class="blk"><h3>Mots-clés TMDB</h3><div class="chips" style="gap:6px">' + t.kw.slice(0, 8).map(function (k) { return '<span class="pill">' + esc(k) + '</span>'; }).join('') + '</div></div>';
+    /* actions */
+    var vu = t.statut === 'vu';
+    h += '<div class="blk"><h3>Ma note</h3><div class="acts4" role="group" aria-label="Classe">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '" aria-pressed="' + (vu && t.etoiles === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="lbl">Note fine sur 10</div><div class="notes" role="group" aria-label="Note fine">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button class="cls" type="button" data-act="note" data-id="' + id + '" data-v="' + n + '" aria-pressed="' + (vu && t.note === n) + '">' + n + '</button>'; }).join('') + '</div>' +
+      '<div class="acts3">' + [['a_voir', 'À voir'], ['refuse', 'Pas pour moi'], ['abandon', 'Abandonné']].map(function (s) { return '<button class="chip" type="button" data-act="status" data-id="' + id + '" data-v="' + s[0] + '" aria-pressed="' + (t.statut === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
+    if (t.statut === 'vu' || t.statut === 'abandon' || t.statut === 'refuse') {
+      h += '<div class="lbl">Qu’est-ce qui a joué ? (corrige l’ADN du titre)</div><div class="chips" role="group" aria-label="Raisons">' + E.REASONS.map(function (r) { return '<button class="chip" type="button" data-act="reason" data-id="' + id + '" data-v="' + esc(r) + '" aria-pressed="' + ((t.raisons || []).indexOf(r) >= 0) + '">' + esc(r) + '</button>'; }).join('') + '</div>';
+    }
+    if (t.statut !== 'candidat') h += '<div style="margin-top:12px"><button class="btn btn-s" type="button" data-act="status" data-id="' + id + '" data-v="candidat">Remettre dans les propositions</button></div>';
+    h += '</div></div></div>';
+    return h;
+  }
+  function renderSheet() {
+    if (!S.sheetId) return;
+    var t = find(S.sheetId);
+    if (!t) { closeSheet(); return; }
+    var top = $sheet.scrollTop;
+    $sbody.innerHTML = detail(t);
+    $sheet.scrollTop = top;
+  }
+  function openSheet(id) {
+    if (!find(id)) return;
+    S.prevFocus = document.activeElement; S.sheetId = id;
+    $root.hidden = false; document.body.classList.add('lock');
+    renderSheet(); $sheet.scrollTop = 0; $sheet.focus();
+  }
+  function closeSheet() {
+    if (!S.sheetId && $root.hidden) return;
+    S.sheetId = null; $root.hidden = true; document.body.classList.remove('lock');
+    var f = S.prevFocus; S.prevFocus = null;
+    if (f && f.focus && document.contains(f)) f.focus();
+  }
+
+  /* ---------- rendu ---------- */
+  function focusKey(el) {
+    if (!el || !el.getAttribute || el === document.body) return null;
+    var inSheet = $sheet.contains(el), a = el.getAttribute('data-act'), sel = null;
+    if (el.id && !a) sel = '#' + el.id;
+    else if (a) { sel = '[data-act="' + a + '"]'; ['id', 'v', 'dir'].forEach(function (k) { var v = el.getAttribute('data-' + k); if (v != null) sel += '[data-' + k + '="' + String(v).replace(/"/g, '\\"') + '"]'; }); }
+    if (!sel) return null;
+    return { sel: sel, root: inSheet ? $sbody : $view, ss: el.selectionStart, se: el.selectionEnd };
+  }
+  function render() {
+    var fk = focusKey(document.activeElement), sy = window.scrollY, rails = {};
+    Array.prototype.forEach.call($view.querySelectorAll('.track[data-row]'), function (n) { rails[n.getAttribute('data-row')] = n.scrollLeft; });
+    memoP = {};
+    try {
+      var html;
+      if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
+      else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, chercher: viewChercher, liste: viewListe, profil: viewProfil })[S.route]();
+      if (!D) html = '<div class="banner" role="alert"><span>La couche de données est introuvable : Flair affiche seulement la base de départ, sans enregistrement.</span></div>' + html;
+      $view.innerHTML = html;
+      renderSheet();
+    } catch (e) {
+      if (window.console) console.error(e);
+      $view.innerHTML = '<div class="banner" role="alert"><span>Cet écran a rencontré une erreur : ' + esc(e && e.message) + '. Les autres onglets restent utilisables.</span></div>';
+    }
+    Array.prototype.forEach.call($view.querySelectorAll('.track[data-row]'), function (n) { var v = rails[n.getAttribute('data-row')]; if (v) n.scrollLeft = v; });
+    window.scrollTo(0, sy);
+    if (fk) {
+      var el = fk.root.querySelector(fk.sel);
+      if (el && el !== document.activeElement) { try { el.focus({ preventScroll: true }); if (fk.ss != null && el.setSelectionRange) el.setSelectionRange(fk.ss, fk.se); } catch (e2) { } }
+    }
+    updateTick();
+  }
+  function updateTick() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-since]'), function (n) { n.textContent = Math.max(0, Math.round((Date.now() - (+n.getAttribute('data-since'))) / 1000)) + ' s'; });
+  }
+  function route() {
+    var r = (location.hash || '').replace(/^#/, '').split('?')[0];
+    if (ROUTES.indexOf(r) < 0) r = 'pour-toi';
+    var changed = r !== S.route; S.route = r;
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.title = 'Flair';
+    if (changed) window.scrollTo(0, 0);
+  }
+
+  /* ---------- modèle ---------- */
+  function sigOf(ts) {
+    return ts.filter(function (t) { return E.target(t); }).map(function (t) { return [t.id, t.statut, t.note, t.etoiles, E.TRAITS.map(function (k) { return E.tv(t, k.k); }).join('')].join(':'); }).sort().join('|');
+  }
+  function refreshModel() {
+    var ts = titles(), sig = sigOf(ts);
+    if (sig !== S.sig || !S.ev) { S.ev = E.evaluate(ts); S.sig = sig; }
+    S.model = E.train(ts, S.ev.alpha);
+  }
+  function onChange() {
+    render();
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      try { refreshModel(); } catch (e) { if (window.console) console.error(e); }
+      render();
+      if (S.ratedPending) { S.ratedPending = false; toast('Modèle mis à jour'); }
+    }, 300);
+  }
+
+  /* ---------- actions sur les titres ---------- */
+  function persist(t, patch) {
+    if (!D) { toast('Enregistrement indisponible sans la couche de données.', true); return Promise.resolve(); }
+    var p;
+    try { p = byId(t.id) ? D.patchTitle(t.id, patch) : D.saveTitle(Object.assign({}, t, { ajoute: Date.now() }, patch)); } catch (e) { p = Promise.reject(e); }
+    return Promise.resolve(p).catch(function () { toast('Enregistrement impossible pour le moment.', true); });
+  }
+  function rate(t, patch) {
+    var extra = { aNoter: false };
+    if (!E.isRated(t) && !t.prev && S.model) extra.prev = E.snapshot(E.predict(S.model, t));
+    S.ratedPending = true;
+    return persist(t, Object.assign(extra, patch));
+  }
+  function act(a, el) {
+    var id = el.getAttribute('data-id'), v = el.getAttribute('data-v'), t = id ? find(id) : null;
+    switch (a) {
+      case 'open': openSheet(id); break;
+      case 'close': closeSheet(); break;
+      case 'type': S.type = v; render(); break;
+      case 'mine': S.mine = !S.mine; render(); break;
+      case 'seg': S.seg = v; render(); break;
+      case 'ltype': S.ltype = v; render(); break;
+      case 'dismiss': delete S.err[v]; if (v === 'identify') S.foundErr = null; render(); break;
+      case 'goplan': break;
+      case 'rail': { var tr = el.parentNode.querySelector('.track'); if (tr) tr.scrollBy({ left: (+el.getAttribute('data-dir')) * tr.clientWidth * 0.85, behavior: 'smooth' }); break; }
+      case 'rate': if (t) rate(t, { statut: 'vu', etoiles: +v, note: null }); break;
+      case 'note': if (t) rate(t, { statut: 'vu', note: +v, etoiles: E.starsFromNote(+v) }); break;
+      case 'status':
+        if (!t) break;
+        if (v === 'candidat') persist(t, { statut: 'candidat', etoiles: null, note: null, aNoter: false });
+        else if (v === 'abandon') rate(t, { statut: t.statut === 'abandon' ? 'candidat' : 'abandon' });
+        else persist(t, { statut: t.statut === v ? 'candidat' : v, aNoter: false });
+        break;
+      case 'reason': {
+        if (!t) break;
+        var rs = (t.raisons || []).slice(), i = rs.indexOf(v);
+        if (i >= 0) rs.splice(i, 1); else rs.push(v);
+        S.ratedPending = true;
+        persist(t, { raisons: rs, t: E.applyReasons(t, rs) });
+        break;
+      }
+      case 'focus': S.focus = v || null; render(); break;
+      case 'edittok': S.editTok = true; S.tokErr = null; render(); break;
+      case 'relink': if (D && D.linkSeed && !busy()) { try { Promise.resolve(D.linkSeed()).catch(function () { }); } catch (e) { } onChange(); } break;
+      case 'tmdbsearch': tmdbSearch(); break;
+      case 'pick': if (S.tmdbRes && S.tmdbRes[+v]) identify(S.tmdbRes[+v]); break;
+      case 'discover': discover(); break;
+      case 'toRate': toRate(); break;
+      case 'identify': identify(); break;
+      case 'cancel': try { if (D) D.claude.cancel(); } catch (e) { } break;
+      case 'plat': {
+        var cur = settings().plateformes.slice(), k = cur.indexOf(v);
+        if (k >= 0) cur.splice(k, 1); else cur.push(v);
+        if (D) D.saveSettings({ plateformes: cur }); break;
+      }
+      case 'export': doExport(); break;
+      case 'copy': doCopy(); break;
+      case 'import': doImport(S.impText); break;
+    }
+  }
+  function claudeCall(kindName, errKey, fn, done) {
+    if (!D || !D.claude || busy()) return;
+    S.err[errKey] = null; S.busy = { kind: kindName, since: Date.now() }; render();
+    var p; try { p = fn(); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function (r) { S.busy = null; done(r); render(); }).catch(function (e) {
+      S.busy = null; var m = errMsg(e); if (m) S.err[errKey] = m; render();
+    });
+  }
+  function discover() {
+    claudeCall('discover', 'discover', function () { return D.claude.discover({ n: 24, type: S.type === 'tout' ? undefined : S.type, focus: S.focus || undefined, rank: function (t) { return S.model ? E.predict(S.model, t).m : 0; } }); }, function (list) {
+      toast(list && list.length ? list.length + ' nouveaux titres ajoutés' : 'Aucun nouveau titre cette fois.');
+    });
+  }
+  function toRate() {
+    claudeCall('toRate', 'toRate', function () { return D.claude.toRate(12); }, function (list) {
+      toast(list && list.length ? list.length + ' titres à noter' : 'Rien de nouveau à noter.');
+    });
+  }
+  function identify(light) {
+    var q = light || S.searched; if (!q) return;
+    S.foundErr = null; S.found = null;
+    claudeCall('identify', 'identify', function () { return D.claude.identify(q); }, function (t) {
+      if (t && t.id) { S.extra[t.id] = t; S.found = t.id; } else S.foundErr = 'TMDB n’a pas reconnu ce titre. Vérifie l’orthographe ou ajoute l’année.';
+    });
+  }
+  function tmdbSearch() {
+    var q = S.searched; if (!q) return;
+    claudeCall('search', 'search', function () { return D.claude.search(q); }, function (list) { S.tmdbRes = list || []; S.tmdbQ = q; });
+  }
+  function connect() {
+    var tok = (S.tok || '').trim(); if (!tok || !D || S.connecting) return;
+    S.connecting = true; S.tokErr = null; render();
+    var p; try { p = D.setToken(tok); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () { S.connecting = false; S.tok = ''; S.editTok = false; render(); }, function (e) {
+      S.connecting = false; S.tokErr = errMsg(e) || 'Connexion impossible.'; render();
+    });
+  }
+  function search() {
+    var q = (S.q || '').trim(); if (!q) return;
+    S.searched = q; S.found = null; S.foundErr = null; S.err.identify = null; S.err.search = null; S.tmdbRes = null;
+    var res = [];
+    try { res = D ? D.searchLocal(q) : titles().filter(function (t) { return E.norm(t.titre + ' ' + (t.original || '')).indexOf(E.norm(q)) >= 0; }).slice(0, 20); } catch (e) { }
+    S.local = res || []; render();
+  }
+  function doExport() {
+    if (!D) return;
+    var txt = D.exportJSON(), name = 'flair-export-' + new Date().toISOString().slice(0, 10) + '.json';
+    Promise.resolve().then(function () { return D.download(name, txt); }).then(function () { S.exportText = null; toast('Export enregistré'); render(); })
+      .catch(function () { S.exportText = txt; render(); toast('Téléchargement indisponible : copie le texte affiché.', true); });
+  }
+  function doCopy() {
+    var ta = document.getElementById('exp-text'); if (!ta) return;
+    var fallback = function () { ta.focus(); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { } toast(ok ? 'Copié' : 'Sélectionné : copie avec Ctrl+C', !ok); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(function () { toast('Copié'); }, fallback); else fallback();
+  }
+  function doImport(text) {
+    if (!D) return;
+    if (!text || !text.trim()) { toast('Rien à importer.', true); return; }
+    Promise.resolve().then(function () { return D.importJSON(text); }).then(function (r) { S.impText = ''; toast((r.ajoutes || 0) + ' ajouté' + ((r.ajoutes || 0) > 1 ? 's' : '') + ', ' + (r.maj || 0) + ' mis à jour'); render(); })
+      .catch(function () { toast('Import impossible : le texte n’est pas un export Flair valide.', true); });
+  }
+
+  /* ---------- événements ---------- */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('[data-act]');
+    if (!el || el.tagName === 'INPUT') return;
+    var a = el.getAttribute('data-act');
+    try { act(a, el); } catch (err) { if (window.console) console.error(err); }
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.getAttribute && el.getAttribute('data-act') === 'strict') { if (D) D.saveSettings({ strict: el.checked }); }
+    else if (el.getAttribute && el.getAttribute('data-act') === 'importfile' && el.files && el.files[0]) {
+      var rd = new FileReader(); rd.onload = function () { doImport(String(rd.result || '')); }; rd.onerror = function () { toast('Lecture du fichier impossible.', true); }; rd.readAsText(el.files[0]);
+    }
+  });
+  document.addEventListener('input', function (e) {
+    var b = e.target.getAttribute && e.target.getAttribute('data-bind'); if (b) S[b] = e.target.value;
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target.getAttribute && e.target.getAttribute('data-form'); if (!f) return;
+    e.preventDefault();
+    if (f === 'discover') discover(); else if (f === 'search') search(); else if (f === 'connect') connect();
+  });
+  document.addEventListener('error', function (e) {
+    var im = e.target;
+    if (!im || im.tagName !== 'IMG' || !im.getAttribute('data-fb')) return;
+    var t = fbMap[im.getAttribute('data-fb')]; im.removeAttribute('data-fb');
+    if (!t) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = posterSvg(t);
+    if (tmp.firstChild && im.parentNode) im.parentNode.replaceChild(tmp.firstChild, im);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if ($root.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (e.key === 'Tab') {
+      var f = Array.prototype.filter.call($sheet.querySelectorAll('button,a[href],input,textarea,select,[tabindex="0"]'), function (n) { return !n.disabled && n.offsetParent !== null; });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (!$sheet.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (document.activeElement === first || document.activeElement === $sheet)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  window.addEventListener('hashchange', function () { route(); closeSheet(); render(); });
+  setInterval(updateTick, 1000);
+
+  /* ---------- démarrage ---------- */
+  function start() {
+    try {
+      route();
+      if (E) { try { refreshModel(); } catch (e) { if (window.console) console.error(e); } }
+      render();
+    } catch (e) { if (window.console) console.error(e); }
+    try { if (D && D.init) { var r = D.init(onChange); if (r && r.then) r.then(onChange, function (e) { if (window.console) console.error(e); }); } } catch (e) { if (window.console) console.error(e); }
+  }
+  start();
+})();

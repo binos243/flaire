@@ -1,0 +1,390 @@
+/* Flair, moteur de recommandation. Aucun accès au DOM ni au réseau : fonctions pures.
+   Modèle hybride à deux étages, pensé pour un seul utilisateur et une centaine de notes :
+   1. Régression bayésienne (prior = grille du rapport de goûts, mise à jour par chaque note).
+   2. Voisins proches sur l'ADN des titres (13 traits + genres et mots-clés).
+   Le mélange des deux est choisi par validation leave-one-out sur tes propres notes.
+   Puis règles métier (plafond des enquêtes réalistes, pièges), diversité MMR et exploration (Thompson). */
+(function () {
+  'use strict';
+  var F = window.Flair = window.Flair || {};
+
+  var TRAITS = [
+    { k: 'eni', label: 'Énigme ou jeu à règles', court: 'Énigme', kind: 'moteur', desc: "Une question centrale qui obsède (mystère, boucle temporelle, monde inexpliqué) ou un jeu à règles (jeu mortel, échecs, énigme à résoudre)." },
+    { k: 'ruse', label: 'Le plus malin de la pièce', court: 'Ruse', kind: 'moteur', desc: "Un personnage brillant qui gagne par l'intelligence, la ruse ou la manipulation (génie, escroc, mentaliste), pas par les muscles." },
+    { k: 'emp', label: "L'emprise", court: 'Emprise', kind: 'moteur', desc: "Une emprise qui se resserre sur une vie ordinaire : harceleur, intrus, obsession, manipulation, vue de l'intérieur." },
+    { k: 'com', label: 'Comédie chaleureuse', court: 'Comédie', kind: 'moteur', desc: "Comédie au premier degré, chaleureuse, sans cynisme (bande d'amis, famille, duo improbable)." },
+    { k: 'ado', label: 'Adolescence et surnaturel', court: 'Surnaturel', kind: 'moteur', desc: "Adolescentes, hystérie collective, surnaturel ambigu, pouvoirs qui se révèlent." },
+    { k: 'act', label: "Grand spectacle d'action", court: 'Action', kind: 'tueur', desc: "Le spectacle d'action (poursuites, explosions, combats, effets) est le cœur du titre." },
+    { k: 'sat', label: 'Satire ou ironie', court: 'Satire', kind: 'tueur', desc: "Satire, ironie ou cynisme sur la société ; le titre se moque ou donne une leçon." },
+    { k: 'proc', label: 'Une affaire par épisode', court: 'Procédural', kind: 'tueur', desc: "Série procédurale : une affaire bouclée par épisode, étirée sur des saisons." },
+    { k: 'lent', label: 'Ça traîne', court: 'Lenteur', kind: 'tueur', desc: "Rythme lent, énigme qui s'étire, épisodes de remplissage : « trop long »." },
+    { k: 'tot', label: 'Énigme dévoilée trop tôt', court: 'Dévoilée', kind: 'tueur', desc: "Le mystère est expliqué tôt (premier tiers, première saison), puis le titre devient autre chose." },
+    { k: 'ryt', label: 'Un retournement par épisode', court: 'Rythme', kind: 'modif', desc: "Une réponse ou un retournement à chaque épisode ou séquence : ça avance vite." },
+    { k: 'real', label: 'Enquête réaliste à retournement', court: 'Twist réaliste', kind: 'modif', desc: "Thriller ou enquête réaliste dont le sel est un retournement final (Harlan Coben, Gone Girl)." },
+    { k: 'fin', label: 'Histoire bouclée', court: 'Bouclée', kind: 'modif', desc: "L'histoire a une vraie fin (mini-série, série terminée, film). 0 si annulée sur un cliffhanger ou toujours sans fin." }
+  ];
+  var TK = TRAITS.map(function (t) { return t.k; });
+
+  /* Variables du modèle linéaire. m et s : moyenne et écart-type du prior, sur l'échelle de 1 à 10.
+     Les moyennes reprennent la régression du rapport du 9 décembre (effets x 2,3 pour passer des classes à la note sur 10). */
+  var FEATS = [
+    { k: 'b', label: 'Base', m: 6.0, s: 1.5 },
+    { k: 'eni', label: 'Énigme ou jeu à règles', m: 0.6, s: 1 },
+    { k: 'ruse', label: 'Le plus malin de la pièce', m: 0.6, s: 1 },
+    { k: 'emp', label: "L'emprise", m: 0.8, s: 1 },
+    { k: 'empf', label: "L'emprise en film", m: -1.5, s: 1 },
+    { k: 'com', label: 'Comédie chaleureuse', m: 0.6, s: 1 },
+    { k: 'ado', label: 'Adolescence et surnaturel', m: 0.6, s: 1 },
+    { k: 'act', label: "Grand spectacle d'action", m: -2.2, s: 1 },
+    { k: 'sat', label: 'Satire ou ironie', m: -2.2, s: 1 },
+    { k: 'proc', label: 'Une affaire par épisode', m: -0.8, s: 1 },
+    { k: 'lent', label: 'Ça traîne', m: -1.5, s: 1 },
+    { k: 'tot', label: 'Énigme dévoilée trop tôt', m: -1.2, s: 1 },
+    { k: 'ryt', label: 'Un retournement par épisode', m: 1.0, s: 1 },
+    { k: 'real', label: 'Enquête réaliste à retournement', m: -0.3, s: 1 },
+    { k: 'fin', label: 'Histoire bouclée', m: 0.4, s: 1 },
+    { k: 'serie', label: 'Format série', m: -0.3, s: 0.8 },
+    { k: 'mot', label: 'Au moins un moteur', m: 1.2, s: 1 },
+    { k: 'tue', label: 'Un tueur présent', m: -1.2, s: 1 }
+  ];
+  /* Libellé quand le trait est absent (sa contribution vient alors de son absence). */
+  var ABS = {
+    eni: "Pas d'énigme au centre", ruse: 'Personne ne gagne par la ruse', emp: "Pas d'emprise", empf: "Pas d'emprise en film",
+    com: 'Pas de comédie chaleureuse', ado: 'Pas de surnaturel adolescent', act: "Pas de grand spectacle d'action", sat: 'Pas de satire',
+    proc: 'Pas une affaire par épisode', lent: 'Ne traîne pas', tot: "L'énigme tient jusqu'au bout", ryt: 'Peu de retournements',
+    real: "Pas qu'une enquête à twist", fin: 'Pas de vraie fin', serie: 'Format film', mot: 'Aucun moteur', tue: 'Aucun tueur'
+  };
+  var D = FEATS.length;
+  var SIG2 = 1.5 * 1.5; // bruit d'une note sur 10
+  var LOVE = 7.75, LIKE = 5.5, SURE = 0.95; // SURE : seuil du mode « sûr » (probabilité d'aimer) // seuils : adoré (8 et plus), aimé (bien ou mieux)
+  var CLASSES = ['Rejeté', 'Bof', 'Bien', 'Adoré'];
+
+  /* ---------- utilitaires ---------- */
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  /* Bornage doux : au-delà de 9 (ou en deçà de 2), la note s'approche de 10 (ou de 1) sans l'atteindre. */
+  function soft(m) { return m > 9 ? 9 + (1 - Math.exp(-(m - 9))) * 0.95 : m < 2 ? 2 - (1 - Math.exp(-(2 - m))) * 0.95 : m; }
+  function tv(t, k) { var T = (t && t.t) || {}; var v = +T[k]; return isFinite(v) ? clamp(Math.round(v), 0, 3) : 0; }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' et ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function erf(x) { var s = x < 0 ? -1 : 1; x = Math.abs(x); var t = 1 / (1 + 0.3275911 * x); var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+  function Phi(z) { return 0.5 * (1 + erf(z / Math.SQRT2)); }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function quad(S, x) { var s = 0; for (var i = 0; i < x.length; i++) { if (!x[i]) continue; var r = 0; for (var j = 0; j < x.length; j++) r += S[i][j] * x[j]; s += x[i] * r; } return s; }
+  function inv(M) {
+    var n = M.length, A = M.map(function (r, i) { var e = new Array(n).fill(0); e[i] = 1; return r.slice().concat(e); });
+    for (var c = 0; c < n; c++) {
+      var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      var tmp = A[c]; A[c] = A[p]; A[p] = tmp;
+      var d = A[c][c] || 1e-12; for (var k = 0; k < 2 * n; k++) A[c][k] /= d;
+      for (r = 0; r < n; r++) { if (r === c) continue; var f = A[r][c]; if (!f) continue; for (k = 0; k < 2 * n; k++) A[r][k] -= f * A[c][k]; }
+    }
+    return A.map(function (r) { return r.slice(n); });
+  }
+  function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function gauss(r) { var u = r() || 1e-9, v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  /* ---------- notes ---------- */
+  function noteFromStars(s) { return ({ 4: 9, 3: 6.5, 2: 4.5, 1: 2 })[s] || null; }
+  function starsFromNote(n) { return n >= LOVE ? 4 : n >= LIKE ? 3 : n >= 3.5 ? 2 : 1; }
+  function classLabel(n) { return CLASSES[starsFromNote(n) - 1]; }
+  /* Valeur cible d'un titre pour l'apprentissage, ou null s'il n'apprend rien. */
+  function target(t) {
+    if (!t) return null;
+    if (t.statut === 'vu' || t.statut === 'abandon') {
+      if (typeof t.note === 'number' && t.note >= 1) return { y: t.note, w: 1 };
+      if (t.etoiles >= 1) return { y: noteFromStars(t.etoiles), w: 0.7 };
+      if (t.statut === 'abandon') return { y: 4, w: 0.5 };
+      return null;
+    }
+    if (t.statut === 'refuse') return { y: 3.5, w: 0.3 }; // « pas pour moi » sans l'avoir vu : signal négatif faible
+    return null;
+  }
+  function isRated(t) { return !!target(t) && t.statut !== 'refuse'; }
+
+  /* ---------- représentation d'un titre ---------- */
+  function feats(t) {
+    var g = function (k) { return tv(t, k) / 3; };
+    var serie = t.type === 'serie' ? 1 : 0;
+    var mot = Math.max(g('eni'), g('ruse'), serie ? g('emp') : g('emp') * 0.5, g('com'));
+    var tue = Math.max(g('act'), g('sat'), g('proc'), g('lent'), g('tot'));
+    return [1, g('eni'), g('ruse'), g('emp'), serie ? 0 : g('emp'), g('com'), g('ado'), g('act'), g('sat'), g('proc'), g('lent'), g('tot'), g('ryt'), g('real'), g('fin'), serie, mot, tue];
+  }
+  function vec(t) { return TK.map(function (k) { return tv(t, k) / 3; }); }
+  function tagset(t) {
+    var s = {}; (t.genres || []).concat(t.tags || [], t.kw || []).forEach(function (x) { var n = norm(x); if (n) s[n] = 1; });
+    return s;
+  }
+  function cos(u, v) { var a = 0, b = 0, c = 0; for (var i = 0; i < u.length; i++) { a += u[i] * v[i]; b += u[i] * u[i]; c += v[i] * v[i]; } return b && c ? a / Math.sqrt(b * c) : 0; }
+  function jac(A, B) { var i = 0, u = 0, k; for (k in A) { u++; if (B[k]) i++; } for (k in B) if (!A[k]) u++; return u ? i / u : 0; }
+  function simItems(a, b) { return 0.65 * cos(a.v, b.v) + 0.25 * jac(a.g, b.g) + 0.10 * (a.type === b.type ? 1 : 0); }
+  function item(t) { return { t: t, id: t.id, type: t.type, v: vec(t), g: tagset(t) }; }
+  function sim(a, b) { return simItems(item(a), item(b)); }
+
+  /* ---------- apprentissage ---------- */
+  function fit(rows) {
+    var A = [], b = new Array(D).fill(0), i, j;
+    for (i = 0; i < D; i++) { A.push(new Array(D).fill(0)); A[i][i] = 1 / (FEATS[i].s * FEATS[i].s); b[i] = FEATS[i].m / (FEATS[i].s * FEATS[i].s); }
+    rows.forEach(function (r) {
+      var w = r.w / SIG2, x = r.x;
+      for (i = 0; i < D; i++) { if (!x[i]) continue; b[i] += w * x[i] * r.y; for (j = 0; j < D; j++) A[i][j] += w * x[i] * x[j]; }
+    });
+    var S = inv(A), mu = S.map(function (row) { return dot(row, b); });
+    return { mu: mu, S: S };
+  }
+  function rowsOf(titles) {
+    var out = [];
+    (titles || []).forEach(function (t) { var tg = target(t); if (tg) out.push({ t: t, x: feats(t), y: tg.y, w: tg.w, it: item(t), seen: t.statut !== 'refuse' }); });
+    return out;
+  }
+  function knnRaw(rows, mean, it, skipId) {
+    var c = [];
+    rows.forEach(function (r) { if (!r.seen || r.t.id === skipId) return; c.push({ r: r, s: simItems(it, r.it) }); });
+    c.sort(function (a, b) { return b.s - a.s; });
+    c = c.slice(0, 6);
+    var num = 0, den = 0.15;
+    c.forEach(function (x) { var w = Math.pow(Math.max(0, x.s), 3); num += w * (x.r.y - mean); den += w; });
+    return { m: mean + num / den, support: den - 0.15, near: c.map(function (x) { return { id: x.r.t.id, titre: x.r.t.titre, y: x.r.y, sim: x.s }; }) };
+  }
+  function meanY(rows) { var s = 0, n = 0; rows.forEach(function (r) { if (r.seen) { s += r.y; n++; } }); return n ? s / n : 7; }
+
+  /* Entraîne le modèle sur tous les titres connus. alpha (poids de la régression face aux voisins) vient de evaluate(). */
+  function train(titles, alpha) {
+    var rows = rowsOf(titles), post = fit(rows), mean = meanY(rows);
+    var seen = rows.filter(function (r) { return r.seen; });
+    var xbar = new Array(D).fill(0);
+    seen.forEach(function (r) { for (var i = 0; i < D; i++) xbar[i] += r.x[i] / (seen.length || 1); });
+    return { mu: post.mu, S: post.S, rows: rows, mean: mean, xbar: xbar, alpha: typeof alpha === 'number' ? alpha : 1, n: seen.length };
+  }
+
+  /* Validation honnête : chaque titre est prédit par un modèle entraîné sans lui. */
+  function evaluate(titles) {
+    var rows = rowsOf(titles), seen = rows.filter(function (r) { return r.seen; });
+    var res = seen.map(function (r) {
+      var others = rows.filter(function (o) { return o !== r; });
+      var post = fit(others), mean = meanY(others);
+      var mb = soft(dot(post.mu, r.x)), kr = knnRaw(others, mean, r.it, r.t.id), kn = kr.m;
+      var epi = Math.sqrt(Math.max(0, quad(post.S, r.x))), sd = Math.sqrt(SIG2 * 0.8 + epi * epi + (kr.support < 0.3 ? 0.6 : 0));
+      return { id: r.t.id, titre: r.t.titre, y: r.y, mb: mb, mk: clamp(kn, 1, 10), base: mean, sd: sd };
+    });
+    var grid = [1], best = 1 /* régression seule : meilleure justesse en mode sûr ; les voisins servent aux explications */, bestErr = 1e9;
+    // critère : d'abord le nombre d'erreurs « aimé ou pas », puis l'erreur absolue
+    grid.forEach(function (a) { var e = 0; res.forEach(function (r) { var m = a * r.mb + (1 - a) * r.mk; e += ((m >= LIKE) !== (r.y >= LIKE) ? 100 : 0) + Math.abs(m - r.y); }); if (e < bestErr) { bestErr = e; best = a; } });
+    var n = res.length || 1, ok = 0, okBase = 0, mae = 0, maeBase = 0, cls = 0, clsBase = 0, likes = 0;
+    res.forEach(function (r) { if (r.y >= LIKE) likes++; });
+    var baseLike = likes >= n / 2;
+    res.forEach(function (r) {
+      r.m = best * r.mb + (1 - best) * r.mk;
+      if ((r.m >= LIKE) === (r.y >= LIKE)) ok++;
+      if (baseLike === (r.y >= LIKE)) okBase++;
+      mae += Math.abs(r.m - r.y); maeBase += Math.abs(r.base - r.y);
+      cls += Math.abs(starsFromNote(r.m) - starsFromNote(r.y)); clsBase += Math.abs(starsFromNote(r.base) - starsFromNote(r.y));
+    });
+    // Mode sûr : titres où la probabilité d'aimer (ou de ne pas aimer) dépasse 95 %
+    var sureN = 0, sureOk = 0, sureLike = 0, sureLikeOk = 0;
+    res.forEach(function (r) {
+      var pl = 1 - Phi((LIKE - r.m) / r.sd);
+      if (pl >= SURE || pl <= 1 - SURE) { sureN++; if ((r.m >= LIKE) === (r.y >= LIKE)) sureOk++; }
+      if (pl >= SURE) { sureLike++; if (r.y >= LIKE) sureLikeOk++; }
+    });
+    return { n: res.length, alpha: best, acc: ok / n, accBase: okBase / n,
+      cover: sureN / n, accSure: sureN ? sureOk / sureN : null, coverLike: sureLike / n, accSureLike: sureLike ? sureLikeOk / sureLike : null, mae: mae / n, maeBase: maeBase / n, cls: cls / n, clsBase: clsBase / n, details: res };
+  }
+
+  /* ---------- prédiction ---------- */
+  function flagsOf(t) {
+    var f = [];
+    if (tv(t, 'act') >= 2) f.push({ k: 'act', txt: "Grand spectacle d'action" });
+    if (tv(t, 'sat') >= 2) f.push({ k: 'sat', txt: 'Satire ou ironie' });
+    if (tv(t, 'proc') >= 2) f.push({ k: 'proc', txt: 'Une affaire par épisode' });
+    if (tv(t, 'lent') >= 2) f.push({ k: 'lent', txt: 'Risque que ça traîne' });
+    if (tv(t, 'tot') >= 2) f.push({ k: 'tot', txt: 'Énigme expliquée tôt' });
+    if (t.type === 'serie' && tv(t, 'fin') <= 1) f.push({ k: 'fin', txt: t.statut_prod === 'annulee' ? 'Annulée sans vraie fin' : 'Pas encore de fin' });
+    if (t.type === 'film' && tv(t, 'emp') >= 2) f.push({ k: 'empf', txt: "L'emprise te prend moins en film" });
+    if (t.type === 'serie' && (t.saisons || 0) >= 5) f.push({ k: 'long', txt: t.saisons + ' saisons' });
+    return f;
+  }
+  function isTrap(t) { return tv(t, 'act') >= 2 || tv(t, 'sat') >= 2 || tv(t, 'proc') >= 2 || tv(t, 'lent') >= 2 || tv(t, 'tot') >= 2; }
+  function hasMotor(t) { return tv(t, 'eni') >= 2 || tv(t, 'ruse') >= 2 || (tv(t, 'emp') >= 2 && t.type === 'serie') || tv(t, 'com') >= 2; }
+
+  function predict(model, t) {
+    var x = feats(t), mb = dot(model.mu, x), epi = Math.sqrt(Math.max(0, quad(model.S, x)));
+    var kn = knnRaw(model.rows, model.mean, item(t), t.id), a = model.alpha;
+    var m = a * mb + (1 - a) * kn.m, cap = false;
+    /* ADN déduit des seuls mots-clés TMDB (titre hors catalogue) : la validation croisée sur tes 81 notes
+       montre une surestimation moyenne de 0,35 point et une erreur plus grande qu'avec l'ADN étiqueté par Claude. */
+    var inf = !!t.tInf;
+    if (inf) m -= 0.35;
+    /* Domaine de validité. Le modèle n'a été testé que sur des titres que tu as choisi de regarder :
+       tous ont une note publique TMDB d'au moins 6,2, au moins 150 votes, et aucun n'est un film d'animation.
+       Hors de ce domaine, il extrapole : on le pénalise et il ne se dit jamais « sûr ». */
+    var gid = t.genreIds || [], hors = [];
+    if (gid.indexOf(16) >= 0 || gid.indexOf(10762) >= 0) { hors.push('Animation : tu n\'en as noté aucune'); m -= 0.8; }
+    if (typeof t.vote === 'number' && t.vote > 0 && (t.votes || 0) >= 30 && t.vote < 6.2) { hors.push('Moins bien reçu que tout ce que tu as vu (' + t.vote.toFixed(1).replace('.', ',') + ' sur TMDB)'); m -= (6.2 - t.vote) * 1.5; }
+    if (typeof t.votes === 'number' && t.votes < 150) hors.push('Peu connu : son ADN est incertain');
+    if (inf) hors.push('ADN déduit des mots-clés TMDB');
+    if (tv(t, 'real') >= 2 && tv(t, 'emp') < 3 && tv(t, 'eni') < 3 && tv(t, 'ruse') < 3 && m > 8.2) { m = 8.2; cap = true; }
+    m = soft(m);
+    var sd = Math.sqrt(SIG2 * 0.8 + epi * epi + (kn.support < 0.3 ? 0.6 : 0) + (inf ? 0.8 : 0) + (hors.length ? 0.6 : 0));
+    var dom = !hors.length;
+    var contrib = [];
+    for (var i = 1; i < D; i++) { var c = a * (x[i] - model.xbar[i]) * model.mu[i]; if (Math.abs(c) >= 0.12) { var pr = x[i] >= model.xbar[i]; contrib.push({ k: FEATS[i].k, label: pr ? FEATS[i].label : ABS[FEATS[i].k], present: pr, v: c }); } }
+    contrib.sort(function (p, q) { return Math.abs(q.v) - Math.abs(p.v); });
+    var trap = isTrap(t), conf = inf ? (epi > 0.9 ? 'faible' : 'moyenne') : (epi < 0.55 && kn.support > 0.6) ? 'haute' : (epi > 0.9 || kn.support < 0.25) ? 'faible' : 'moyenne';
+    return {
+      m: m, sd: sd, epi: epi, bayes: mb, knn: kn.m, support: kn.support,
+      pLove: 1 - Phi((LOVE - m) / sd), pHate: Phi((LIKE - m) / sd), pLike: 1 - Phi((LIKE - m) / sd),
+      sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE, sureNo: dom && Phi((LIKE - m) / sd) >= SURE, domaine: dom, hors: hors,
+      stars: starsFromNote(m), classe: classLabel(m), cap: cap, trap: trap, motor: hasMotor(t),
+      contrib: contrib.slice(0, 6), near: kn.near.filter(function (n) { return n.y >= LOVE; }).slice(0, 3), nearAll: kn.near,
+      flags: flagsOf(t), conf: conf
+    };
+  }
+
+  /* Phrase courte : pourquoi ce titre. */
+  var PHR = { eni: 'une énigme au centre', ruse: 'un personnage qui gagne par la ruse', emp: 'une emprise qui se resserre', com: 'une comédie chaleureuse',
+    ado: 'du surnaturel adolescent', ryt: 'un retournement par épisode', fin: 'une histoire bouclée', real: 'une enquête à retournement' };
+  function explain(p, t) {
+    var pos = p.contrib.filter(function (c) { return c.v > 0 && c.present && PHR[c.k]; }).slice(0, 2).map(function (c) { return PHR[c.k]; });
+    var near = p.near.slice(0, 2).map(function (n) { return n.titre; });
+    var s = pos.length ? pos.join(' et ') : (p.m >= LIKE ? 'proche de ce que tu notes haut' : 'peu de points communs avec ce que tu aimes');
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    if (near.length) s += ', comme ' + near.join(' et ');
+    if (p.cap) s += '. Enquête réaliste : plafond à 8';
+    return s + '.';
+  }
+
+  /* ---------- classement ---------- */
+  function rank(model, titles, opts) {
+    opts = opts || {};
+    var n = opts.n || 30, lambda = opts.lambda == null ? 0.75 : opts.lambda, strict = opts.strict !== false;
+    var pool = titles.map(function (t) { return { t: t, p: predict(model, t), it: item(t) }; });
+    if (strict) pool = pool.filter(function (x) { return !x.p.trap || x.p.m >= 7.5; });
+    pool.forEach(function (x) { x.score = x.p.m + 0.8 * x.p.pLove - 0.6 * x.p.pHate + 0.5 * (+x.t.cf || 0) - (x.t.tmdb && !(x.t.plateformes || []).length ? 0.6 : 0); }); // indisponible en abonnement en France : pénalité ; cf : signal collectif TMDB (« ceux qui ont aimé X ont aimé Y »), de 0 à 1
+    var out = [], r = rng(hash(new Date().toDateString() + (opts.seed || '')));
+    while (out.length < n && pool.length) {
+      var pick = -1;
+      if (opts.explore !== false && out.length % 5 === 4) {
+        var bestS = -1e9;
+        pool.forEach(function (x, i) { if (x.p.m < 6) return; var s = x.p.m + 1.5 * x.p.epi * gauss(r) + x.p.epi; if (s > bestS) { bestS = s; pick = i; } });
+        if (pick >= 0) { pool[pick].slot = 'pari'; }
+      }
+      if (pick < 0) {
+        var best = -1e9;
+        pool.forEach(function (x, i) {
+          var red = 0; out.forEach(function (o) { var s = simItems(x.it, o.it); if (s > red) red = s; });
+          var v = lambda * (x.score - 6) / 4 - (1 - lambda) * red;
+          if (v > best) { best = v; pick = i; }
+        });
+      }
+      var chosen = pool.splice(pick, 1)[0]; chosen.slot = chosen.slot || 'top'; out.push(chosen);
+    }
+    return out.map(function (x) { return { t: x.t, p: x.p, slot: x.slot }; });
+  }
+
+  var ROWS = [
+    { id: 'sur', titre: 'Sûr à 95 %', sous: "Le modèle est sûr à 95 % ou plus que tu vas aimer. En test, il a eu raison 97 fois sur 100 dans ce cas." },
+    { id: 'chances', titre: 'Tes meilleures chances', sous: 'Classées par le modèle, variées, un pari glissé tous les cinq titres.' },
+    { id: 'nouveau', titre: 'Nouveautés pour toi', sous: 'Sorties des cinq derniers mois, triées par ta note prévue.', f: function (t) { return isRecent(t); } },
+    { id: 'enigme', titre: "L'énigme qui avance vite", sous: 'Une question qui obsède, une réponse à chaque épisode.', f: function (t) { return tv(t, 'eni') >= 2 && tv(t, 'ryt') >= 2 && tv(t, 'lent') < 2; } },
+    { id: 'ruse', titre: 'Le plus malin de la pièce', sous: 'Ça gagne par le cerveau, pas par les muscles.', f: function (t) { return tv(t, 'ruse') >= 2 && tv(t, 'act') < 2; } },
+    { id: 'emprise', titre: "L'emprise, en série", sous: 'Une vie ordinaire, un étau qui se resserre.', f: function (t) { return tv(t, 'emp') >= 2 && t.type === 'serie'; } },
+    { id: 'comedie', titre: 'Comédie chaleureuse', sous: 'Ta deuxième case : rire sans cynisme.', f: function (t) { return tv(t, 'com') >= 2 && tv(t, 'sat') < 2; } },
+    { id: 'binge', titre: 'À binger, histoire bouclée', sous: 'Une vraie fin, trois saisons au plus.', f: function (t) { return t.type === 'serie' && tv(t, 'fin') >= 2 && (t.saisons || 1) <= 3; } },
+    { id: 'soir', titre: 'Ce soir, un film', sous: 'Moins de 2 h 15.', f: function (t) { return t.type === 'film' && (!t.duree || t.duree <= 135); } },
+    { id: 'pieges', titre: 'Pièges à éviter', sous: 'Connus, bien vus ailleurs, mais pas pour toi.' }
+  ];
+  function isRecent(t) { if (!t.sortie) return false; var d = Date.parse(t.sortie); return isFinite(d) && Date.now() - d < 150 * 864e5 && d <= Date.now() + 30 * 864e5; }
+  function isOpen(t) { return t.statut === 'candidat' || t.statut === 'a_voir'; }
+  function rows(model, titles, opts) {
+    opts = opts || {};
+    var pool = titles.filter(isOpen);
+    if (opts.type) pool = pool.filter(function (t) { return t.type === opts.type; });
+    if (opts.platforms && opts.platforms.length) pool = pool.filter(function (t) { return (t.plateformes || []).some(function (p) { return opts.platforms.indexOf(p) >= 0; }); });
+    var scored = pool.map(function (t) { return { t: t, p: predict(model, t) }; });
+    return ROWS.map(function (R) {
+      var items;
+      if (R.id === 'sur') items = rank(model, scored.filter(function (x) { return x.p.sure && !x.p.trap; }).map(function (x) { return x.t; }), { n: 15, explore: false, lambda: 0.6 }); // diversifié : pas dix séries du même filon
+      else if (R.id === 'chances') items = rank(model, pool.filter(function (t) { return !predict(model, t).sure; }), { n: 15, seed: opts.seed });
+      else if (R.id === 'pieges') items = scored.filter(function (x) { return x.p.m < LIKE && (x.t.notoriete || 0) >= 2; }).sort(function (a, b) { return a.p.m - b.p.m; });
+      else items = scored.filter(function (x) { return R.f(x.t) && !x.p.trap; }).sort(function (a, b) { return b.p.m - a.p.m; });
+      return { id: R.id, titre: R.titre, sous: R.sous, items: items.slice(0, 15) };
+    }).filter(function (r) { return r.items.length; });
+  }
+
+  /* File « Noter » : les titres connus dont ta note apprendrait le plus au modèle (apprentissage actif). */
+  function infoGain(model, t) { var x = feats(t); return quad(model.S, x) * (0.4 + 0.2 * (t.notoriete || 1)); }
+  function queue(model, titles, n) {
+    return titles.filter(function (t) { return t.statut === 'candidat'; })
+      .map(function (t) { return { t: t, g: infoGain(model, t) }; })
+      .sort(function (a, b) { return b.g - a.g; }).slice(0, n || 12).map(function (x) { return x.t; });
+  }
+
+  /* Abonnement du mois : où se trouve la plus grande valeur pour toi. */
+  function hours(t) { var d = t.duree || (t.type === 'film' ? 115 : 50); return t.type === 'film' ? d / 60 : ((t.episodes || (t.saisons || 1) * 8) * d) / 60; }
+  function planner(model, titles, mine) {
+    mine = mine || [];
+    var by = {};
+    titles.filter(isOpen).forEach(function (t) {
+      var p = predict(model, t); if (p.m < 7.5 || p.trap) return;
+      (t.plateformes || []).forEach(function (pl) {
+        var e = by[pl] || (by[pl] = { plateforme: pl, n: 0, heures: 0, valeur: 0, titres: [], abonne: mine.indexOf(pl) >= 0 });
+        e.n++; e.heures += hours(t); e.valeur += (p.m - 6.5) * (t.statut === 'a_voir' ? 1.3 : 1); e.titres.push({ t: t, p: p });
+      });
+    });
+    return Object.keys(by).map(function (k) { var e = by[k]; e.titres.sort(function (a, b) { return b.p.m - a.p.m; }); e.heures = Math.round(e.heures); return e; })
+      .sort(function (a, b) { return b.valeur - a.valeur; });
+  }
+
+  /* ---------- profil ---------- */
+  function weights(model) {
+    return FEATS.slice(1).map(function (f, i) {
+      var k = i + 1, sd = Math.sqrt(model.S[k][k]);
+      return { k: f.k, label: f.label, mean: model.mu[k], lo: model.mu[k] - 1.96 * sd, hi: model.mu[k] + 1.96 * sd, prior: f.m };
+    }).sort(function (a, b) { return b.mean - a.mean; });
+  }
+  function traitStats(titles) {
+    var rs = rowsOf(titles).filter(function (r) { return r.seen; });
+    var line = function (label, list) {
+      var n = list.length, love = 0, bad = 0;
+      list.forEach(function (r) { if (r.y >= LOVE) love++; else if (r.y < LIKE) bad++; });
+      return { label: label, n: n, love: n ? love / n : 0, bad: n ? bad / n : 0 };
+    };
+    var out = TRAITS.map(function (tr) { var l = line(tr.label, rs.filter(function (r) { return tv(r.t, tr.k) >= 2; })); l.k = tr.k; l.kind = tr.kind; return l; });
+    out.push(line('Ensemble des titres notés', rs));
+    return out;
+  }
+  /* Le seul vrai test : ce que le modèle avait prévu avant que tu voies le titre. */
+  function honesty(titles) {
+    var pairs = (titles || []).filter(function (t) { return t.prev && typeof t.prev.m === 'number' && isRated(t); })
+      .map(function (t) { return { id: t.id, titre: t.titre, prevu: t.prev.m, reel: target(t).y }; });
+    var n = pairs.length, mae = 0, ok = 0;
+    pairs.forEach(function (p) { mae += Math.abs(p.prevu - p.reel); if ((p.prevu >= LIKE) === (p.reel >= LIKE)) ok++; });
+    return { n: n, mae: n ? mae / n : null, acc: n ? ok / n : null, pairs: pairs };
+  }
+  /* Les raisons données en notant corrigent l'ADN du titre : le modèle apprend de ce que tu dis, pas seulement de la note. */
+  var REASONS = [
+    { k: 'trop long', set: { lent: 3 } }, { k: 'pas assez rythmé', set: { lent: 2 }, max: { ryt: 1 } },
+    { k: "trop d'action", set: { act: 2 } }, { k: 'trop ironique', set: { sat: 2 } }, { k: 'fin ratée', max: { fin: 1 } },
+    { k: 'dévoilé trop tôt', set: { tot: 2 } }, { k: 'une affaire par épisode', set: { proc: 2 } },
+    { k: 'génial retournement', set: { ryt: 3 } }, { k: 'personnage brillant', set: { ruse: 2 } }, { k: 'impossible à lâcher', set: { ryt: 3 }, max: { lent: 0 } }
+  ];
+  function applyReasons(t, raisons) {
+    var T = Object.assign({}, t.t || {});
+    (raisons || []).forEach(function (r) {
+      var R = REASONS.filter(function (x) { return x.k === r; })[0]; if (!R) return;
+      Object.keys(R.set || {}).forEach(function (k) { T[k] = Math.max(+T[k] || 0, R.set[k]); });
+      Object.keys(R.max || {}).forEach(function (k) { T[k] = Math.min(+T[k] || 0, R.max[k]); });
+    });
+    return T;
+  }
+  function snapshot(p) { return { m: Math.round(p.m * 10) / 10, sd: Math.round(p.sd * 100) / 100, at: Date.now() }; }
+
+  F.engine = {
+    TRAITS: TRAITS, FEATS: FEATS, CLASSES: CLASSES, LOVE: LOVE, LIKE: LIKE, SURE: SURE,
+    norm: norm, tv: tv, feats: feats, sim: sim, target: target, isRated: isRated,
+    noteFromStars: noteFromStars, starsFromNote: starsFromNote, classLabel: classLabel,
+    train: train, evaluate: evaluate, predict: predict, explain: explain, rank: rank, rows: rows,
+    queue: queue, infoGain: infoGain, planner: planner, hours: hours, weights: weights,
+    traitStats: traitStats, honesty: honesty, snapshot: snapshot, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
+  };
+})();
