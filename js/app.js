@@ -14,7 +14,7 @@
   var S = {
     route: 'pour-toi', type: 'tout', mine: false, focus: null, tmdbRes: null, tmdbQ: '',
     aStep: 1, aEmail: '', aPass: '', aPass2: '', aPrenom: '', aShow: false, aErr: null, aBusy: false, aForgot: false, aWrong: false,
-    pwNew: '', pwNew2: '', pwBusy: false, pwErr: null, fNote: 0, fText: '', fBusy: false, fDone: false, fErr: null, avisPage: 'profil', delText: '', delBusy: false, delErr: null,
+    pwNew: '', pwNew2: '', pwBusy: false, pwErr: null, fNote: 0, fReco: null, fText: '', fBusy: false, fDone: false, fErr: null, avisPage: 'profil', delText: '', delBusy: false, delErr: null,
     isAdmin: false, adminFor: null, adm: null, admConfirm: null, admPw: null, admBusy: null, installEvt: null, installOff: false, impBusy: false, pCode: '', pBusy: false, pm: null, redo: false,
     q: '', qStep: 1, qFormat: 'les deux', qPlats: [], qTout: true, qRep: {}, qNotes: {}, qBusy: false, qErr: null,
     searched: '', local: [], found: null, foundErr: null, extra: {},
@@ -574,6 +574,8 @@
     if (S.fDone) return h + '<p style="margin:0" role="status"><b>Merci, Aubin le lira.</b></p><button class="btn" type="button" data-act="avisagain" style="margin-top:12px">Écrire un autre avis</button></div></section>';
     h += '<form class="form" data-form="avis" novalidate><div><p class="lbl" style="margin-top:0" id="f-l">Ta note de 1 à 5</p><div class="chips" role="group" aria-labelledby="f-l">' +
       [1, 2, 3, 4, 5].map(function (n) { return '<button class="chip" type="button" data-act="fnote" data-v="' + n + '" aria-pressed="' + (S.fNote === n) + '" aria-label="' + n + ' sur 5" style="min-width:48px;justify-content:center">' + n + '</button>'; }).join('') + '</div></div>' +
+      '<div><p class="lbl" id="f-r">Recommanderais-tu Flair à un ami ? <span class="muted">(facultatif)</span></p><div class="reco" role="group" aria-labelledby="f-r">' +
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button class="chip" type="button" data-act="freco" data-v="' + n + '" aria-pressed="' + (S.fReco === n) + '" aria-label="' + n + ' sur 10">' + n + '</button>'; }).join('') + '</div><div class="reco-l"><span>Pas du tout</span><span>Sans hésiter</span></div></div>' +
       '<div class="field"><label for="f-text">Ton message</label><textarea id="f-text" data-bind="fText" maxlength="2000" placeholder="Ce qui marche, ce qui te gêne, ce qui manque">' + esc(S.fText) + '</textarea></div>' +
       (S.fErr ? '<p class="fnote" role="alert" style="color:var(--ac)">' + esc(S.fErr) + '</p>' : '') +
       '<button class="btn btn-p" type="submit"' + (S.fBusy ? ' disabled' : '') + '>' + (S.fBusy ? 'Envoi…' : 'Envoyer mon avis') + '</button></form></div></section>';
@@ -583,7 +585,7 @@
     if (S.fBusy) return;
     if (!S.fNote) { S.fErr = 'Choisis une note de 1 à 5.'; render(); return; }
     S.fBusy = true; S.fErr = null; render();
-    Promise.resolve(CL.envoyerAvis({ texte: (S.fText || '').trim(), note: S.fNote, page: S.avisPage || 'profil' })).then(function () { S.fBusy = false; S.fDone = true; S.fNote = 0; S.fText = ''; render(); },
+    Promise.resolve(CL.envoyerAvis({ texte: (S.fText || '').trim(), note: S.fNote, recommande: S.fReco, page: S.avisPage || 'profil' })).then(function () { S.fBusy = false; S.fDone = true; S.fNote = 0; S.fReco = null; S.fText = ''; render(); },
       function () { S.fBusy = false; S.fErr = 'Envoi impossible pour le moment. Réessaie.'; render(); });
   }
   function dangerSection() {
@@ -634,9 +636,13 @@
       render();
     });
   }
+  function visite() {
+    var uid = cp().userId; if (!uid || cp().etat !== 'connecte' || S.visiteFor === uid || !CL.marquerVisite) return;
+    S.visiteFor = uid; Promise.resolve(CL.marquerVisite()).catch(function () { });
+  }
   function loadAdmin() {
     S.adm = { loading: true }; render();
-    Promise.all([CL.statsTesteurs(), CL.avisTous()]).then(function (r) { S.adm = { stats: r[0], avis: r[1] }; render(); },
+    Promise.all([CL.statsTesteurs(), CL.avisTous(), Promise.resolve(CL.metriques()).catch(function () { return null; })]).then(function (r) { S.adm = { stats: r[0], avis: r[1], m: r[2], at: new Date() }; render(); },
       function () { S.adm = { err: 'Chargement impossible pour le moment.' }; render(); });
   }
   function doReset(uid) {
@@ -659,6 +665,146 @@
     if (!v) return '–'; var d = new Date(v); if (isNaN(d)) return '–';
     return d.toLocaleDateString('fr-FR', time ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
   }
+
+  /* ---------- Feu vert App Store ---------- */
+  function pc(a, b) { return b > 0 ? a / b * 100 : null; }
+  function fp(v) { return v == null ? '–' : Math.round(v) + ' %'; }
+  function stat(v, seuil, n, min) {
+    if (v == null || n < min) return 'gris';
+    return v >= seuil ? 'vert' : v >= seuil - 10 ? 'orange' : 'rouge';
+  }
+  var RANG = { gris: 0, vert: 1, orange: 2, rouge: 3 };
+  function pire(a, b) { return RANG[a] >= RANG[b] ? a : b; }
+  var STAT = { vert: ['✓', 'Atteint'], orange: ['!', 'Presque'], rouge: ['✕', 'Sous le seuil'], gris: ['…', 'Pas assez de données'] };
+  function indicateurs(m) {
+    var reco = m.reco || {}, sur = m.sur || {}, act = m.activation || {}, ret = m.retention || {}, sat = m.satisfaction || {};
+    var s2 = ret.s2 || {}, s4 = ret.s4 || {};
+    var i1 = pc(reco.aimes, reco.n), i1b = pc(reco.adores, reco.n), i2 = pc(sur.aimes, sur.n), i3 = pc(act.actives, act.inscrits);
+    var r2 = pc(s2.revenus, s2.eligibles), r4 = pc(s4.revenus, s4.eligibles);
+    var moy = sat.n > 0 && sat.moyenne != null ? +sat.moyenne : null, nps = sat.nps_n > 0 ? (sat.promoteurs - sat.detracteurs) / sat.nps_n * 100 : null;
+    var st2 = stat(r2, 40, s2.eligibles || 0, 5), st4 = stat(r4, 25, s4.eligibles || 0, 5);
+    var sret = st2 === 'gris' ? 'gris' : st4 === 'gris' ? st2 : pire(st2, st4);
+    var sa = stat(moy, 4, sat.n || 0, 5), sn = nps == null ? 'gris' : stat(nps, 30, sat.nps_n || 0, 5);
+    return {
+      i1: i1, i1b: i1b, s1: stat(i1, 75, reco.n || 0, 20), i2: i2, s2: stat(i2, 90, sur.n || 0, 20), i3: i3, s3: stat(i3, 70, act.inscrits || 0, 5),
+      r2: r2, r4: r4, sret: sret, moy: moy, nps: nps, ssat: sa === 'gris' ? 'gris' : sn === 'gris' ? sa : pire(sa, sn)
+    };
+  }
+  function decision(m, I) {
+    var actifs = +m.actifs_7j || 0, np = (m.toutes || {}).n || 0;
+    if (actifs < 15 || np < 100) return ['gris', 'Pas encore assez de données pour décider', 'Il faut au moins 15 testeurs actifs et 100 prédictions vérifiées.'];
+    if (I.s1 === 'rouge') return ['rouge', 'Le moteur doit progresser avant de publier', 'Moins de 65 % des recommandations sont aimées.'];
+    if (I.s1 === 'vert' && I.s3 === 'vert' && I.sret === 'vert') return ['vert', 'Feu vert : lance l’app App Store', 'Les recommandations, l’activation et la rétention passent leur seuil.'];
+    if (I.s1 === 'vert' && (I.s3 === 'rouge' || I.sret === 'rouge')) return ['orange', 'Ça recommande bien, mais il faut donner envie de revenir', 'Les recommandations sont justes ; l’activation ou la rétention est trop basse.'];
+    return ['gris', 'Pas encore assez de données pour décider', 'Les indicateurs ne permettent pas encore de trancher.'];
+  }
+  function prog(label, v, max, note) {
+    var w = Math.min(100, Math.round(v / max * 100));
+    return '<div class="pg"><div class="pg-h"><span>' + esc(label) + '</span><b>' + esc(v) + ' / ' + esc(max) + '</b></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + max + '" aria-valuenow="' + Math.min(v, max) + '" aria-label="' + esc(label) + '"><i style="width:' + w + '%"></i></div>' + (note ? '<p class="fnote">' + esc(note) + '</p>' : '') + '</div>';
+  }
+  function ind(titre, big, sub, seuil, status, n, expl, vide) {
+    var b = STAT[status];
+    return '<div class="ind ' + status + '"><div class="ind-h"><h3>' + esc(titre) + '</h3><span class="badge ' + status + '"><span aria-hidden="true">' + b[0] + '</span> ' + esc(b[1]) + '</span></div>' +
+      '<div class="ind-v">' + (vide ? '<b class="nil">–</b><span>pas encore mesurable</span>' : big) + '</div>' +
+      (sub ? '<p class="ind-s">' + sub + '</p>' : '') +
+      '<p class="ind-t">Seuil : ' + esc(seuil) + ' · ' + esc(n) + '</p><p class="ind-e">' + esc(expl) + '</p></div>';
+  }
+  function feuVert(a) {
+    var h = '<section class="sec" aria-labelledby="fv-t"><div class="sec-h"><h2 id="fv-t">Feu vert App Store</h2><p class="fv-up"><span>Actualisé à ' + esc(a.at ? a.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '–') + '</span> <button class="btn btn-s" type="button" data-act="admload">Actualiser</button></p></div>';
+    var m = a.m;
+    if (!m || m.inscrits == null) return h + '<div class="empty"><p>Les indicateurs ne sont pas disponibles pour le moment.</p></div></section>';
+    var I = indicateurs(m), d = decision(m, I), reco = m.reco || {}, sur = m.sur || {}, act = m.activation || {}, ret = m.retention || {}, sat = m.satisfaction || {}, s2 = ret.s2 || {}, s4 = ret.s4 || {}, tt = m.toutes || {};
+    h += '<div class="decision ' + d[0] + '" role="status"><b>' + esc(d[1]) + '</b><span>' + esc(d[2]) + '</span></div>';
+    h += '<div class="panel pgs">' + prog('Testeurs actifs sur 7 jours (objectif : 15 testeurs actifs sur 4 semaines)', +m.actifs_7j || 0, 15, (m.inscrits || 0) + ' inscrits au total') + prog('Prédictions vérifiées', tt.n || 0, 100) + '</div>';
+    h += '<div class="inds">';
+    h += ind('Justesse des recommandations', '<b>' + fp(I.i1) + '</b>', 'dont adorés : ' + esc(fp(I.i1b)), '75 % ou plus', I.s1, 'n = ' + (reco.n || 0) + ' (min. 20)', 'Part des titres recommandés que tu as ensuite aimés.', I.i1 == null || (reco.n || 0) < 20);
+    h += ind('Fiabilité du mode « Sûr à 95 % »', '<b>' + fp(I.i2) + '</b>', '', '90 % ou plus', I.s2, 'n = ' + (sur.n || 0) + ' (min. 20)', 'Quand Flair affirme que tu vas aimer, il a raison dans ce pourcentage des cas.', I.i2 == null || (sur.n || 0) < 20);
+    h += ind('Activation', '<b>' + fp(I.i3) + '</b>', '', '70 % ou plus', I.s3, 'n = ' + (act.inscrits || 0) + ' inscrits (min. 5)', 'Inscrits qui ont noté au moins 10 titres : Flair les connaît assez pour bien conseiller.', I.i3 == null || (act.inscrits || 0) < 5);
+    var retVide = (s2.eligibles || 0) === 0;
+    h += ind('Rétention', '<b>' + esc(fp(I.r2)) + '</b><span class="and">à 2 sem.</span><b>' + esc(fp(I.r4)) + '</b><span class="and">à 4 sem.</span>', retVide ? 'mesurable 14 jours (puis 28) après les premières inscriptions' : '', '40 % à 2 semaines, 25 % à 4 semaines', I.sret, 'éligibles : ' + (s2.eligibles || 0) + ' et ' + (s4.eligibles || 0) + ' (min. 5)', 'Testeurs qui reviennent la 2e puis la 4e semaine après leur inscription.', retVide && !(s4.eligibles));
+    h += ind('Satisfaction', '<b>' + (I.moy == null ? '–' : fr1(I.moy) + '/5') + '</b><span class="and">NPS</span><b>' + (I.nps == null ? '–' : (I.nps > 0 ? '+' : '') + Math.round(I.nps)) + '</b>', '', 'note 4/5 ou plus, NPS +30 ou plus', I.ssat, (sat.n || 0) + ' avis (min. 5)', 'Note moyenne des avis, et part des testeurs qui recommandent Flair moins ceux qui le déconseillent.', !(sat.n > 0));
+    h += '</div>';
+    h += '<p class="sec2">Justesse sur toutes les prédictions vérifiées : <b>' + esc(fp(pc(tt.justes, tt.n))) + '</b> (n = ' + esc(tt.n || 0) + ')</p>';
+    h += '<div class="charts"><div class="panel"><h3 class="ch-t">Inscrits et actifs</h3><p class="ch-s">30 derniers jours</p><div class="leg"><span><i class="lg lb"></i>Actifs par jour</span><span><i class="lg ll"></i>Inscrits cumulés</span></div><div class="vz" data-chart="jours"></div></div>';
+    h += '<div class="panel"><h3 class="ch-t">Justesse des recommandations, semaine par semaine</h3><p class="ch-s">Part de titres aimés ; ligne pointillée : seuil de 75 %</p><div class="vz" data-chart="semaines"></div></div></div>';
+    var q = act.questionnaire || 0, ins = act.inscrits || 0, rv = s2.revenus || 0, eligOk = (s2.eligibles || 0) > 0;
+    var steps = [['Inscrits', ins, ins + ''], ['Questionnaire fait', q, ''], ['Activés (10 notes)', act.actives || 0, ''], ['Revenus la 2e semaine', eligOk ? rv : null, '']];
+    h += '<div class="panel"><h3 class="ch-t">Parcours des testeurs</h3><div class="fun">';
+    steps.forEach(function (x, i) {
+      var v = x[1], w = v == null || !ins ? 0 : Math.min(100, v / ins * 100);
+      var lab = v == null ? 'à venir' : v + (ins ? ' · ' + Math.round(v / ins * 100) + ' %' : '');
+      if (i === 3 && v != null) lab = v + ' sur ' + s2.eligibles + ' éligibles';
+      h += '<div class="fun-r"><span class="fun-l">' + esc(x[0]) + '</span><div class="bar"><i style="width:' + w.toFixed(1) + '%"></i></div><b class="fun-v">' + esc(lab) + '</b></div>';
+    });
+    h += '</div></div></section>';
+    return h;
+  }
+  /* graphiques SVG, dimensionnés sur leur conteneur */
+  var ro = null, chartData = null;
+  function svgOpen(w, ht) { return '<svg width="' + w + '" height="' + ht + '" viewBox="0 0 ' + w + ' ' + ht + '" role="img" aria-label="Graphique">'; }
+  function nice(mx) { if (mx <= 4) return 4; if (mx <= 8) return 8; var p = Math.pow(10, Math.floor(Math.log10(mx))), f = mx / p; return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+  function dm(j) { var x = String(j || '').slice(0, 10).split('-'); return x.length === 3 ? +x[2] + '/' + +x[1] : ''; }
+  function drawChart(el) {
+    var m = chartData || {}, w = Math.floor(el.clientWidth);
+    if (w < 120) return;
+    var kind = el.getAttribute('data-chart'), ht = 210, L = 30, R = 14, T = 12, B = 34, pw = w - L - R, ph = ht - T - B, g = '', i;
+    if (kind === 'jours') {
+      var js = m.jours || [];
+      if (!js.length) { el.innerHTML = '<p class="vz-empty">Pas encore de données.</p>'; return; }
+      var tot = 0; js.forEach(function (x) { tot += +x.inscrits || 0; });
+      var cum = (+m.inscrits || 0) - tot, cs = js.map(function (x) { cum += +x.inscrits || 0; return cum; });
+      var mx = 0; js.forEach(function (x, k) { mx = Math.max(mx, +x.actifs || 0, cs[k]); });
+      var top = nice(mx), n = js.length, step = pw / n, bw = Math.max(2, Math.min(14, step - 2));
+      var Y = function (v) { return T + ph - v / top * ph; };
+      [0, 0.5, 1].forEach(function (f) { var y = Y(top * f); g += '<line x1="' + L + '" x2="' + (w - R) + '" y1="' + y + '" y2="' + y + '" class="gr"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end" class="ax">' + Math.round(top * f) + '</text>'; });
+      js.forEach(function (x, k) {
+        var cx = L + step * (k + 0.5), v = +x.actifs || 0, tip = dm(x.jour) + ' : ' + v + ' actif' + (v > 1 ? 's' : '') + ', ' + cs[k] + ' inscrit' + (cs[k] > 1 ? 's' : '') + ' au total';
+        if (v > 0) g += '<path d="M' + (cx - bw / 2) + ' ' + (T + ph) + 'V' + (Y(v) + 3) + 'q0-3 3-3h' + (bw - 6) + 'q3 0 3 3V' + (T + ph) + 'z" class="mb"/>';
+        g += '<rect x="' + (cx - step / 2) + '" y="' + T + '" width="' + step + '" height="' + ph + '" fill="transparent" data-tip="' + esc(tip) + '"/>';
+      });
+      var pts = cs.map(function (v, k) { return (L + step * (k + 0.5)).toFixed(1) + ',' + Y(v).toFixed(1); }).join(' ');
+      g += '<polyline points="' + pts + '" class="ln"/>';
+      var lx = L + step * (n - 0.5), ly = Y(cs[n - 1]);
+      g += '<circle cx="' + lx + '" cy="' + ly + '" r="4" class="ld"/><text x="' + (lx - 8) + '" y="' + (ly < T + 14 ? ly + 16 : ly - 9) + '" text-anchor="end" class="ax lab">' + cs[n - 1] + '</text>';
+      var every = Math.max(1, Math.ceil(52 / step));
+      js.forEach(function (x, k) { if ((n - 1 - k) % every === 0) g += '<text x="' + (L + step * (k + 0.5)) + '" y="' + (ht - 14) + '" text-anchor="middle" class="ax">' + esc(dm(x.jour)) + '</text>'; });
+      el.innerHTML = svgOpen(w, ht) + g + '</svg>';
+    } else if (kind === 'semaines') {
+      var ss = (m.semaines || []).slice(-12);
+      if (!ss.length) { el.innerHTML = '<p class="vz-empty">Pas encore de recommandations notées.</p>'; return; }
+      var n2 = ss.length, st2 = pw / n2, bw2 = Math.max(6, Math.min(36, st2 - 6)), Y2 = function (v) { return T + ph - v / 100 * ph; };
+      [0, 50, 100].forEach(function (f) { var y = Y2(f); g += '<line x1="' + L + '" x2="' + (w - R) + '" y1="' + y + '" y2="' + y + '" class="gr"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end" class="ax">' + f + '</text>'; });
+      var ev2 = Math.max(1, Math.ceil(40 / st2));
+      ss.forEach(function (x, k) {
+        var cx = L + st2 * (k + 0.5), nn = +x.n || 0, v = nn ? (+x.aimes || 0) / nn * 100 : 0, tip = 'Semaine du ' + dm(x.semaine) + ' : ' + Math.round(v) + ' % aimés (' + (+x.aimes || 0) + ' sur ' + nn + ')';
+        if (nn && v > 0) g += '<path d="M' + (cx - bw2 / 2) + ' ' + (T + ph) + 'V' + (Y2(v) + 4) + 'q0-4 4-4h' + (bw2 - 8) + 'q4 0 4 4V' + (T + ph) + 'z" class="mb"/>';
+        g += '<rect x="' + (cx - st2 / 2) + '" y="' + T + '" width="' + st2 + '" height="' + (ph + B) + '" fill="transparent" data-tip="' + esc(tip) + '"/>';
+        g += '<text x="' + cx + '" y="' + (ht - 4) + '" text-anchor="middle" class="ax">' + nn + '</text>';
+        if ((n2 - 1 - k) % ev2 === 0) g += '<text x="' + cx + '" y="' + (ht - 18) + '" text-anchor="middle" class="ax">' + esc(dm(x.semaine)) + '</text>';
+      });
+      var y75 = Y2(75);
+      g += '<line x1="' + L + '" x2="' + (w - R) + '" y1="' + y75 + '" y2="' + y75 + '" class="th"/><text x="' + (w - R) + '" y="' + (y75 - 5) + '" text-anchor="end" class="ax lab">Seuil 75 %</text>';
+      g += '<text x="' + (L - 6) + '" y="' + (ht - 4) + '" text-anchor="end" class="ax">n</text>';
+      el.innerHTML = svgOpen(w, ht) + g + '</svg>';
+    }
+  }
+  function initCharts() {
+    if (ro) { ro.disconnect(); ro = null; }
+    var els = $view.querySelectorAll('.vz'); if (!els.length || !S.adm || !S.adm.m) return;
+    chartData = S.adm.m;
+    Array.prototype.forEach.call(els, drawChart);
+    if (window.ResizeObserver) { ro = new ResizeObserver(function (es) { es.forEach(function (e) { drawChart(e.target); }); }); Array.prototype.forEach.call(els, function (e) { ro.observe(e); }); }
+  }
+  var tipEl = null;
+  function tipShow(t, x, y) {
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'vz-tip'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl); }
+    if (!t) { tipEl.style.display = 'none'; return; }
+    tipEl.textContent = t; tipEl.style.display = 'block';
+    var w = tipEl.offsetWidth; tipEl.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, x - w / 2)) + 'px'; tipEl.style.top = Math.max(6, y - 44) + 'px';
+  }
+  document.addEventListener('pointermove', function (e) { var t = e.target && e.target.getAttribute && e.target.getAttribute('data-tip'); tipShow(t, e.clientX, e.clientY); });
+  document.addEventListener('pointerdown', function (e) { var t = e.target && e.target.getAttribute && e.target.getAttribute('data-tip'); tipShow(t, e.clientX, e.clientY); });
+  document.addEventListener('scroll', function () { tipShow(null); }, true);
   function viewAdmin() {
     var h = head('Tableau de bord', 'Suivi des testeurs de Flair.');
     h += '<p><a href="#profil">← Retour au profil</a></p>';
@@ -671,6 +817,7 @@
     st.forEach(function (x) { nm[x.user_id] = x.prenom; });
     var actifs = st.filter(function (x) { return x.derniere_activite && now - new Date(x.derniere_activite).getTime() < 7 * 864e5; }).length;
     var sn = 0, sp = 0, sj = 0; st.forEach(function (x) { sn += +x.notes || 0; sp += +x.predictions || 0; sj += +x.justes || 0; });
+    h += feuVert(a);
     var tile = function (b, l) { return '<div class="stat"><b>' + esc(b) + '</b><span>' + esc(l) + '</span></div>'; };
     h += '<div class="stats">' + tile(st.length, 'testeurs') + tile(actifs, 'actifs sur 7 jours') + tile(sn, 'notes au total') + tile(sp, 'prédictions vérifiées') + tile(sp ? Math.round(sj / sp * 100) + ' %' : '–', 'justesse globale') + tile(av.length, 'avis reçus') + '</div>';
     h += '<section class="sec" aria-labelledby="adm-t"><div class="sec-h"><h2 id="adm-t">Testeurs</h2></div><div class="panel" style="padding:8px 12px"><table class="tbl stack adm"><thead><tr><th scope="col">Prénom</th><th scope="col">E-mail</th><th scope="col">Inscrit</th><th scope="col">Dernière activité</th><th scope="col">Notes</th><th scope="col">Prédictions</th><th scope="col">Justesse</th><th scope="col">Erreur moy.</th><th scope="col">Partenaire</th><th scope="col">Avis</th><th scope="col">Accès</th></tr></thead><tbody>';
@@ -687,7 +834,7 @@
     h += '</tbody></table></div></section>';
     h += '<section class="sec" aria-labelledby="adm-a"><div class="sec-h"><h2 id="adm-a">Avis</h2></div>';
     if (!av.length) h += '<div class="empty"><p>Aucun avis pour l’instant.</p></div>';
-    else h += '<ul class="sent">' + av.map(function (x) { return '<li><p class="muted small" style="margin:0 0 4px"><b>' + esc(nm[x.user_id] || 'Inconnu') + '</b> · ' + esc(frDate(x.cree, true)) + ' · ' + esc(x.note) + '/5 · ' + esc(x.page || '–') + '</p><p style="margin:0;overflow-wrap:anywhere">' + esc(x.texte || '(sans texte)') + '</p></li>'; }).join('') + '</ul>';
+    else h += '<ul class="sent">' + av.map(function (x) { return '<li><p class="muted small" style="margin:0 0 4px"><b>' + esc(nm[x.user_id] || 'Inconnu') + '</b> · ' + esc(frDate(x.cree, true)) + ' · ' + esc(x.note) + '/5 · ' + (x.recommande != null ? 'reco ' + esc(x.recommande) + '/10 · ' : '') + esc(x.page || '–') + '</p><p style="margin:0;overflow-wrap:anywhere">' + esc(x.texte || '(sans texte)') + '</p></li>'; }).join('') + '</ul>';
     return h + '</section>';
   }
   function coupleSection() {
@@ -722,7 +869,7 @@
   function doLogout() {
     if (!D) return;
     Promise.resolve().then(function () { return D.deconnecter(); }).catch(function () { }).then(function () {
-      S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.aStep = 1; S.aErr = null; S.aWrong = false; S.aForgot = false; S.aPass = ''; S.aPass2 = ''; S.isAdmin = false; S.adminFor = null; S.adm = null; S.admPw = null; S.admConfirm = null; S.fDone = false; S.fNote = 0; S.fText = ''; S.delText = ''; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
+      S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.aStep = 1; S.aErr = null; S.aWrong = false; S.aForgot = false; S.aPass = ''; S.aPass2 = ''; S.isAdmin = false; S.adminFor = null; S.adm = null; S.admPw = null; S.admConfirm = null; S.fDone = false; S.fNote = 0; S.fReco = null; S.visiteFor = null; S.fText = ''; S.delText = ''; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
     });
   }
   /* ---------- couple ---------- */
@@ -841,7 +988,7 @@
       var html, gate = accountGate();
       document.body.classList.toggle('bare', gate != null);
       if (gate != null) { $view.innerHTML = gate; if (!$root.hidden) closeSheet(); return afterRender(fk, sy, rails); }
-      checkAdmin();
+      checkAdmin(); visite();
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
       else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
       if (D && ds().error === 'sauvegarde') html = banner('Une modification n’a pas pu être enregistrée. Vérifie ta connexion.', 'sauvegarde') + html;
@@ -863,6 +1010,7 @@
     }
     if (S.focusAvis && S.route === 'profil') { S.focusAvis = false; var av = document.getElementById('avis'); if (av) av.scrollIntoView(); }
     updateTick();
+    if (S.route === 'admin') initCharts();
   }
   function updateTick() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-since]'), function (n) { n.textContent = Math.max(0, Math.round((Date.now() - (+n.getAttribute('data-since'))) / 1000)) + ' s'; });
@@ -885,7 +1033,7 @@
   function refreshModel() {
     var ts = titles(), m = (D && D.modele && D.modele()) || { priors: null, grid: [1] }, sig = sigOf(ts) + '#' + JSON.stringify(m.priors || null) + (m.grid || []).join(',');
     if (sig !== S.sig || !S.ev) { S.ev = E.evaluate(ts, { priors: m.priors, grid: m.grid }); S.sig = sig; }
-    S.model = E.train(ts, S.ev.alpha, m.priors);
+    S.model = E.train(ts, S.ev.alpha, m.priors, { collectif: true });
     var pt = partner();
     S.pm = pt ? E.train(partnerTitles(), pt.alpha, pt.priors) : null;
   }
@@ -946,6 +1094,7 @@
       case 'gotoavis': S.avisPage = S.route; S.focusAvis = true; if (S.route !== 'profil') location.hash = '#profil'; else render(); break;
       case 'install': doInstall(); break;
       case 'noinstall': try { localStorage.setItem('flair:install:ferme', '1'); } catch (e) { } S.installOff = true; render(); break;
+      case 'freco': S.fReco = S.fReco === +v ? null : +v; render(); break;
       case 'fnote': S.fNote = +v; S.fErr = null; render(); break;
       case 'admload': S.adm = null; loadAdmin(); break;
       case 'admask': S.admConfirm = v; S.admPw = null; render(); break;

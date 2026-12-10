@@ -70,7 +70,34 @@
   }
   function modele() {
     if (isSeed(state.profil)) return { priors: null, grid: [1] };
-    return { priors: E().priorsFromQuestionnaire(state.profil && state.profil.questionnaire), grid: [1, 0.7, 0.5] };
+    return { priors: E().priorsFromQuestionnaire(state.profil && state.profil.questionnaire, state.population), grid: [1, 0.7, 0.5] };
+  }
+  /* Apprentissage collectif : à la connexion, on récupère le signal des autres testeurs et leur point de départ commun ;
+     quand ses propres notes changent, on partage ses poids appris (jamais ses notes) pour aider les nouveaux venus. */
+  var collectifAt = 0, exportTimer = null, exportN = -1;
+  function chargerCollectif(force) {
+    if (!force && Date.now() - collectifAt < 10 * 60 * 1000) return Promise.resolve();
+    var c = CL().client; collectifAt = Date.now();
+    return Promise.all([c.rpc('signal_collectif'), c.rpc('prior_population')]).then(function (r) {
+      var map = {};
+      ((r[0] && r[0].data) || []).forEach(function (x) { map[x.cle] = { n: x.n, ecart: x.ecart == null ? 0 : +x.ecart, cf: x.cf == null ? null : +x.cf, poids: +x.poids || 0 }; });
+      E().setCollectif(map);
+      state.population = (r[1] && r[1].data) || null;
+      state.collectif = { titres: Object.keys(map).length, testeurs: state.population ? state.population.n : 0 };
+      emit();
+    }, function () { /* hors ligne : on garde le modèle personnel seul */ });
+  }
+  function exporterModeleBientot() {
+    clearTimeout(exportTimer);
+    exportTimer = setTimeout(function () {
+      try {
+        if (state.compte.etat !== 'connecte' || !state.compte.userId) return;
+        var m0 = modele(), m = E().train(state.titles, 1, m0.priors);
+        if (m.n < 10 || m.n === exportN) return;
+        exportN = m.n;
+        CL().client.from('profils').update({ modele: E().exportModele(m) }).eq('user_id', state.compte.userId).then(function () {}, function () {});
+      } catch (e) { /* sans gravité */ }
+    }, 5000);
   }
   function buildPartner() {
     if (!partnerRaw) { state.partenaire = null; return; }
@@ -124,9 +151,11 @@
   }
   function saveTitle(t) {
     if (!t || !t.id) return Promise.reject(err('invalid', 'titre sans id'));
+    exporterModeleBientot();
     return writeDoc(t.id, Object.assign({}, t, { maj: Date.now() }));
   }
   function patchTitle(id, patch) {
+    exporterModeleBientot();
     var cur = currentById(id);
     if (!cur) return Promise.reject(err('not_found', 'titre inconnu : ' + id));
     return writeDoc(id, Object.assign({}, cur, patch, { id: id, maj: Date.now() }));
@@ -292,6 +321,7 @@
         if (loc) state.importLocal = { n: loc.n }; else state.besoinQuestionnaire = true;
       }
       recompute(); emit();
+      chargerCollectif(true); exporterModeleBientot();
       return loadPartner();
     }).then(function () { if (seq === loadSeq) emit(); return state.compte; }, function (e) {
       if (seq !== loadSeq) return state.compte;
@@ -317,6 +347,7 @@
     return Promise.all([CL().profil(), CL().titres()]).then(function (r) {
       if (r[0]) { state.profil = r[0]; saveProfilCache(); }
       mergeServer(r[1]); saveCache(); recompute(); emit();
+      chargerCollectif();
       return loadPartner();
     }).then(function () { emit(); return true; });
   }

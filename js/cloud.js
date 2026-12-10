@@ -88,8 +88,27 @@
   function envoyerAvis(o) {
     o = o || {};
     var app = (navigator.userAgent || '').slice(0, 120) + (installe() ? ' [installée]' : ' [navigateur]');
-    return wrap(client.from('retours').insert({ texte: String(o.texte || '').slice(0, 2000), note: o.note, page: o.page || null, appareil: app })).then(function () { return true; });
+    var row = { texte: String(o.texte || '').slice(0, 2000), note: o.note, page: o.page || null, appareil: app };
+    if (o.recommande != null && o.recommande >= 0 && o.recommande <= 10) row.recommande = Math.round(o.recommande);
+    return wrap(client.from('retours').insert(row)).then(function () { return true; });
   }
+  function jourLocal() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  /* une visite par jour et par compte : mémorisée en localStorage pour ne pas rappeler le serveur */
+  function marquerVisite() {
+    return me().then(function (id) {
+      var jour = jourLocal(), k = 'flair:visite:' + id;
+      try { if (localStorage.getItem(k) === jour) return false; } catch (e) { }
+      return client.from('visites').upsert({ jour: jour }, { onConflict: 'user_id,jour', ignoreDuplicates: true }).then(function (r) {
+        if (r && r.error) return false;
+        try { localStorage.setItem(k, jour); } catch (e) { }
+        return true;
+      }, function () { return false; });
+    }, function () { return false; });
+  }
+  function metriques() { return wrap(client.rpc('metriques_appstore')).then(function (r) { return r.data || {}; }); }
   function estAdmin() {
     return client.rpc('est_admin').then(function (r) { return !r.error && r.data === true; }, function () { return false; });
   }
@@ -189,6 +208,6 @@
     client: client, session: session, onAuth: onAuth, inscrire: inscrire, connecter: connecter, deconnecter: deconnecter, token: token,
     profil: profil, majProfil: majProfil, titres: titres, ecrire: ecrire, supprimer: supprimer, lier: lier, delier: delier, partenaire: partenaire,
     verifierCompte: verifierCompte, supprimerCompte: supprimerCompte, envoyerAvis: envoyerAvis, estAdmin: estAdmin,
-    statsTesteurs: statsTesteurs, avisTous: avisTous, reinitialiserMotDePasse: reinitialiserMotDePasse, changerMotDePasse: changerMotDePasse, installe: installe
+    statsTesteurs: statsTesteurs, marquerVisite: marquerVisite, metriques: metriques, avisTous: avisTous, reinitialiserMotDePasse: reinitialiserMotDePasse, changerMotDePasse: changerMotDePasse, installe: installe
   };
 })();

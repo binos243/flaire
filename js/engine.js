@@ -157,13 +157,19 @@
   function meanY(rows) { var s = 0, n = 0; rows.forEach(function (r) { if (r.seen) { s += r.y; n++; } }); return n ? s / n : 7; }
 
   /* Entraîne le modèle sur tous les titres connus. alpha (poids de la régression face aux voisins) vient de evaluate(). */
-  function train(titles, alpha, priors) {
+  /* Apprentissage collectif : signal calculé par le serveur à partir des notes des autres testeurs (jamais les tiennes).
+     cle -> {n : testeurs qui l'ont noté, ecart : écart moyen à leur propre moyenne, cf : prévision de tes « jumeaux de goût », poids}. */
+  var COLLECTIF = {};
+  function setCollectif(map) { COLLECTIF = map || {}; }
+  function cleOf(t) { return t && t.tmdb && t.tmdb.id ? t.tmdb.media + ':' + t.tmdb.id : t && t.id; }
+  function train(titles, alpha, priors, opts) {
     var P = priorsOf(priors), rows = rowsOf(titles), post = fit(rows, P), mean = meanY(rows);
     var seen = rows.filter(function (r) { return r.seen; });
     var xbar = new Array(D).fill(0);
     seen.forEach(function (r) { for (var i = 0; i < D; i++) xbar[i] += r.x[i] / (seen.length || 1); });
     if (!seen.length) xbar = P.map(function (p, i) { return i === 0 ? 1 : 0.3; }); // aucun titre noté : moyenne neutre pour les explications
-    return { mu: post.mu, S: post.S, rows: rows, mean: seen.length ? mean : 6.5, xbar: xbar, alpha: typeof alpha === 'number' ? alpha : 1, n: seen.length, priors: priors || null };
+    return { mu: post.mu, S: post.S, rows: rows, mean: seen.length ? mean : 6.5, xbar: xbar, alpha: typeof alpha === 'number' ? alpha : 1, n: seen.length, priors: priors || null,
+      collectif: opts && opts.collectif ? COLLECTIF : null }; // le signal collectif ne vaut que pour la personne connectée
   }
 
   /* Validation honnête : chaque titre est prédit par un modèle entraîné sans lui. */
@@ -238,6 +244,15 @@
         m = (1 - w) * m + w * ys; saga = { nom: t.collection.name || '', n: same.length, y: ys };
       }
     }
+    /* Plus il y a de testeurs, plus ce signal pèse : jusqu'à 50 % quand des jumeaux de goût ont noté le titre. */
+    var collectif = null, cs = model.collectif && !isRated(t) ? model.collectif[cleOf(t)] : null;
+    if (cs && cs.n) {
+      var crowd, wc;
+      if (cs.cf != null && cs.poids > 0) { crowd = model.mean + cs.cf; wc = Math.min(0.5, cs.poids / (cs.poids + 1.5)); }
+      else { crowd = model.mean + (cs.ecart || 0); wc = Math.min(0.25, cs.n / (cs.n + 6)); }
+      m = (1 - wc) * m + wc * crowd;
+      collectif = { n: cs.n, jumeaux: cs.cf != null && cs.poids > 0, poids: wc, d: crowd - model.mean };
+    }
     var gid = t.genreIds || [], hors = [];
     if (gid.indexOf(16) >= 0 || gid.indexOf(10762) >= 0) { hors.push('Animation : tu n\'en as noté aucune'); m -= 0.8; }
     if (typeof t.vote === 'number' && t.vote > 0 && (t.votes || 0) >= 30 && t.vote < 6.2) { hors.push('Moins bien reçu que tout ce que tu as vu (' + t.vote.toFixed(1).replace('.', ',') + ' sur TMDB)'); m -= (6.2 - t.vote) * 1.5; }
@@ -254,7 +269,7 @@
     return {
       m: m, sd: sd, epi: epi, bayes: mb, knn: kn.m, support: kn.support,
       pLove: 1 - Phi((LOVE - m) / sd), pHate: Phi((LIKE - m) / sd), pLike: 1 - Phi((LIKE - m) / sd),
-      saga: saga,
+      saga: saga, collectif: collectif,
       sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE, sureNo: dom && Phi((LIKE - m) / sd) >= SURE, domaine: dom, hors: hors,
       stars: starsFromNote(m), classe: classLabel(m), cap: cap, trap: trap, motor: hasMotor(t),
       contrib: contrib.slice(0, 6), near: kn.near.filter(function (n) { return n.y >= LOVE; }).slice(0, 3), nearAll: kn.near,
@@ -272,6 +287,11 @@
     s = s.charAt(0).toUpperCase() + s.slice(1);
     if (near.length) s += ', comme ' + near.join(' et ');
     if (p.saga) s = 'Même saga que ' + p.saga.n + (p.saga.n > 1 ? ' titres que tu as notés (' : ' titre que tu as noté (') + (p.saga.nom || 'collection') + '). ' + s;
+    if (p.collectif && Math.abs(p.collectif.d) >= 0.8) {
+      var c = p.collectif, avis = ' (' + c.n + ' avis)';
+      s += c.jumeaux ? (c.d > 0 ? '. Les testeurs qui ont tes goûts l’ont aimé' + avis : '. Les testeurs qui ont tes goûts ont été déçus' + avis)
+                     : (c.d > 0 ? '. Plaît à la plupart des testeurs' + avis : '. Déçoit la plupart des testeurs' + avis);
+    }
     if (p.cap) s += '. Enquête réaliste : plafond à 8';
     return s + '.';
   }
@@ -403,13 +423,30 @@
   /* Questionnaire de première connexion -> prior du modèle. Réponses de -2 (je déteste) à +2 (j'adore).
      Les poids restent prudents (écart-type 1) : ce sont tes notes qui décident ensuite. */
   var QW = { eni: 0.9, ruse: 0.9, emp: 0.9, com: 0.9, ado: 0.9, act: 1.1, sat: 1.1, proc: 0.8, lent: 1.0, ryt: 0.6, real: 0.7, fin: 0.4 };
-  function priorsFromQuestionnaire(q) {
+  /* Point de départ d'un nouveau compte : son questionnaire, rapproché de ce que le modèle a appris chez les autres testeurs
+     (pop = {n, mu}). Avec 10 testeurs ou plus, l'expérience commune pèse autant que le questionnaire. */
+  function exportModele(model) {
+    var mu = {}; FEATS.forEach(function (f, i) { mu[f.k] = Math.round(model.mu[i] * 1000) / 1000; });
+    return { n: model.n, mu: mu, at: Date.now() };
+  }
+  function priorsFromQuestionnaire(q, pop) {
+    var base = priorsFromQuestionnaireSeul(q);
+    if (!pop || !(pop.n >= 2) || !pop.mu) return base;
+    var w = Math.min(1, pop.n / 10);
+    FEATS.forEach(function (f) {
+      var v = +pop.mu[f.k]; if (!isFinite(v)) return;
+      var b = typeof base[f.k] === 'number' ? base[f.k] : f.m;
+      base[f.k] = (b + w * v) / (1 + w);
+    });
+    return base;
+  }
+  function priorsFromQuestionnaireSeul(q) {
     var r = (q && q.reponses) || {}, out = { b: 6.3, tot: -0.4, empf: 0, mot: 0.5, tue: -0.5, _s: { b: 1.5, tot: 0.8, empf: 0.8, mot: 0.8, tue: 0.8 } };
     Object.keys(QW).forEach(function (k) { var v = +r[k]; out[k] = isFinite(v) ? clamp(v, -2, 2) * QW[k] : 0; out._s[k] = 1; });
     out.serie = q && q.format === 'series' ? 0.5 : q && q.format === 'films' ? -0.5 : 0; out._s.serie = 0.8;
     return out;
   }
-  function snapshot(p) { return { m: Math.round(p.m * 10) / 10, sd: Math.round(p.sd * 100) / 100, at: Date.now() }; }
+  function snapshot(p) { return { m: Math.round(p.m * 10) / 10, sd: Math.round(p.sd * 100) / 100, sure: !!p.sure, at: Date.now() }; } // sure : pour mesurer la fiabilité réelle du mode « Sûr à 95 % »
 
   F.engine = {
     TRAITS: TRAITS, FEATS: FEATS, CLASSES: CLASSES, LOVE: LOVE, LIKE: LIKE, SURE: SURE,
@@ -417,6 +454,7 @@
     noteFromStars: noteFromStars, starsFromNote: starsFromNote, classLabel: classLabel,
     train: train, evaluate: evaluate, predict: predict, explain: explain, rank: rank, rows: rows,
     queue: queue, infoGain: infoGain, planner: planner, hours: hours, weights: weights,
-    traitStats: traitStats, honesty: honesty, snapshot: snapshot, priorsFromQuestionnaire: priorsFromQuestionnaire, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
+    traitStats: traitStats, honesty: honesty, snapshot: snapshot, priorsFromQuestionnaire: priorsFromQuestionnaire,
+    setCollectif: setCollectif, cleOf: cleOf, exportModele: exportModele, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
   };
 })();
