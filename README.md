@@ -4,7 +4,7 @@ Flair recommande des films et des séries à partir de tes propres notes, dans l
 
 L'appli s'ouvre dans Chrome et s'installe sur l'écran d'accueil (menu ⋮ puis « Ajouter à l'écran d'accueil »).
 
-Au premier lancement, colle ton **jeton d'accès en lecture TMDB** (il commence par `eyJ`). Il reste dans ton navigateur et n'est jamais envoyé ailleurs que chez TMDB. Tes notes sont enregistrées dans ton navigateur. Pour passer d'un appareil à l'autre, utilise Exporter puis Importer, dans Profil.
+**Comptes.** Chacun crée son compte avec le code d'invitation qu'Aubin lui donne. Un questionnaire de deux minutes à la première connexion construit son profil : format préféré, abonnements, ce qui lui fait aimer un titre, et une quarantaine de titres connus à noter. Les notes sont synchronisées entre appareils. Deux comptes peuvent se lier (Profil, puis Couple) pour une rangée « À regarder ensemble ». La clé TMDB reste sur le serveur (Supabase) : personne n'a de jeton à coller.
 
 **Ce que vaut le modèle.** Il a été testé en validation croisée stricte : chaque titre est prédit sans connaître sa note, et l'ADN des titres a été étiqueté par Claude à l'aveugle, sans voir tes notes.
 

@@ -121,9 +121,18 @@
   function sim(a, b) { return simItems(item(a), item(b)); }
 
   /* ---------- apprentissage ---------- */
-  function fit(rows) {
+  /* Prior de chaque personne : par défaut la grille du rapport d'Aubin ; pour un autre compte, celle tirée de son questionnaire. */
+  function priorsOf(over) {
+    return FEATS.map(function (f) {
+      var m = over && typeof over[f.k] === 'number' ? over[f.k] : f.m;
+      var s = over && over._s && typeof over._s[f.k] === 'number' ? over._s[f.k] : f.s;
+      return { m: m, s: s };
+    });
+  }
+  function fit(rows, P) {
+    P = P || priorsOf(null);
     var A = [], b = new Array(D).fill(0), i, j;
-    for (i = 0; i < D; i++) { A.push(new Array(D).fill(0)); A[i][i] = 1 / (FEATS[i].s * FEATS[i].s); b[i] = FEATS[i].m / (FEATS[i].s * FEATS[i].s); }
+    for (i = 0; i < D; i++) { A.push(new Array(D).fill(0)); A[i][i] = 1 / (P[i].s * P[i].s); b[i] = P[i].m / (P[i].s * P[i].s); }
     rows.forEach(function (r) {
       var w = r.w / SIG2, x = r.x;
       for (i = 0; i < D; i++) { if (!x[i]) continue; b[i] += w * x[i] * r.y; for (j = 0; j < D; j++) A[i][j] += w * x[i] * x[j]; }
@@ -148,25 +157,27 @@
   function meanY(rows) { var s = 0, n = 0; rows.forEach(function (r) { if (r.seen) { s += r.y; n++; } }); return n ? s / n : 7; }
 
   /* Entraîne le modèle sur tous les titres connus. alpha (poids de la régression face aux voisins) vient de evaluate(). */
-  function train(titles, alpha) {
-    var rows = rowsOf(titles), post = fit(rows), mean = meanY(rows);
+  function train(titles, alpha, priors) {
+    var P = priorsOf(priors), rows = rowsOf(titles), post = fit(rows, P), mean = meanY(rows);
     var seen = rows.filter(function (r) { return r.seen; });
     var xbar = new Array(D).fill(0);
     seen.forEach(function (r) { for (var i = 0; i < D; i++) xbar[i] += r.x[i] / (seen.length || 1); });
-    return { mu: post.mu, S: post.S, rows: rows, mean: mean, xbar: xbar, alpha: typeof alpha === 'number' ? alpha : 1, n: seen.length };
+    if (!seen.length) xbar = P.map(function (p, i) { return i === 0 ? 1 : 0.3; }); // aucun titre noté : moyenne neutre pour les explications
+    return { mu: post.mu, S: post.S, rows: rows, mean: seen.length ? mean : 6.5, xbar: xbar, alpha: typeof alpha === 'number' ? alpha : 1, n: seen.length, priors: priors || null };
   }
 
   /* Validation honnête : chaque titre est prédit par un modèle entraîné sans lui. */
-  function evaluate(titles) {
-    var rows = rowsOf(titles), seen = rows.filter(function (r) { return r.seen; });
+  function evaluate(titles, opts) {
+    opts = opts || {};
+    var P = priorsOf(opts.priors), rows = rowsOf(titles), seen = rows.filter(function (r) { return r.seen; });
     var res = seen.map(function (r) {
       var others = rows.filter(function (o) { return o !== r; });
-      var post = fit(others), mean = meanY(others);
+      var post = fit(others, P), mean = meanY(others);
       var mb = soft(dot(post.mu, r.x)), kr = knnRaw(others, mean, r.it, r.t.id), kn = kr.m;
       var epi = Math.sqrt(Math.max(0, quad(post.S, r.x))), sd = Math.sqrt(SIG2 * 0.8 + epi * epi + (kr.support < 0.3 ? 0.6 : 0));
       return { id: r.t.id, titre: r.t.titre, y: r.y, mb: mb, mk: clamp(kn, 1, 10), base: mean, sd: sd };
     });
-    var grid = [1], best = 1 /* régression seule : meilleure justesse en mode sûr ; les voisins servent aux explications */, bestErr = 1e9;
+    var grid = opts.grid || [1], best = grid[0] /* régression seule : meilleure justesse en mode sûr ; les voisins servent aux explications */, bestErr = 1e9;
     // critère : d'abord le nombre d'erreurs « aimé ou pas », puis l'erreur absolue
     grid.forEach(function (a) { var e = 0; res.forEach(function (r) { var m = a * r.mb + (1 - a) * r.mk; e += ((m >= LIKE) !== (r.y >= LIKE) ? 100 : 0) + Math.abs(m - r.y); }); if (e < bestErr) { bestErr = e; best = a; } });
     var n = res.length || 1, ok = 0, okBase = 0, mae = 0, maeBase = 0, cls = 0, clsBase = 0, likes = 0;
@@ -377,6 +388,15 @@
     });
     return T;
   }
+  /* Questionnaire de première connexion -> prior du modèle. Réponses de -2 (je déteste) à +2 (j'adore).
+     Les poids restent prudents (écart-type 1) : ce sont tes notes qui décident ensuite. */
+  var QW = { eni: 0.9, ruse: 0.9, emp: 0.9, com: 0.9, ado: 0.9, act: 1.1, sat: 1.1, proc: 0.8, lent: 1.0, ryt: 0.6, real: 0.7, fin: 0.4 };
+  function priorsFromQuestionnaire(q) {
+    var r = (q && q.reponses) || {}, out = { b: 6.3, tot: -0.4, empf: 0, mot: 0.5, tue: -0.5, _s: { b: 1.5, tot: 0.8, empf: 0.8, mot: 0.8, tue: 0.8 } };
+    Object.keys(QW).forEach(function (k) { var v = +r[k]; out[k] = isFinite(v) ? clamp(v, -2, 2) * QW[k] : 0; out._s[k] = 1; });
+    out.serie = q && q.format === 'series' ? 0.5 : q && q.format === 'films' ? -0.5 : 0; out._s.serie = 0.8;
+    return out;
+  }
   function snapshot(p) { return { m: Math.round(p.m * 10) / 10, sd: Math.round(p.sd * 100) / 100, at: Date.now() }; }
 
   F.engine = {
@@ -385,6 +405,6 @@
     noteFromStars: noteFromStars, starsFromNote: starsFromNote, classLabel: classLabel,
     train: train, evaluate: evaluate, predict: predict, explain: explain, rank: rank, rows: rows,
     queue: queue, infoGain: infoGain, planner: planner, hours: hours, weights: weights,
-    traitStats: traitStats, honesty: honesty, snapshot: snapshot, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
+    traitStats: traitStats, honesty: honesty, snapshot: snapshot, priorsFromQuestionnaire: priorsFromQuestionnaire, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
   };
 })();

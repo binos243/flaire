@@ -1,23 +1,22 @@
-/* Flair web : client TMDB v3 (appelé depuis le navigateur). Authentification par jeton v4 (Bearer) ou clé v3 (api_key),
+/* Flair web : client TMDB v3 (appelé depuis le navigateur). Passe par le relais Supabase (session du compte),
    langue fr-FR, file de 4 requêtes au plus en parallèle, nouvel essai sur 429.
-   Codes d'erreur (err.code) : bad_token, network, abort, http_<statut>. */
+   Codes d'erreur (err.code) : non_connecte, network, abort, http_<statut>. */
 (function () {
   'use strict';
   var F = window.Flair = window.Flair || {};
-  var BASE = 'https://api.themoviedb.org/3';
+  var BASE = ((F.CONFIG || {}).supabaseUrl || '') + '/functions/v1/tmdb';
   var IMG = 'https://image.tmdb.org/t/p/';
   var LS_KW = 'flair:v1:kwids';
 
   if (!F.PLATFORMS) F.PLATFORMS = ['Netflix', 'Prime Video', 'Disney+', 'Apple TV+', 'Canal+', 'HBO Max', 'Paramount+', 'France.tv', 'Arte', 'TF1+', 'M6+', 'Crunchyroll'];
 
-  var token = '';
   var MAX = 4, running = 0, waiting = [];
 
   function err(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
   function norm(s) { return F.engine ? F.engine.norm(s) : String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 
-  function setToken(t) { token = String(t || '').trim(); }
-  function hasToken() { return !!token; }
+  function setToken() { /* inutile : le relais utilise la session */ }
+  function hasToken() { return !!(F.cloud && F.cloud.token()); }
 
   /* ---------- file de requêtes ---------- */
   function schedule(job, signal) {
@@ -47,12 +46,12 @@
   function buildUrl(path, params) {
     var q = [];
     var p = Object.assign({ language: 'fr-FR' }, params || {});
-    if (token && /^[0-9a-f]{32}$/i.test(token)) p.api_key = token;
+    q.push('path=' + encodeURIComponent(path.charAt(0) === '/' ? path : '/' + path).replace(/%2F/g, '/'));
     Object.keys(p).forEach(function (k) {
       if (p[k] === undefined || p[k] === null || p[k] === '') return;
       q.push(encodeURIComponent(k) + '=' + encodeURIComponent(p[k]).replace(/%2C/g, ',').replace(/%7C/g, '|'));
     });
-    return BASE + (path.charAt(0) === '/' ? path : '/' + path) + '?' + q.join('&');
+    return BASE + '?' + q.join('&');
   }
 
   /* opts : { signal } */
@@ -60,11 +59,12 @@
     opts = opts || {};
     var signal = opts.signal;
     function attempt(n) {
+      var tk = hasToken() ? F.cloud.token() : '';
+      if (!tk) return Promise.reject(err('non_connecte', 'Non connecté'));
       return schedule(function () {
-        var headers = { Accept: 'application/json' };
-        if (token && !/^[0-9a-f]{32}$/i.test(token)) headers.Authorization = 'Bearer ' + token;
+        var headers = { Accept: 'application/json', apikey: (F.CONFIG || {}).supabaseKey, Authorization: 'Bearer ' + tk };
         return fetch(buildUrl(path, params), { headers: headers, signal: signal }).then(function (r) {
-          if (r.status === 401) throw err('bad_token', 'Jeton TMDB refusé');
+          if (r.status === 401) throw err('non_connecte', 'Session expirée');
           if (r.status === 429 && n < 3) return sleep(1500, signal).then(function () { return { retry: true }; });
           if (!r.ok) throw err('http_' + r.status, 'Erreur TMDB ' + r.status);
           return r.json();
@@ -206,7 +206,7 @@
         var hit = res.filter(function (k) { return String(k.name).toLowerCase() === key; })[0] || res[0];
         cache[key] = hit ? hit.id : null; dirty = true;
         return cache[key];
-      }, function (e) { if (e.code === 'abort' || e.code === 'bad_token') throw e; return null; });
+      }, function (e) { if (e.code === 'abort' || e.code === 'non_connecte') throw e; return null; });
     })).then(function (ids) {
       if (dirty) { try { localStorage.setItem(LS_KW, JSON.stringify(cache)); } catch (e) { /* plein */ } }
       return ids.filter(function (x) { return x != null; });

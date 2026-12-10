@@ -9,11 +9,13 @@
   var $sbody = document.getElementById('sheet-body');
   var $toasts = document.getElementById('toasts');
   var ROUTES = ['pour-toi', 'noter', 'chercher', 'liste', 'profil'];
-  var FALLBACK = { titles: (F.SEED || []).slice(), settings: { plateformes: [], strict: true, token: '' }, dbState: 'off', sampleState: 'off', busy: null };
+  var FALLBACK = { titles: (F.SEED || []).slice(), settings: { plateformes: [], strict: true }, dbState: 'off', sampleState: 'off', busy: null };
 
   var S = {
-    route: 'pour-toi', type: 'tout', mine: false, focus: null, tok: '', tokErr: null, connecting: false, editTok: false, tmdbRes: null, tmdbQ: '',
-    q: '', searched: '', local: [], found: null, foundErr: null, extra: {},
+    route: 'pour-toi', type: 'tout', mine: false, focus: null, tmdbRes: null, tmdbQ: '',
+    amode: 'connexion', aEmail: '', aPass: '', aPrenom: '', aCode: '', aErr: null, aBusy: false, aForgot: false, impBusy: false, pCode: '', pBusy: false, pm: null, redo: false,
+    q: '', qStep: 1, qFormat: 'les deux', qPlats: [], qTout: true, qRep: {}, qNotes: {}, qBusy: false, qErr: null,
+    searched: '', local: [], found: null, foundErr: null, extra: {},
     seg: 'a_voir', ltype: 'tout', lq: '',
     sheetId: null, err: {}, busy: null, model: null, ev: null, sig: null,
     ratedPending: false, exportText: null, impText: '', prevFocus: null
@@ -45,12 +47,12 @@
   function errMsg(e) {
     var c = e && e.code;
     if (c === 'cancelled') return null;
-    if (c === 'bad_token') return "Ce jeton n'est pas accepté par TMDB. Copie le « Jeton d'accès en lecture à l'API », la longue clé qui commence par eyJ.";
+    if (c === 'non_connecte' || c === 'bad_token') return 'Ta session a expiré. Déconnecte-toi puis reconnecte-toi.';
     if (c === 'network') return 'TMDB ne répond pas. Vérifie ta connexion.';
     if (c === 'rate_limited') return 'TMDB demande de ralentir. Attends une minute, puis réessaie.';
     return "TMDB n'a pas pu répondre" + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : '') + '. Réessaie dans un instant.';
   }
-  var UNAVAILABLE = 'TMDB n’est pas connecté : les recommandations existantes et tes notes restent utilisables.';
+  var UNAVAILABLE = 'TMDB est momentanément indisponible : tes notes et les recommandations existantes restent utilisables.';
   function safeUrl(u) { return typeof u === 'string' && /^https:\/\//i.test(u) ? u : null; }
 
   /* ---------- affiches générées ---------- */
@@ -155,9 +157,10 @@
   }
   function sgn(v) { return (v >= 0 ? '+' : '−') + fr1(Math.abs(v)); }
   function meta(t) { return esc(t.annee) + ' · ' + kind(t) + (t.pays ? ' · ' + esc(t.pays) : ''); }
-  function tagsFor(t, slot) {
+  function tagsFor(t, slot, x) {
     var h = '';
-    if (slot === 'pari') h += '<span class="tag tag-pari">Pari</span>';
+    if (slot === 'duo') { if (x && x.p.sure && x.q && x.q.sure) h += '<span class="tag tag-sur">Sûr pour vous deux</span>'; }
+    else if (slot === 'pari') h += '<span class="tag tag-pari">Pari</span>';
     else if (S.model && t.statut !== 'vu' && E.predict(S.model, t).sure) h += '<span class="tag tag-sur">Sûr à 95 %</span>';
     if (t.statut === 'a_voir') h += '<span class="tag">À voir</span>';
     return h ? '<span class="tags">' + h + '</span>' : '';
@@ -170,15 +173,15 @@
     if (pl.length) return '<div class="cm cp">' + pl.slice(0, 3).map(esc).join(' · ') + '</div>';
     return t.tmdb && t.poster ? '<div class="cm cp muted">Hors abonnement en France</div>' : '';
   }
-  function card(t, p, slot) {
-    return '<article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + tagsFor(t, slot) +
-      predRing(p) + '</div><div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) +
+  function card(t, p, slot, x) {
+    return '<article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + tagsFor(t, slot, x) +
+      predRing(p) + '</div><div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) + (x && x.q ? '<div class="cm cp">Toi ' + fr1(p.m) + ' · ' + esc(partnerName()) + ' ' + fr1(x.q.m) + '</div>' : '') +
       '<div class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '">' + pct(p.pLove) + " de chances d'adorer</div>" + resumeP(t, 'cr') + '</div></article>';
   }
   function rail(id, label, items) {
     var chev = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>'; };
     return '<div class="rail"><button class="rail-btn prev" type="button" data-act="rail" data-dir="-1" aria-label="Précédents : ' + esc(label) + '" tabindex="-1">' + chev(-1) + '</button>' +
-      '<div class="track" data-row="' + esc(id) + '" role="list" aria-label="' + esc(label) + '">' + items.map(function (x) { return '<div role="listitem">' + card(x.t, x.p, x.slot) + '</div>'; }).join('') + '</div>' +
+      '<div class="track" data-row="' + esc(id) + '" role="list" aria-label="' + esc(label) + '">' + items.map(function (x) { return '<div role="listitem">' + card(x.t, x.p, x.slot, x) + '</div>'; }).join('') + '</div>' +
       '<button class="rail-btn next" type="button" data-act="rail" data-dir="1" aria-label="Suivants : ' + esc(label) + '" tabindex="-1">' + chev(1) + '</button></div>';
   }
   function banner(msg, key) { return '<div class="banner" role="alert"><span>' + esc(msg) + '</span><button type="button" data-act="dismiss" data-v="' + esc(key) + '" aria-label="Fermer ce message">Fermer</button></div>'; }
@@ -194,20 +197,131 @@
     return '<div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow"><div>' + esc(txt) + '</div>' + prog + (kindName === 'link' ? '<div class="muted small">Une seule fois, quelques secondes.</div>' : '') + '</div><b data-since="' + (b.since || Date.now()) + '">0 s</b>' + (kindName === 'link' ? '' : '<button class="btn btn-s" type="button" data-act="cancel">Annuler</button>') + '</div>';
   }
   function head(title, lead) { return '<h1>' + esc(title) + '</h1><p class="lead">' + lead + '</p>'; }
+  var NOACC = 'Note au moins 10 titres pour mesurer la justesse';
   function sampleOn() { return ds().sampleState === 'on'; }
-  function claudeNote() { return ds().sampleState === 'off' || !D ? '<p class="muted small">' + esc(UNAVAILABLE) + ' <a href="#pour-toi">Connecter TMDB</a></p>' : ''; }
+  function claudeNote() { return ds().sampleState === 'off' || !D ? '<p class="muted small">' + esc(UNAVAILABLE) + '</p>' : ''; }
   var ATTR = '<p class="muted small">Ce produit utilise l’API <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> mais n’est ni approuvé ni certifié par TMDB.<br>Disponibilités : <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener">JustWatch</a></p>';
   var FOCI = [[null, 'Tout'], ['eni', 'Énigme'], ['ruse', 'Ruse'], ['emp', 'Emprise'], ['com', 'Comédie chaleureuse'], ['ado', 'Surnaturel'], ['nouveau', 'Nouveautés']];
-  function viewConnect() {
-    var h = '<h1>Connecter TMDB</h1><p class="lead">Flair va chercher affiches, plateformes et recommandations sur TMDB. Il te faut un jeton gratuit, à créer une seule fois (2 minutes).</p>';
-    h += '<ol class="steps"><li><span class="n">1</span><div><b>Crée un compte TMDB</b><br><a class="btn btn-s" href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">Créer un compte</a></div></li>' +
-      '<li><span class="n">2</span><div><b>Demande une clé API</b> (usage personnel) dans les réglages.<br><a class="btn btn-s" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Ouvrir la page API</a></div></li>' +
-      '<li><span class="n">3</span><div><b>Copie le « Jeton d’accès en lecture à l’API »</b>, la longue clé qui commence par eyJ, et colle-le ici.</div></li></ol>';
-    h += '<form class="panel row-form" data-form="connect"><div class="field"><label for="tok">Jeton TMDB</label><input type="password" id="tok" data-bind="tok" value="' + esc(S.tok) + '" placeholder="eyJ…" autocomplete="off" autocapitalize="off" spellcheck="false"></div><button class="btn btn-p" type="submit"' + (S.connecting ? ' disabled' : '') + '>' + (S.connecting ? 'Vérification…' : 'Connecter') + '</button></form>';
-    if (S.tokErr) h += '<div class="banner" role="alert" style="margin-top:12px"><span>' + esc(S.tokErr) + '</span></div>';
-    h += '<p class="muted small" style="margin-top:12px">Le jeton reste dans ce navigateur. Tu peux déjà explorer tes notes dans les autres onglets.</p>' + ATTR;
+
+  /* ---------- compte : connexion, import, questionnaire ---------- */
+  function cp() { return ds().compte || { etat: 'chargement' }; }
+  function partner() { return ds().partenaire || null; }
+  function partnerName() { var p = partner(); return (p && p.prenom) || 'Partenaire'; }
+  function viewLoading() { return '<div class="auth"><h1>Flair</h1><div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow">Ouverture de ton compte…</div></div></div>'; }
+  function viewAuth() {
+    var cr = S.amode === 'creer', h = '<div class="auth"><h1>Flair</h1><p class="lead">Des films et des séries choisis pour toi, avec la note que tu vas leur donner.</p>';
+    h += '<div class="tabsw" role="tablist" aria-label="Connexion ou création de compte"><button type="button" role="tab" data-act="amode" data-v="connexion" aria-selected="' + !cr + '">Connexion</button><button type="button" role="tab" data-act="amode" data-v="creer" aria-selected="' + cr + '">Créer un compte</button></div>';
+    h += '<form class="form panel" data-form="auth" novalidate>';
+    if (cr) h += '<div class="field"><label for="a-prenom">Prénom</label><input type="text" id="a-prenom" data-bind="aPrenom" value="' + esc(S.aPrenom) + '" autocomplete="given-name" required></div>';
+    h += '<div class="field"><label for="a-email">Adresse e-mail</label><input type="email" id="a-email" data-bind="aEmail" value="' + esc(S.aEmail) + '" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required></div>' +
+      '<div class="field"><label for="a-pass">Mot de passe' + (cr ? ' (8 caractères ou plus)' : '') + '</label><input type="password" id="a-pass" data-bind="aPass" value="' + esc(S.aPass) + '" autocomplete="' + (cr ? 'new-password' : 'current-password') + '" required></div>';
+    if (cr) h += '<div class="field"><label for="a-code">Code d’invitation</label><input type="text" id="a-code" data-bind="aCode" value="' + esc(S.aCode) + '" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>';
+    if (S.aErr) h += '<div class="banner" role="alert" style="margin:0"><span>' + esc(S.aErr) + '</span></div>';
+    h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : cr ? 'Créer mon compte' : 'Me connecter') + '</button>';
+    if (!cr) h += '<button class="linkbtn" type="button" data-act="forgot" aria-expanded="' + S.aForgot + '">Mot de passe oublié ?</button>' + (S.aForgot ? '<p class="fnote" role="status">Demande à Aubin de le réinitialiser.</p>' : '');
+    h += '</form>' + ATTR + '</div>';
     return h;
   }
+  var AUTH_ERR = { code: 'Code d’invitation incorrect.', deja_inscrit: 'Cette adresse a déjà un compte : connecte-toi.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais, réessaie dans une heure.', reseau: 'Connexion impossible : vérifie ta connexion.', identifiants: 'E-mail ou mot de passe incorrect.' };
+  function authErr(e) { return AUTH_ERR[e && e.code] || 'Une erreur est survenue. Réessaie dans un instant.'; }
+  function doAuth() {
+    if (S.aBusy || !D) return;
+    var email = (S.aEmail || '').trim(), pw = S.aPass || '', cr = S.amode === 'creer', prenom = (S.aPrenom || '').trim();
+    if (cr && !prenom) { S.aErr = AUTH_ERR.prenom; render(); return; }
+    if (!email) { S.aErr = AUTH_ERR.email; render(); return; }
+    if (!pw) { S.aErr = cr ? AUTH_ERR.mot_de_passe : AUTH_ERR.identifiants; render(); return; }
+    S.aBusy = true; S.aErr = null; render();
+    var p;
+    try {
+      p = cr ? Promise.resolve(D.inscrire({ email: email, password: pw, prenom: prenom, code: (S.aCode || '').trim() })).then(function () { return cp().etat === 'connecte' ? null : D.connecter(email, pw); }) : D.connecter(email, pw);
+    } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aCode = ''; resetQ(); onChange(); }, function (e) { S.aBusy = false; S.aErr = authErr(e); render(); });
+  }
+  function viewImport() {
+    var n = (ds().importLocal && ds().importLocal.n) || 0;
+    return '<div class="auth"><h1>Bienvenue</h1><section class="panel" aria-labelledby="imp-h"><h2 id="imp-h">Tes notes sont déjà là</h2><p>Tu as déjà des notes Flair sur cet appareil (' + n + ' titre' + (n > 1 ? 's' : '') + '). Les reprendre dans ton compte ?</p>' +
+      (S.err.imp ? '<div class="banner" role="alert"><span>' + esc(S.err.imp) + '</span></div>' : '') +
+      '<div class="form"><button class="btn btn-p" type="button" data-act="importlocal"' + (S.impBusy ? ' disabled' : '') + '>' + (S.impBusy ? 'Reprise en cours…' : 'Reprendre mes notes') + '</button><button class="btn" type="button" data-act="noimport"' + (S.impBusy ? ' disabled' : '') + '>Non, faire le questionnaire</button></div></section></div>';
+  }
+  function resetQ() { S.qStep = 1; S.qFormat = 'les deux'; S.qPlats = []; S.qTout = true; S.qRep = {}; S.qNotes = {}; S.qBusy = false; S.qErr = null; }
+  var QDEF = [
+    ['eni', 'Une énigme qui t’obsède, un jeu à règles', 'Dark, Squid Game'],
+    ['ruse', 'Le plus malin qui gagne par la ruse', 'La Casa de Papel, Lupin'],
+    ['emp', 'Une emprise qui se resserre sur une vie ordinaire', 'You, Mon petit renne'],
+    ['com', 'Une comédie chaleureuse, sans cynisme', 'Intouchables, Friends'],
+    ['ado', 'Adolescence et surnaturel', 'Stranger Things, Mercredi'],
+    ['act', 'Le grand spectacle d’action', 'Fast & Furious, Avatar'],
+    ['sat', 'La satire, l’humour grinçant', 'The Office, The Dictator'],
+    ['proc', 'Une enquête bouclée à chaque épisode', 'Esprits criminels, Mentalist'],
+    ['lent', 'Les histoires lentes et contemplatives', 'The Crown, Severance'],
+    ['ryt', 'Un retournement à chaque épisode', 'Prison Break, You'],
+    ['real', 'Les thrillers réalistes à twist', 'Gone Girl, Double piège'],
+    ['fin', 'Une histoire qui a une vraie fin', 'Les mini-séries']
+  ];
+  var SCALE = [[-2, 'Je déteste', 'dn'], [-1, 'Bof', ''], [0, 'Égal', ''], [1, 'J’aime', 'up'], [2, 'J’adore', 'up']];
+  function qCount() { var n = 0; Object.keys(S.qNotes).forEach(function (k) { if (S.qNotes[k].etoiles) n++; }); return n; }
+  function slug(norm) { return norm; }
+  function norm0(x) { return String(x || '').normalize ? String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() : String(x || '').toLowerCase(); }
+  function viewQuestionnaire() {
+    var c = cp(), step = S.qStep, h = '<div class="q">';
+    h += '<div class="q-top">' + (step > 1 ? '<button class="btn btn-s" type="button" data-act="qback" aria-label="Étape précédente">← Retour</button>' : (S.redo ? '<button class="btn btn-s" type="button" data-act="qcancel">Annuler</button>' : '')) +
+      '<div class="grow"><div class="q-step">Étape ' + step + ' sur 3</div><div class="prog" role="progressbar" aria-label="Progression du questionnaire" aria-valuemin="0" aria-valuemax="3" aria-valuenow="' + step + '"><i style="width:' + Math.round(step / 3 * 100) + '%"></i></div></div></div>';
+    if (step === 1) {
+      var prenom = c.prenom || (ds().profil && ds().profil.prenom) || '';
+      h += '<h1>Bienvenue' + (prenom ? ' ' + esc(prenom) : '') + '</h1><p class="lead">Trois questions rapides pour que Flair te connaisse dès le premier jour.</p>';
+      h += '<section class="panel" aria-labelledby="qf"><h2 id="qf">Plutôt films, plutôt séries ?</h2><div class="chips" role="group" aria-labelledby="qf" style="margin-top:10px">' + [['films', 'Films'], ['series', 'Séries'], ['les deux', 'Les deux']].map(function (x) { return '<button class="chip" type="button" data-act="qformat" data-v="' + esc(x[0]) + '" aria-pressed="' + (S.qFormat === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></section>';
+      h += '<section class="panel" style="margin-top:14px" aria-labelledby="qp"><h2 id="qp">Tes abonnements</h2><div class="chips" role="group" aria-labelledby="qp" style="margin-top:10px">' + (F.PLATFORMS || []).map(function (p) { return '<button class="chip" type="button" data-act="qplat" data-v="' + esc(p) + '" aria-pressed="' + (S.qPlats.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') + '</div>' +
+        '<label class="sw" style="margin-top:10px"><input type="checkbox" data-act="qtout"' + (S.qTout ? ' checked' : '') + '><span><b>J’ai accès à tout le catalogue</b></span></label></section>';
+      h += '<div style="margin-top:20px"><button class="btn btn-p" type="button" data-act="qnext">Continuer</button></div>';
+      if (/aubin/.test(norm0(prenom))) h += '<div style="margin-top:12px"><button class="linkbtn" type="button" data-act="aubin"' + (S.qBusy ? ' disabled' : '') + '>Je suis Aubin : charger mon profil de départ</button></div>';
+      if (S.qErr) h += '<div class="banner" role="alert" style="margin-top:12px"><span>' + esc(S.qErr) + '</span></div>';
+    } else if (step === 2) {
+      h += '<h1>Ce qui te fait aimer un titre</h1><p class="lead">Pour chaque goût, dis ce que tu en penses. Sans réponse, c’est « Égal ».</p>';
+      QDEF.forEach(function (d) {
+        var v = S.qRep[d[0]];
+        h += '<section class="mech" aria-labelledby="m-' + d[0] + '"><h3 id="m-' + d[0] + '">' + esc(d[1]) + '</h3><p class="ex">Par exemple : ' + esc(d[2]) + '</p><div class="scale" role="group" aria-labelledby="m-' + d[0] + '">' +
+          SCALE.map(function (x) { return '<button class="cls ' + x[2] + '" type="button" data-act="qrep" data-id="' + d[0] + '" data-v="' + x[0] + '" aria-pressed="' + (v === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></section>';
+      });
+      h += '<div style="margin:20px 0 0"><button class="btn btn-p" type="button" data-act="qnext">Continuer</button></div>';
+    } else {
+      var n = qCount(), ids = F.ONBOARD || [];
+      h += '<h1>Note ce que tu as déjà vu</h1><p class="lead">Un titre que tu n’as pas vu ? Passe-le : seuls tes avis comptent.</p><div class="ogrid">';
+      ids.forEach(function (id) {
+        var t = F.libraryTitle && F.libraryTitle(id); if (!t) return;
+        var cur = S.qNotes[id], e = esc(id);
+        h += '<article class="otile' + (cur && cur.etoiles ? ' done' : '') + '"><div>' + poster(t) + '</div><div class="ot">' + esc(t.titre) + '</div><div class="oa" role="group" aria-label="Ta note pour ' + esc(t.titre) + '">' +
+          [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c2) { return '<button class="cls c' + c2[0] + '" type="button" data-act="qnote" data-id="' + e + '" data-v="' + c2[0] + '" aria-pressed="' + !!(cur && cur.etoiles === c2[0]) + '">' + c2[1] + '</button>'; }).join('') +
+          '<button class="cls full" type="button" data-act="qnote" data-id="' + e + '" data-v="passe" aria-pressed="' + !!(cur && cur.statut === 'passe') + '">Pas vu</button></div></article>';
+      });
+      h += '</div><div class="qbar"><div class="ct2" role="status" aria-live="polite"><b>' + n + ' note' + (n > 1 ? 's' : '') + '</b>' + (n >= 10 ? ' : parfait' : ' : encore ' + (10 - n) + ' pour des recommandations fiables') + '</div>' +
+        '<button class="btn btn-p" type="button" data-act="qfinish"' + (n < 5 || S.qBusy ? ' disabled' : '') + '>' + (S.qBusy ? 'Un instant…' : n >= 10 ? 'Parfait' : 'Terminer') + '</button></div>';
+      if (S.qErr) h += '<div class="banner" role="alert" style="margin-top:12px"><span>' + esc(S.qErr) + '</span></div>';
+    }
+    return h + '</div>';
+  }
+  function qFinish() {
+    if (S.qBusy || qCount() < 5 || !D) return;
+    var rep = {}; QDEF.forEach(function (d) { rep[d[0]] = S.qRep[d[0]] == null ? 0 : S.qRep[d[0]]; });
+    var notes = Object.keys(S.qNotes).map(function (id) { var x = S.qNotes[id]; return x.etoiles ? { id: id, etoiles: x.etoiles } : { id: id, statut: 'passe' }; });
+    S.qBusy = true; S.qErr = null; render();
+    var p; try { p = D.terminerQuestionnaire({ reponses: rep, format: S.qFormat, plateformes: S.qPlats.slice(), toutAcces: S.qTout, notes: notes }); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () {
+      S.qBusy = false; S.redo = false; S.type = 'tout'; S.mine = false; ds().besoinQuestionnaire = false;
+      resetQ(); S.sig = null; try { refreshModel(); } catch (e) { if (window.console) console.error(e); }
+      if (location.hash !== '#pour-toi') location.hash = '#pour-toi'; else route();
+      render(); discover();
+    }, function () { S.qBusy = false; S.qErr = 'Enregistrement impossible pour le moment. Réessaie.'; render(); });
+  }
+  function accountGate() {
+    var c = cp(), d = ds();
+    if (!D) return null;
+    if (c.etat === 'chargement') return viewLoading();
+    if (c.etat !== 'connecte') return viewAuth();
+    if (d.importLocal) return viewImport();
+    if (d.besoinQuestionnaire) return viewQuestionnaire();
+    return null;
+  }
+
   function posterThumb(r) {
     var u = safeUrl(r.poster);
     return u ? '<img class="poster poster-img" loading="lazy" src="' + esc(u) + '" alt="Affiche de ' + esc(r.titre) + '" data-fb="' + esc('x:' + (r.tmdb ? r.tmdb.media + r.tmdb.id : r.titre)) + '">' : posterSvg(r);
@@ -234,10 +348,12 @@
       rows = rows.filter(function (r) { return r.id !== 'chances'; });
       if (items.length) rows.unshift({ id: 'chances', titre: 'Tes meilleures chances', sous: 'Grille souple : les pièges connus ne sont pas écartés.', items: items });
     }
+    if (S.ev && S.ev.n < 10) rows.forEach(function (r) { if (r.id === 'sur') r.sous = 'Le modèle est sûr à 95 % ou plus que tu vas aimer.'; });
+    var tg = togetherItems(opts);
+    if (tg.length) { var at = 0; rows.forEach(function (r, i) { if (r.id === 'sur') at = i + 1; }); rows.splice(at, 0, { id: 'ensemble', titre: 'À regarder ensemble', sous: 'Choisis pour vous deux, avec ' + partnerName() + ' : la note la plus basse des deux décide.', items: tg }); }
     return rows;
   }
   function viewPourToi() {
-    if (D && ds().sampleState === 'off') return viewConnect();
     var st = settings(), h = head('Pour toi', 'Chaque titre porte la note que Flair prévoit. Le badge « Sûr à 95 % » marque ceux où il ne se trompe presque jamais.');
     if (S.err.discover) h += banner(S.err.discover, 'discover');
     h += loader('link');
@@ -265,7 +381,7 @@
     first.concat(q).forEach(function (t) { if (!seen[t.id] && list.length < 12) { seen[t.id] = 1; list.push(t); } });
     var b = busy();
     var h = head('Noter', 'Note ce que tu as déjà vu : ce sont les titres dont ta note apprend le plus au modèle.');
-    h += '<div class="counter"><div><b>' + ev.n + '</b><span> notes</span></div><div><b>' + (ev.n ? Math.round(ev.acc * 100) + ' %' : '–') + '</b><span> de justesse sur tous les titres</span></div>' + (ev.accSure != null ? '<div><b>' + Math.round(ev.accSure * 100) + ' %</b><span> quand Flair est sûr</span></div>' : '') + '</div>';
+    h += '<div class="counter"><div><b>' + ev.n + '</b><span> notes</span></div>' + (ev.n < 10 ? '<div><span>' + NOACC + '</span></div>' : '<div><b>' + Math.round(ev.acc * 100) + ' %</b><span> de justesse sur tous les titres</span></div>' + (ev.accSure != null ? '<div><b>' + Math.round(ev.accSure * 100) + ' %</b><span> quand Flair est sûr</span></div>' : '')) + '</div>';
     if (S.err.toRate) h += banner(S.err.toRate, 'toRate');
     h += loader('toRate');
     if (!list.length) h += '<div class="empty"><h3>Plus rien à noter pour l’instant</h3><p>Aucun candidat n’attend ta note. Cherche d’autres titres très connus que tu as sans doute vus.</p></div>';
@@ -358,9 +474,10 @@
   function viewProfil() {
     var ev = S.ev, st = settings(), d = ds();
     var h = head('Profil', 'Ce que Flair a compris de ton goût, et à quel point il se trompe.');
-    h += '<div class="stats">' + (ev.accSure != null ? '<div class="stat stat-sur"><b>' + Math.round(ev.accSure * 100) + ' %</b><span>de justesse quand Flair est sûr (' + Math.round(ev.cover * 100) + ' % des titres). Chaque titre est prédit sans connaître sa note</span></div>' : '') + '<div class="stat"><b>' + ev.n + '</b><span>titres notés</span></div>' +
-      '<div class="stat"><b>' + (ev.n ? Math.round(ev.acc * 100) + ' %' : '–') + '</b><span>de justesse sur tous les titres' + (ev.n ? ', contre ' + Math.round(ev.accBase * 100) + ' % sans modèle' : '') + '</span></div>' +
-      '<div class="stat"><b>' + (ev.n ? fr1(ev.mae) : '–') + '</b><span>d’erreur moyenne sur 10' + (ev.n ? ', contre ' + fr1(ev.maeBase) + ' sans modèle' : '') + '</span></div></div>';
+    if (ev.n < 10) h += '<div class="stats"><div class="stat"><b>' + ev.n + '</b><span>titre' + (ev.n > 1 ? 's' : '') + ' noté' + (ev.n > 1 ? 's' : '') + '</span></div><div class="stat" style="grid-column:span 2"><span style="margin:0;font-size:16px;color:var(--tx)">' + NOACC + '</span></div></div>';
+    else h += '<div class="stats">' + (ev.accSure != null ? '<div class="stat stat-sur"><b>' + Math.round(ev.accSure * 100) + ' %</b><span>de justesse quand Flair est sûr (' + Math.round(ev.cover * 100) + ' % des titres). Chaque titre est prédit sans connaître sa note</span></div>' : '') + '<div class="stat"><b>' + ev.n + '</b><span>titres notés</span></div>' +
+      '<div class="stat"><b>' + Math.round(ev.acc * 100) + ' %</b><span>de justesse sur tous les titres, contre ' + Math.round(ev.accBase * 100) + ' % sans modèle</span></div>' +
+      '<div class="stat"><b>' + fr1(ev.mae) + '</b><span>d’erreur moyenne sur 10, contre ' + fr1(ev.maeBase) + ' sans modèle</span></div></div>';
     var ws = E.weights(S.model), sc = 3;
     ws.forEach(function (w) { sc = Math.max(sc, Math.ceil(Math.max(Math.abs(w.lo), Math.abs(w.hi)))); });
     h += '<section class="sec" aria-labelledby="dna-h"><div class="sec-h"><h2 id="dna-h">Ton ADN</h2><p>Effet de chaque trait sur ta note, en points sur 10. Le trait fin est l’intervalle à 95 %.</p></div><div class="panel dna" role="list">' +
@@ -373,30 +490,100 @@
     if (!hon.n) h += '<div class="empty"><p>Aucune prévision figée pour l’instant. Note des titres proposés dans Noter : leur prévision est gardée avant ta note.</p></div>';
     else h += '<p>' + hon.n + ' prévision' + (hon.n > 1 ? 's' : '') + ' vérifiée' + (hon.n > 1 ? 's' : '') + ' : erreur moyenne <b>' + fr1(hon.mae) + '</b>, bon côté du « j’aime » dans <b>' + Math.round(hon.acc * 100) + ' %</b> des cas.</p><ul class="pairs">' + hon.pairs.map(function (x) { return '<li><span>' + esc(x.titre) + '</span><span class="tabular">prévu ' + fr1(x.prevu) + ' · réel ' + fr1(x.reel) + '</span></li>'; }).join('') + '</ul>';
     h += '</section>';
-    var sentences = String(F.PROFILE_TEXT || '').split('. ').filter(Boolean);
-    h += '<section class="sec" aria-labelledby="pt-h"><div class="sec-h"><h2 id="pt-h">Ton profil en phrases</h2></div><ul class="sent">' + sentences.map(function (s) { s = s.trim(); if (!/[.!?»)]$/.test(s)) s += '.'; return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
+    var sentences = isSeed() ? String(F.PROFILE_TEXT || '').split('. ').filter(Boolean) : [];
+    if (sentences.length) h += '<section class="sec" aria-labelledby="pt-h"><div class="sec-h"><h2 id="pt-h">Ton profil en phrases</h2></div><ul class="sent">' + sentences.map(function (s) { s = s.trim(); if (!/[.!?»)]$/.test(s)) s += '.'; return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
+    h += accountSection() + coupleSection();
     var plats = F.PLATFORMS || [];
     h += '<section class="sec set" aria-labelledby="set-h"><h2 id="set-h">Réglages</h2>' +
       '<div><h3>Mes plateformes</h3><div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div></div>' +
       '<div><label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Grille stricte</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label></div>' +
       '<div><label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Tout le catalogue m’est accessible</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label></div>' +
-      '<div><h3>TMDB</h3>' + tmdbBlock() + '</div>' +
       '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
       (S.exportText != null ? '<p class="muted small" style="margin-top:10px">Le téléchargement n’est pas possible ici. Copie ce texte et garde-le :</p><textarea id="exp-text" readonly aria-label="Export JSON">' + esc(S.exportText) + '</textarea><button class="btn btn-s" type="button" data-act="copy">Copier dans le presse-papiers</button>' : '') + '</div>' +
       '<div><h3>Importer</h3><div class="field"><label for="imp-file">Fichier JSON</label><input type="file" id="imp-file" accept="application/json,.json" data-act="importfile"></div><div class="field" style="margin-top:12px"><label for="imp-text">Ou colle le texte</label><textarea id="imp-text" data-bind="impText" placeholder="Colle ici un export Flair">' + esc(S.impText) + '</textarea></div><button class="btn" type="button" data-act="import" style="margin-top:10px">Importer le texte</button></div>' +
-      '<div class="status" role="status"><div><span class="dot ' + (d.sampleState === 'on' ? 'on' : d.sampleState === 'off' ? 'off' : '') + '"></span>' + esc(d.sampleState === 'on' ? 'TMDB : connecté.' : d.sampleState === 'off' ? UNAVAILABLE : d.sampleState === 'error' ? 'TMDB : erreur de connexion.' : 'TMDB : connexion en cours…') + '</div>' +
-      '<div><span class="dot on"></span>Base : mode local, tes notes restent dans ce navigateur.</div></div>' +
+      '<div class="status" role="status"><div><span class="dot ' + (d.sampleState === 'on' ? 'on' : d.sampleState === 'off' ? 'off' : '') + '"></span>' + esc(d.sampleState === 'on' ? 'TMDB : disponible.' : d.sampleState === 'off' ? UNAVAILABLE : d.sampleState === 'error' ? 'TMDB : erreur de connexion.' : 'TMDB : connexion en cours…') + '</div>' +
+      '<div><span class="dot on"></span>Tes notes sont enregistrées dans ton compte.</div></div>' +
+      '<div><h3>Questionnaire</h3><p class="muted small">Refais le questionnaire de départ. Tes notes ne sont pas effacées.</p><button class="btn" type="button" data-act="redo">Refaire le questionnaire</button></div>' +
       '<div>' + ATTR + '</div></section>';
     return h;
   }
 
-  function tmdbBlock() {
-    var d = ds(), tok = (d.settings || {}).token, lk = d.link || {}, h = '';
-    if (tok && !S.editTok) h += '<div class="row-form"><div class="field"><label for="tok-m">Jeton enregistré</label><input type="password" id="tok-m" value="••••••••••••" readonly></div><button class="btn" type="button" data-act="edittok">Changer</button></div>';
-    else h += '<form class="row-form" data-form="connect"><div class="field"><label for="tok">Jeton TMDB</label><input type="password" id="tok" data-bind="tok" value="' + esc(S.tok) + '" placeholder="eyJ…" autocomplete="off" autocapitalize="off" spellcheck="false"></div><button class="btn btn-p" type="submit"' + (S.connecting ? ' disabled' : '') + '>Connecter</button></form>' + (S.tokErr ? '<p class="small" style="color:var(--ac)" role="alert">' + esc(S.tokErr) + '</p>' : '');
-    var b = busy();
-    h += '<p class="muted small" style="margin-top:10px">' + (b && b.kind === 'link' ? 'Liaison en cours : ' + (b.done || 0) + ' / ' + (b.total || 0) : lk.total ? 'Liaison : ' + lk.done + ' / ' + lk.total + ' titres reliés' + (lk.errors ? ', ' + lk.errors + ' non trouvé' + (lk.errors > 1 ? 's' : '') : '') + '.' : 'Aucune liaison faite pour l’instant.') + '</p>' +
-      '<button class="btn btn-s" type="button" data-act="relink"' + (b || !tok ? ' disabled' : '') + '>Relier à nouveau</button>';
+
+  function isSeed() { var p = ds().profil; return !!(p && p.reglages && p.reglages.seed); }
+  function accountSection() {
+    var c = cp(), pr = ds().profil || {};
+    return '<section class="sec" aria-labelledby="acc-h"><div class="sec-h"><h2 id="acc-h">Compte</h2></div><div class="panel"><p style="margin:0 0 4px"><b>' + esc(c.prenom || pr.prenom || '') + '</b></p><p class="muted" style="overflow-wrap:anywhere">' + esc(c.email || '') + '</p><button class="btn" type="button" data-act="logout">Me déconnecter</button></div></section>';
+  }
+  function coupleSection() {
+    var pr = ds().profil || {}, pt = partner(), code = pr.code_partage || '';
+    var h = '<section class="sec" aria-labelledby="cpl-h"><div class="sec-h"><h2 id="cpl-h">Couple</h2><p>Liez vos comptes pour une rangée « À regarder ensemble ».</p></div><div class="panel" style="display:grid;gap:16px">';
+    h += '<div><p class="lbl" style="margin-top:0">Ton code de partage</p><div class="cp2"><span class="code" id="my-code" aria-label="Ton code de partage">' + esc(code || '…') + '</span><button class="btn btn-s" type="button" data-act="copycode"' + (code ? '' : ' disabled') + '>Copier</button></div></div>';
+    if (pt) h += '<div><p style="margin:0 0 8px"><b>Lié à ' + esc(pt.prenom) + '</b></p><button class="btn" type="button" data-act="unlink"' + (S.pBusy ? ' disabled' : '') + '>Délier</button></div>';
+    else h += '<form data-form="link" class="row-form"><div class="field"><label for="p-code">Code de ton ou ta partenaire</label><input type="text" id="p-code" data-bind="pCode" value="' + esc(S.pCode) + '" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><button class="btn btn-p" type="submit"' + (S.pBusy ? ' disabled' : '') + '>Lier nos comptes</button></form>';
+    return h + '</div></section>';
+  }
+  function doLink() {
+    var code = (S.pCode || '').trim().toUpperCase(); if (!code || !D || S.pBusy) return;
+    S.pBusy = true; render();
+    Promise.resolve().then(function () { return D.lier(code); }).then(function (n) { S.pBusy = false; S.pCode = ''; toast('Comptes liés' + (typeof n === 'string' && n ? ' avec ' + n : '')); onChange(); },
+      function () { S.pBusy = false; toast('Code inconnu : vérifie-le avec ton ou ta partenaire.', true); render(); });
+  }
+  function doUnlink() {
+    if (!D || S.pBusy) return;
+    if (window.confirm && !window.confirm('Délier vos comptes ? Vos notes restent chacune chez vous.')) return;
+    S.pBusy = true; render();
+    Promise.resolve().then(function () { return D.delier(); }).then(function () { S.pBusy = false; S.pm = null; toast('Comptes déliés'); onChange(); }, function () { S.pBusy = false; toast('Impossible de délier pour le moment.', true); render(); });
+  }
+  function copyCode() {
+    var code = (ds().profil || {}).code_partage; if (!code) return;
+    var fb = function () {
+      var ta = document.createElement('textarea'); ta.value = code; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+      document.body.removeChild(ta); toast(ok ? 'Code copié' : 'Copie impossible : note le code affiché.', !ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { toast('Code copié'); }, fb); else fb();
+  }
+  function doLogout() {
+    if (!D) return;
+    Promise.resolve().then(function () { return D.deconnecter(); }).catch(function () { }).then(function () {
+      S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.amode = 'connexion'; S.aErr = null; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
+    });
+  }
+  /* ---------- couple ---------- */
+  function keysOf(t) {
+    var k = []; if (t.tmdb && t.tmdb.id) k.push('tm' + t.tmdb.media + t.tmdb.id);
+    k.push('id' + t.id); k.push('nm' + E.norm(t.original || t.titre) + '|' + (t.annee || '')); k.push('nm' + E.norm(t.titre) + '|' + (t.annee || ''));
+    return k;
+  }
+  function indexOf(list) { var m = {}; list.forEach(function (t) { keysOf(t).forEach(function (k) { if (!m[k]) m[k] = t; }); }); return m; }
+  function lookup(idx, t) { var ks = keysOf(t); for (var i = 0; i < ks.length; i++) if (idx[ks[i]]) return idx[ks[i]]; return null; }
+  var CLOSED = ['vu', 'abandon', 'refuse', 'passe'];
+  function isOpen(t) { return t && (t.statut === 'candidat' || t.statut === 'a_voir'); }
+  function partnerTitles() { var p = partner(); return p && Array.isArray(p.titles) ? p.titles.filter(function (t) { return t && t.statut !== 'retire'; }) : []; }
+  function togetherItems(opts) {
+    var pt = partner(); if (!pt || !S.model || !S.pm) return [];
+    var mine = titles(), theirs = partnerTitles(), im = indexOf(mine), ip = indexOf(theirs), seen = {}, out = [];
+    mine.filter(isOpen).concat(theirs.filter(isOpen)).forEach(function (c) {
+      var ks = keysOf(c); if (ks.some(function (k) { return seen[k]; })) return; ks.forEach(function (k) { seen[k] = 1; });
+      var mm = lookup(im, c), pp = lookup(ip, c), kn = null;
+      if (mm && CLOSED.indexOf(mm.statut) >= 0) return;
+      if (pp && CLOSED.indexOf(pp.statut) >= 0) return;
+      if (!mm) { try { kn = D.findKnown && D.findKnown(c); } catch (e) { } if (kn && CLOSED.indexOf(kn.statut) >= 0) return; }
+      var base = mm || kn || c;
+      if (opts.type && base.type !== opts.type) return;
+      if (opts.platforms && opts.platforms.length && !(base.plateformes || []).some(function (x) { return opts.platforms.indexOf(x) >= 0; })) return;
+      var p = E.predict(S.model, base), q = E.predict(S.pm, pp || base);
+      if (!byId(base.id)) S.extra[base.id] = base;
+      out.push({ t: base, p: p, q: q, slot: 'duo', s: Math.min(p.pLike, q.pLike) });
+    });
+    out.sort(function (a, b) { return b.s - a.s; });
+    return out.slice(0, 15);
+  }
+  function partnerLines(t) {
+    var pt = partner(); if (!pt || !S.pm) return '';
+    var pp = lookup(indexOf(partnerTitles()), t), q = E.predict(S.pm, pp || t), h = '';
+    h += '<p>Pour ' + esc(pt.prenom) + ' : note prévue ' + fr1(q.m) + ', ' + pct(q.pLike) + ' d’aimer.</p>';
+    if (pp && E.isRated(pp)) { var g = E.target(pp); if (g) h += '<p class="good"><b>' + esc(pt.prenom) + ' l’a noté : ' + esc(E.classLabel(g.y)) + '</b></p>'; }
     return h;
   }
 
@@ -415,7 +602,7 @@
     } else {
       h += '<div class="verdict">' + predRing(p, 'lg') + '<div><div class="vt' + (p.pLove >= 0.5 ? ' good' : '') + '">' + esc(verdict) + '</div><div class="vs">Note prévue ' + fr1(p.m) + ' sur 10 · ' + pct(p.pLove) + ' de chances d’adorer · ' + pct(p.pLike) + ' d’aimer' + (p.hors && p.hors.length ? ' · hors de ton terrain : ' + esc(p.hors.join(' ; ').toLowerCase()) : '') + (p.cap ? ' · plafond 8 (enquête réaliste)' : '') + '</div></div></div>';
     }
-    h += '<p>' + esc(E.explain(p, t)) + '</p>';
+    h += partnerLines(t) + '<p>' + esc(E.explain(p, t)) + '</p>';
     if (p.contrib.length) {
       var mx = 0.5; p.contrib.forEach(function (c) { mx = Math.max(mx, Math.abs(c.v)); });
       h += '<div class="blk"><h3>Pourquoi</h3>' + p.contrib.map(function (c) { return '<div class="cb-r"><span>' + esc(c.label) + '</span><span class="vl">' + sgn(c.v) + '</span>' + dbar(c.v, mx) + '</div>'; }).join('') + '</div>';
@@ -475,9 +662,12 @@
     Array.prototype.forEach.call($view.querySelectorAll('.track[data-row]'), function (n) { rails[n.getAttribute('data-row')] = n.scrollLeft; });
     memoP = {};
     try {
-      var html;
+      var html, gate = accountGate();
+      document.body.classList.toggle('bare', gate != null);
+      if (gate != null) { $view.innerHTML = gate; if (!$root.hidden) closeSheet(); return afterRender(fk, sy, rails); }
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
       else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, chercher: viewChercher, liste: viewListe, profil: viewProfil })[S.route]();
+      if (D && ds().error === 'sauvegarde') html = banner('Une modification n’a pas pu être enregistrée. Vérifie ta connexion.', 'sauvegarde') + html;
       if (!D) html = '<div class="banner" role="alert"><span>La couche de données est introuvable : Flair affiche seulement la base de départ, sans enregistrement.</span></div>' + html;
       $view.innerHTML = html;
       renderSheet();
@@ -485,6 +675,9 @@
       if (window.console) console.error(e);
       $view.innerHTML = '<div class="banner" role="alert"><span>Cet écran a rencontré une erreur : ' + esc(e && e.message) + '. Les autres onglets restent utilisables.</span></div>';
     }
+    afterRender(fk, sy, rails);
+  }
+  function afterRender(fk, sy, rails) {
     Array.prototype.forEach.call($view.querySelectorAll('.track[data-row]'), function (n) { var v = rails[n.getAttribute('data-row')]; if (v) n.scrollLeft = v; });
     window.scrollTo(0, sy);
     if (fk) {
@@ -510,9 +703,11 @@
     return ts.filter(function (t) { return E.target(t); }).map(function (t) { return [t.id, t.statut, t.note, t.etoiles, E.TRAITS.map(function (k) { return E.tv(t, k.k); }).join('')].join(':'); }).sort().join('|');
   }
   function refreshModel() {
-    var ts = titles(), sig = sigOf(ts);
-    if (sig !== S.sig || !S.ev) { S.ev = E.evaluate(ts); S.sig = sig; }
-    S.model = E.train(ts, S.ev.alpha);
+    var ts = titles(), m = (D && D.modele && D.modele()) || { priors: null, grid: [1] }, sig = sigOf(ts) + '#' + JSON.stringify(m.priors || null) + (m.grid || []).join(',');
+    if (sig !== S.sig || !S.ev) { S.ev = E.evaluate(ts, { priors: m.priors, grid: m.grid }); S.sig = sig; }
+    S.model = E.train(ts, S.ev.alpha, m.priors);
+    var pt = partner();
+    S.pm = pt ? E.train(partnerTitles(), pt.alpha, pt.priors) : null;
   }
   function onChange() {
     render();
@@ -546,7 +741,7 @@
       case 'mine': S.mine = !S.mine; render(); break;
       case 'seg': S.seg = v; render(); break;
       case 'ltype': S.ltype = v; render(); break;
-      case 'dismiss': delete S.err[v]; if (v === 'identify') S.foundErr = null; render(); break;
+      case 'dismiss': delete S.err[v]; if (v === 'sauvegarde') ds().error = null; if (v === 'identify') S.foundErr = null; render(); break;
       case 'goplan': break;
       case 'rail': { var tr = el.parentNode.querySelector('.track'); if (tr) tr.scrollBy({ left: (+el.getAttribute('data-dir')) * tr.clientWidth * 0.85, behavior: 'smooth' }); break; }
       case 'rate': if (t) rate(t, { statut: 'vu', etoiles: +v, note: null }); break;
@@ -566,7 +761,23 @@
         break;
       }
       case 'focus': S.focus = v || null; render(); break;
-      case 'edittok': S.editTok = true; S.tokErr = null; render(); break;
+      case 'amode': S.amode = v; S.aErr = null; render(); break;
+      case 'forgot': S.aForgot = !S.aForgot; render(); break;
+      case 'importlocal': S.impBusy = true; S.err.imp = null; render(); Promise.resolve().then(function () { return D.importerLocal(); }).then(function () { S.impBusy = false; S.sig = null; onChange(); }, function () { S.impBusy = false; S.err.imp = 'La reprise a échoué. Réessaie.'; render(); }); break;
+      case 'noimport': resetQ(); if (D.refuserImport) D.refuserImport(); else { ds().importLocal = null; ds().besoinQuestionnaire = true; } render(); break;
+      case 'qformat': S.qFormat = v; render(); break;
+      case 'qplat': { var qi = S.qPlats.indexOf(v); if (qi >= 0) S.qPlats.splice(qi, 1); else S.qPlats.push(v); render(); break; }
+      case 'qrep': S.qRep[id] = +v; render(); break;
+      case 'qnote': { var cu = S.qNotes[id]; if (v === 'passe') { if (cu && cu.statut === 'passe') delete S.qNotes[id]; else S.qNotes[id] = { statut: 'passe' }; } else if (cu && cu.etoiles === +v) delete S.qNotes[id]; else S.qNotes[id] = { etoiles: +v }; render(); break; }
+      case 'qnext': S.qStep = Math.min(3, S.qStep + 1); window.scrollTo(0, 0); render(); break;
+      case 'qback': S.qStep = Math.max(1, S.qStep - 1); window.scrollTo(0, 0); render(); break;
+      case 'qcancel': S.redo = false; ds().besoinQuestionnaire = false; resetQ(); render(); break;
+      case 'qfinish': qFinish(); break;
+      case 'aubin': S.qBusy = true; render(); Promise.resolve().then(function () { return D.profilDepart(); }).then(function () { S.qBusy = false; S.sig = null; resetQ(); ds().besoinQuestionnaire = false; onChange(); }, function () { S.qBusy = false; S.qErr = 'Impossible de charger le profil de départ.'; render(); }); break;
+      case 'redo': S.redo = true; resetQ(); if (D.recommencerQuestionnaire) D.recommencerQuestionnaire(); else ds().besoinQuestionnaire = true; window.scrollTo(0, 0); render(); break;
+      case 'logout': doLogout(); break;
+      case 'copycode': copyCode(); break;
+      case 'unlink': doUnlink(); break;
       case 'relink': if (D && D.linkSeed && !busy()) { try { Promise.resolve(D.linkSeed()).catch(function () { }); } catch (e) { } onChange(); } break;
       case 'tmdbsearch': tmdbSearch(); break;
       case 'pick': if (S.tmdbRes && S.tmdbRes[+v]) identify(S.tmdbRes[+v]); break;
@@ -613,14 +824,6 @@
     var q = S.searched; if (!q) return;
     claudeCall('search', 'search', function () { return D.claude.search(q); }, function (list) { S.tmdbRes = list || []; S.tmdbQ = q; });
   }
-  function connect() {
-    var tok = (S.tok || '').trim(); if (!tok || !D || S.connecting) return;
-    S.connecting = true; S.tokErr = null; render();
-    var p; try { p = D.setToken(tok); } catch (e) { p = Promise.reject(e); }
-    Promise.resolve(p).then(function () { S.connecting = false; S.tok = ''; S.editTok = false; render(); }, function (e) {
-      S.connecting = false; S.tokErr = errMsg(e) || 'Connexion impossible.'; render();
-    });
-  }
   function search() {
     var q = (S.q || '').trim(); if (!q) return;
     S.searched = q; S.found = null; S.foundErr = null; S.err.identify = null; S.err.search = null; S.tmdbRes = null;
@@ -655,6 +858,7 @@
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.getAttribute && el.getAttribute('data-act') === 'qtout') { S.qTout = el.checked; }
     if (el.getAttribute && el.getAttribute('data-act') === 'strict') { if (D) D.saveSettings({ strict: el.checked }); }
     if (el.getAttribute && el.getAttribute('data-act') === 'tout') { if (D) D.saveSettings({ toutAcces: el.checked }); }
     else if (el.getAttribute && el.getAttribute('data-act') === 'importfile' && el.files && el.files[0]) {
@@ -667,7 +871,7 @@
   document.addEventListener('submit', function (e) {
     var f = e.target.getAttribute && e.target.getAttribute('data-form'); if (!f) return;
     e.preventDefault();
-    if (f === 'discover') discover(); else if (f === 'search') search(); else if (f === 'connect') connect();
+    if (f === 'discover') discover(); else if (f === 'search') search(); else if (f === 'auth') doAuth(); else if (f === 'link') doLink();
   });
   document.addEventListener('error', function (e) {
     var im = e.target;

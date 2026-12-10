@@ -292,6 +292,44 @@ input[type=password]{width:100%;min-height:48px;padding:10px 14px;background:var
 .tag.tag-sur{background:var(--ok);color:#06210f}
 .stat-sur b{color:var(--ok)}
 .cm.cp{color:var(--tx);opacity:.85;font-size:13px;margin-top:2px}
+
+/* comptes, questionnaire, couple */
+input[type=email],input[type=password],input[type=text]{width:100%;min-height:48px;padding:10px 14px;background:var(--bg);border:1px solid var(--s3);border-radius:12px}
+body.bare .tabs{display:none}
+body.bare{padding-bottom:0}
+.auth{max-width:440px;margin:0 auto}
+.auth h1{font-size:44px}
+.auth .tabsw{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--s1);border:1px solid var(--line);border-radius:999px;padding:4px;margin:18px 0}
+.auth .tabsw button{min-height:44px;border-radius:999px;border:0;background:none;font-weight:700;color:var(--mu)}
+.auth .tabsw button[aria-selected="true"]{background:var(--tx);color:#111}
+.form{display:grid;gap:14px}
+.fnote{font-size:13px;color:var(--mu);margin:0}
+.linkbtn{background:none;border:0;color:var(--mu);text-decoration:underline;min-height:44px;padding:0 4px;font-size:14px}
+.q{max-width:760px;margin:0 auto}
+.q-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.q-top .btn{flex:none}
+.q-top .grow{flex:1;min-width:0}
+.q-step{font-size:13px;color:var(--mu);font-weight:600}
+.mech{display:grid;gap:10px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.mech h3{margin:0}
+.mech .ex{font-size:13px;color:var(--mu);margin:0}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.scale .cls{font-size:12px;line-height:1.15;padding:4px 2px;overflow-wrap:anywhere}
+.scale .cls[aria-pressed="true"]{background:var(--tx);color:#111}
+.scale .cls.up[aria-pressed="true"]{background:var(--ok);color:#06210f}
+.scale .cls.dn[aria-pressed="true"]{background:var(--ac);color:var(--ac-d)}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+@media (max-width:420px){.ogrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.otile{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:8px;display:grid;gap:8px;align-content:start;min-width:0}
+.otile.done{border-color:rgba(76,214,138,.5)}
+.otile .ot{font-weight:700;font-size:13px;line-height:1.25;min-height:2.5em;overflow:hidden;overflow-wrap:anywhere}
+.otile .oa{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.otile .oa .cls{font-size:12px}
+.otile .oa .cls.full{grid-column:1/-1}
+.qbar{position:sticky;bottom:0;z-index:10;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:rgba(14,14,17,.97);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));margin:16px -16px -56px}
+.qbar .ct2{flex:1;min-width:180px;font-size:14px}
+.cp2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.code{font:800 28px/1 var(--disp);letter-spacing:.12em;background:var(--bg);border:1px solid var(--s3);border-radius:10px;padding:8px 14px}
 </style>
 </head>
 <body>
@@ -319,11 +357,15 @@ input[type=password]{width:100%;min-height:48px;padding:10px 14px;background:var
 </div>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 
+<script src="js/vendor/supabase.js"></script>
+<script src="js/config.js"></script>
 <script src="js/seed.js"></script>
+<script src="js/library.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/traits.js"></script>
 <script src="js/catalog.js"></script>
 <script src="js/tmdb.js"></script>
+<script src="js/cloud.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>

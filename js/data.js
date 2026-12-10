@@ -1,24 +1,27 @@
-/* Flair web, données : persistance localStorage, fusion avec SEED, liaison à TMDB, génération de candidats, import et export.
-   Même forme que la version Claude (Flair.data, sous-espace "claude" conservé), mais la source est l'API TMDB. */
+/* Flair v3, données : persistance par compte (Supabase via Flair.cloud), cache localStorage par compte, fusion avec SEED
+   (uniquement pour le compte d'Aubin, reglages.seed === true), questionnaire, couple, génération de candidats, import et export.
+   Même forme que la version Claude (Flair.data, sous-espace "claude" conservé), la source des titres est l'API TMDB via le relais. */
 (function () {
   'use strict';
   var F = window.Flair = window.Flair || {};
   var E = function () { return F.engine; };
   var TM = function () { return F.tmdb; };
+  var CL = function () { return F.cloud; };
 
-  var LS_T = 'flair:v1:titres', LS_R = 'flair:v1:reglages';
+  var LS_T = 'flair:v1:titres', LS_R = 'flair:v1:reglages';   // ancienne version (import seulement)
   var STATUTS = ['vu', 'abandon', 'a_voir', 'refuse', 'passe', 'candidat', 'retire'];
   var DAY = 86400000;
+  var DEFAULTS = { plateformes: [], strict: true, toutAcces: true };
 
   var state = {
-    dbState: 'off', sampleState: 'off', titles: [],
-    settings: { plateformes: ['Netflix', 'Disney+', 'Prime Video'], strict: true, token: '', toutAcces: true }, busy: null,
-    link: { done: 0, total: 0, errors: 0 }, error: null
+    dbState: 'off', sampleState: 'off', titles: [], settings: Object.assign({}, DEFAULTS), busy: null,
+    link: { done: 0, total: 0, errors: 0 }, error: null,
+    compte: { etat: 'chargement', email: null, prenom: null, userId: null },
+    profil: null, besoinQuestionnaire: false, partenaire: null, importLocal: null
   };
-  var dbDocs = {}, rawSettings = {};
-  var onChangeCb = null, timer = null, inited = false;
+  var dbDocs = {}, partnerRaw = null, inflight = {};
+  var onChangeCb = null, timer = null, inited = false, loadSeq = 0;
   var abortCtl = null;
-  var linkPromise = null;
 
   /* ---------- utilitaires ---------- */
   function norm(s) { return E().norm(s); }
@@ -44,16 +47,20 @@
     }, 30);
   }
 
+  /* ---------- fusion ---------- */
+  function isSeed(profil) { return !!(profil && profil.reglages && profil.reglages.seed === true); }
+  function mergeDocs(seedOn, docs) {
+    var out = {};
+    if (seedOn) (F.SEED || []).forEach(function (s) { out[s.id] = Object.assign({}, s); });
+    Object.keys(docs).forEach(function (id) { out[id] = Object.assign({}, out[id] || {}, docs[id]); out[id].id = id; });
+    return Object.keys(out).map(function (id) { return out[id]; });
+  }
   var allMerged = [];
   function recompute() {
-    var map = {};
-    (F.SEED || []).forEach(function (s) { map[s.id] = s; });
-    var out = {};
-    Object.keys(map).forEach(function (id) { out[id] = Object.assign({}, map[id]); });
-    Object.keys(dbDocs).forEach(function (id) { out[id] = Object.assign({}, map[id] || {}, dbDocs[id]); });
-    allMerged = Object.keys(out).map(function (id) { var t = out[id]; t.id = id; return t; });
+    allMerged = mergeDocs(isSeed(state.profil), dbDocs);
     state.titles = allMerged.filter(function (t) { return t.statut !== 'retire'; });
-    state.settings = Object.assign({ plateformes: [], strict: true, token: '', toutAcces: true }, rawSettings);
+    var r = Object.assign({}, state.profil && state.profil.reglages || {});
+    state.settings = Object.assign({}, DEFAULTS, r);
     if (!Array.isArray(state.settings.plateformes)) state.settings.plateformes = [];
   }
   function currentById(id) {
@@ -61,28 +68,37 @@
     for (var i = 0; i < allMerged.length; i++) if (allMerged[i].id === id) return allMerged[i];
     return null;
   }
+  function modele() {
+    if (isSeed(state.profil)) return { priors: null, grid: [1] };
+    return { priors: E().priorsFromQuestionnaire(state.profil && state.profil.questionnaire), grid: [1, 0.7, 0.5] };
+  }
+  function buildPartner() {
+    if (!partnerRaw) { state.partenaire = null; return; }
+    var seedOn = isSeed(partnerRaw), titles = mergeDocs(seedOn, partnerRaw.docs).filter(function (t) { return t.statut !== 'retire'; });
+    var priors = seedOn ? null : E().priorsFromQuestionnaire(partnerRaw.questionnaire), grid = seedOn ? [1] : [1, 0.7, 0.5], alpha = 1;
+    try { var ev = E().evaluate(titles, { priors: priors, grid: grid }); if (ev && ev.alpha != null) alpha = ev.alpha; } catch (e) { /* alpha par défaut */ }
+    state.partenaire = { userId: partnerRaw.userId, prenom: partnerRaw.prenom, titles: titles, priors: priors, alpha: alpha, grid: grid, reglages: partnerRaw.reglages || {}, questionnaire: partnerRaw.questionnaire || null };
+  }
 
-  /* ---------- localStorage ---------- */
+  /* ---------- localStorage (cache par compte) ---------- */
   function lsGet(k) { try { var v = window.localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  var pendingWrites = {}, flushTimer = null, flushWaiters = [];
+  function cacheKey(suffix) { return 'flair:v3:' + state.compte.userId + ':' + suffix; }
+  var pendingWrites = {}, flushTimer = null;
   function lsSet(k, v) {
     pendingWrites[k] = v;
-    return new Promise(function (resolve) {
-      flushWaiters.push(resolve);
-      if (!flushTimer) flushTimer = setTimeout(flush, 0);
-    });
+    if (!flushTimer) flushTimer = setTimeout(flush, 0);
   }
   function flush() {
     flushTimer = null;
-    var w = pendingWrites, ws = flushWaiters; pendingWrites = {}; flushWaiters = [];
+    var w = pendingWrites; pendingWrites = {};
     Object.keys(w).forEach(function (k) {
-      try { window.localStorage.setItem(k, JSON.stringify(w[k])); if (state.error === 'quota') { state.error = null; } }
-      catch (e) { state.error = 'quota'; if (window.console) console.warn('Flair : stockage local plein ou interdit'); emit(); }
+      try { window.localStorage.setItem(k, JSON.stringify(w[k])); }
+      catch (e) { if (window.console) console.warn('Flair : stockage local plein ou interdit'); }
     });
-    ws.forEach(function (r) { r(); });
   }
+  function saveCache() { if (state.compte.userId) lsSet(cacheKey('titres'), dbDocs); }
 
-  /* ---------- écriture ---------- */
+  /* ---------- écriture (optimiste, via le cloud) ---------- */
   function shrink(t) {
     var o = Object.assign({}, t);
     ['titre', 'original'].forEach(function (k) { if (typeof o[k] === 'string') o[k] = str(o[k], 140); });
@@ -92,11 +108,19 @@
     if (Array.isArray(o.kw)) o.kw = o.kw.slice(0, 30);
     return clean(o);
   }
+  function track(id, p) {
+    inflight[id] = (inflight[id] || 0) + 1;
+    var done = function () { if (--inflight[id] <= 0) delete inflight[id]; };
+    return p.then(function (r) { done(); if (state.error === 'sauvegarde') { state.error = null; emit(); } return r; }, function (e) {
+      done(); state.error = 'sauvegarde'; emit(); if (window.console) console.warn('Flair : sauvegarde échouée', e && e.code); return null;
+    });
+  }
   function writeDoc(id, doc) {
+    if (state.compte.etat !== 'connecte') return Promise.reject(err('non_connecte', 'Non connecté'));
     doc = shrink(doc);
     dbDocs[id] = doc; recompute();   // état à jour tout de suite
-    emit();
-    return lsSet(LS_T, dbDocs).then(function () { return doc; });
+    emit(); saveCache();
+    return track(id, CL().ecrire(doc)).then(function () { return doc; });
   }
   function saveTitle(t) {
     if (!t || !t.id) return Promise.reject(err('invalid', 'titre sans id'));
@@ -107,12 +131,29 @@
     if (!cur) return Promise.reject(err('not_found', 'titre inconnu : ' + id));
     return writeDoc(id, Object.assign({}, cur, patch, { id: id, maj: Date.now() }));
   }
-  function removeTitle(id) { return writeDoc(id, { id: id, statut: 'retire', maj: Date.now() }); }
+  function removeTitle(id) {
+    if (isSeed(state.profil) && (F.SEED || []).some(function (s) { return s.id === id; })) {
+      return writeDoc(id, { id: id, statut: 'retire', maj: Date.now() });   // pierre tombale
+    }
+    if (state.compte.etat !== 'connecte') return Promise.reject(err('non_connecte', 'Non connecté'));
+    delete dbDocs[id]; recompute(); emit(); saveCache();
+    return track(id, CL().supprimer(id)).then(function () { return true; });
+  }
+  function saveProfil(patch) {
+    return CL().majProfil(patch).then(function (row) {
+      if (row) { state.profil = row; saveProfilCache(); }
+      recompute(); emit();
+      if (state.error === 'sauvegarde') state.error = null;
+      return row;
+    }, function (e) { state.error = 'sauvegarde'; emit(); throw e; });
+  }
+  function saveProfilCache() { if (state.compte.userId) lsSet(cacheKey('profil'), state.profil); }
   function saveSettings(patch) {
-    var doc = clean(Object.assign({}, rawSettings, patch, { maj: Date.now() }));
-    rawSettings = doc; recompute();
-    emit();
-    return lsSet(LS_R, doc).then(function () { return doc; });
+    var cur = Object.assign({}, state.profil && state.profil.reglages || {});
+    var next = clean(Object.assign({}, cur, clean(patch || {}))); delete next.token;
+    state.profil = Object.assign({}, state.profil, { reglages: next });   // optimiste
+    recompute(); emit();
+    return saveProfil({ reglages: next }).then(function () { return state.settings; }, function () { return state.settings; });
   }
 
   /* ---------- recherche et dédoublonnage ---------- */
@@ -182,113 +223,157 @@
       if (fatal || i >= items.length || (ctl.signal && ctl.signal.aborted)) return Promise.resolve();
       var it = items[i++];
       return Promise.resolve().then(function () { return fn(it); }).then(null, function (e) {
-        if (e && (e.code === 'bad_token' || e.code === 'abort')) fatal = fatal || e;
+        if (e && (e.code === 'non_connecte' || e.code === 'abort')) fatal = fatal || e;
       }).then(worker);
     }
     var ws = [worker(), worker(), worker(), worker()];
     return Promise.all(ws).then(function () { if (fatal) throw fatal; });
   }
 
-  /* ---------- liaison de SEED à TMDB ---------- */
-  function sim(a, b) {
-    a = norm(a); b = norm(b);
-    if (!a || !b) return 0;
-    if (a === b) return 1;
-    var ta = a.split(' '), tb = b.split(' ');
-    var inter = ta.filter(function (x) { return tb.indexOf(x) >= 0; }).length;
-    var jac = inter / (ta.length + tb.length - inter);
-    if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) jac = Math.max(jac, 0.8);
-    return jac;
-  }
-  function bestMatch(cands, t, strictYear) {
-    var best = null, bs = 0;
-    cands.forEach(function (c) {
-      if (c.annee && t.annee && Math.abs(c.annee - t.annee) > 1) return;
-      if (strictYear && !c.annee) return;
-      var s = Math.max(sim(c.original, t.original), sim(c.titre, t.original), sim(c.titre, t.titre), sim(c.original, t.titre));
-      if (c.annee && t.annee) s += c.annee === t.annee ? 0.05 : 0;
-      s += Math.min(0.02, (c.votes || 0) / 1e6);
-      if (s > bs) { bs = s; best = c; }
-    });
-    return bs >= 0.6 ? best : null;
-  }
-  function resolveSeed(t, ctl) {
-    var media = t.type === 'serie' ? 'tv' : 'movie', o = { signal: ctl.signal };
-    var queries = [t.original, t.titre].filter(function (q, i, a) { return q && a.indexOf(q) === i; });
-    function tryStep(steps) {
-      if (!steps.length) return Promise.resolve(null);
-      var s = steps.shift();
-      return TM().searchMedia(media, s.q, s.y, o).then(function (c) { return bestMatch(c, t); }).then(function (m) { return m || tryStep(steps); });
-    }
-    var steps = [];
-    queries.forEach(function (q) { steps.push({ q: q, y: t.annee }); });
-    queries.forEach(function (q) { steps.push({ q: q, y: null }); });
-    return tryStep(steps).then(function (m) {
-      if (!m) return null;
-      return TM().details(media, m.tmdb.id, o);
-    });
-  }
   var LINK_FIELDS = ['tmdb', 'poster', 'kw', 'genreIds', 'sortie', 'lien', 'fournisseurs', 'plateformes', 'duree', 'saisons', 'episodes', 'statut_prod', 'resume', 'createurs', 'acteurs', 'vote', 'votes'];
-  function linkOne(t, ctl) {
-    return resolveSeed(t, ctl).then(function (full) {
-      guard(ctl);
-      var cur = currentById(t.id) || t;
-      if (!full) return writeDoc(t.id, Object.assign({}, cur, { tmdbIntrouvable: true, maj: Date.now() }));
-      var patch = { maj: Date.now() };
-      LINK_FIELDS.forEach(function (k) { if (full[k] !== undefined && full[k] !== null) patch[k] = full[k]; });
-      if (t.type !== 'serie') { delete patch.saisons; delete patch.episodes; }
-      if (!full.duree) delete patch.duree;
-      patch.plateformes = full.plateformes;   // JustWatch fait foi, même vide
-      if (cur.notoriete == null) patch.notoriete = full.notoriete;
-      delete cur.tmdbIntrouvable;
-      return writeDoc(t.id, Object.assign({}, cur, patch));
+
+
+  /* ---------- liaison de SEED : inutile, SEED est déjà relié (library.js) ---------- */
+  function linkSeed() { return Promise.resolve(state.link); }
+  function setToken() { return Promise.resolve(); }   // compatibilité : le relais utilise la session
+
+  /* ---------- compte ---------- */
+  function resetAccount() {
+    cancel();
+    dbDocs = {}; partnerRaw = null; inflight = {};
+    state.profil = null; state.titles = []; allMerged = []; state.partenaire = null;
+    state.besoinQuestionnaire = false; state.importLocal = null; state.sampleState = 'off'; state.busy = null; state.error = null;
+    state.compte = { etat: 'deconnecte', email: null, prenom: null, userId: null };
+    state.settings = Object.assign({}, DEFAULTS);
+  }
+  function localV1() {
+    var t = lsGet(LS_T), r = lsGet(LS_R);
+    if (!t && !r) return null;
+    var docs = t && typeof t === 'object' ? t : {};
+    var n = Object.keys(docs).filter(function (id) { return docs[id] && docs[id].statut !== 'retire'; }).length;
+    return { n: n || (F.SEED || []).length, titres: docs, reglages: r || {} };
+  }
+  function loadPartner() {
+    return CL().partenaire().then(function (p) {
+      if (!p) { partnerRaw = null; buildPartner(); return null; }
+      return CL().titres(p.user_id).then(function (list) {
+        var docs = {}; list.forEach(function (d) { docs[d.id] = d; });
+        partnerRaw = { userId: p.user_id, prenom: p.prenom, reglages: p.reglages || {}, questionnaire: p.questionnaire || null, docs: docs };
+        buildPartner(); return state.partenaire;
+      });
+    }).then(null, function () { /* le couple est facultatif : on garde l'état précédent */ return state.partenaire; });
+  }
+  function mergeServer(list) {
+    var fresh = {};
+    list.forEach(function (d) { fresh[d.id] = d; });
+    Object.keys(dbDocs).forEach(function (id) {   // écritures locales en cours ou plus récentes : on les garde
+      if (inflight[id] || (fresh[id] && (dbDocs[id].maj || 0) > (fresh[id].maj || 0))) fresh[id] = dbDocs[id];
+    });
+    dbDocs = fresh;
+  }
+  function loadAccount(session) {
+    var seq = ++loadSeq, user = session.user || {};
+    state.compte = { etat: 'chargement', email: user.email || null, prenom: (user.user_metadata && user.user_metadata.prenom) || null, userId: user.id };
+    dbDocs = lsGet(cacheKey('titres')) || {};
+    var cp = lsGet(cacheKey('profil'));
+    if (cp) { state.profil = cp; state.compte.prenom = cp.prenom || state.compte.prenom; state.compte.etat = 'connecte'; state.sampleState = 'on'; }
+    recompute(); emit();
+    return Promise.all([CL().profil(), CL().titres()]).then(function (r) {
+      if (seq !== loadSeq) return state.compte;
+      var profil = r[0];
+      if (!profil) throw err('profil', 'Profil introuvable');
+      state.profil = profil; saveProfilCache();
+      mergeServer(r[1]); saveCache();
+      state.compte.prenom = profil.prenom || state.compte.prenom;
+      state.compte.etat = 'connecte'; state.sampleState = 'on'; state.dbState = 'on';
+      state.importLocal = null; state.besoinQuestionnaire = false;
+      if (profil.questionnaire == null) {
+        var loc = localV1();
+        if (loc) state.importLocal = { n: loc.n }; else state.besoinQuestionnaire = true;
+      }
+      recompute(); emit();
+      return loadPartner();
+    }).then(function () { if (seq === loadSeq) emit(); return state.compte; }, function (e) {
+      if (seq !== loadSeq) return state.compte;
+      if (state.compte.etat !== 'connecte') {   // pas de cache utilisable : retour à l'accueil
+        state.error = e && e.code === 'reseau' ? 'reseau' : 'chargement';
+        var uid = state.compte.userId; resetAccount(); state.compte.userId = null; void uid;
+      } else state.error = 'reseau';
+      emit(); throw e;
     });
   }
-  function linkSeed(opts) {
-    if (linkPromise) return linkPromise;
-    if (opts && opts.retry) {
-      recompute();
-      allMerged.forEach(function (t) { if (t.tmdbIntrouvable) { var c = Object.assign({}, t); delete c.tmdbIntrouvable; dbDocs[t.id] = shrink(c); } });
-      recompute();
-    }
-    if (!TM().hasToken()) return Promise.reject(err('bad_token', 'Aucun jeton TMDB'));
-    recompute();
-    var seedIds = {};
-    (F.SEED || []).forEach(function (s) { seedIds[s.id] = 1; });
-    var todo = allMerged.filter(function (t) { return seedIds[t.id] && t.statut !== 'retire' && !(t.tmdb && t.tmdb.id) && !t.tmdbIntrouvable; });
-    var total = (F.SEED || []).length;
-    state.link = { done: total - todo.length, total: total, errors: 0 };
-    if (!todo.length) { emit(); return Promise.resolve(state.link); }
-    var ctl = begin('link', total);
-    state.busy.done = state.link.done;
-    linkPromise = pool(todo, function (t) {
-      return linkOne(t, ctl).then(function () { state.link.done++; tick(ctl); }, function (e) {
-        if (e && (e.code === 'bad_token' || e.code === 'abort')) throw e;
-        state.link.errors++; tick(ctl);   // erreur réseau ou http : on réessaiera au prochain appel
-      });
-    }, ctl).then(function () { finish(ctl); linkPromise = null; return state.link; }, function (e) {
-      finish(ctl); linkPromise = null;
-      if (e && e.code === 'bad_token') { state.sampleState = 'error'; emit(); }
-      throw e;
-    });
-    return linkPromise;
+  function connecter(email, password) {
+    return CL().connecter(email, password).then(function (s) { return loadAccount(s); });
+  }
+  function inscrire(o) {
+    return CL().inscrire(o).then(function () { return connecter(o.email, o.password); });
+  }
+  function deconnecter() {
+    loadSeq++;
+    return CL().deconnecter().then(function () { resetAccount(); emit(); return true; });
+  }
+  function refresh() {
+    if (state.compte.etat !== 'connecte') return Promise.resolve(false);
+    return Promise.all([CL().profil(), CL().titres()]).then(function (r) {
+      if (r[0]) { state.profil = r[0]; saveProfilCache(); }
+      mergeServer(r[1]); saveCache(); recompute(); emit();
+      return loadPartner();
+    }).then(function () { emit(); return true; });
   }
 
-  function setToken(token) {
-    // Tolère un collage maladroit : guillemets, « Bearer », espaces ou retours à la ligne au milieu du jeton.
-    token = String(token || '').replace(/^\s*bearer\s+/i, '').replace(/[\s"'«»]/g, '');
-    if (!token) return Promise.reject(err('bad_token', 'Jeton vide'));
-    var prev = rawSettings.token || '';
-    TM().setToken(token);
-    return TM().check().then(function () {
-      state.sampleState = 'on'; state.error = null;
-      return saveSettings({ token: token });
-    }, function (e) {
-      TM().setToken(prev);   // on garde l'ancien jeton valide
-      throw e;
-    }).then(function () {
-      linkSeed().then(null, function () { /* l'état est dans state.busy / state.link */ });
-    });
+  /* ---------- reprise de l'ancienne version, profil de départ, questionnaire ---------- */
+  function finirOnboarding() { state.importLocal = null; state.besoinQuestionnaire = false; recompute(); emit(); }
+  function refuserImport() { state.importLocal = null; state.besoinQuestionnaire = true; emit(); }
+  function recommencerQuestionnaire() { state.besoinQuestionnaire = true; emit(); }
+  function importerLocal() {
+    var loc = localV1();
+    if (!loc) return Promise.reject(err('vide', 'Rien à reprendre'));
+    var ids = Object.keys(loc.titres).filter(function (id) { return loc.titres[id] && typeof loc.titres[id] === 'object'; });
+    var r = loc.reglages || {};
+    var reglages = { seed: true, plateformes: Array.isArray(r.plateformes) ? r.plateformes : [], toutAcces: r.toutAcces !== false, strict: r.strict !== false };
+    var i = 0, failed = 0;
+    state.busy = { kind: 'import', since: Date.now(), done: 0, total: ids.length }; emit();
+    function worker() {
+      if (i >= ids.length) return Promise.resolve();
+      var id = ids[i++], doc = shrink(Object.assign({}, loc.titres[id], { id: id }));
+      dbDocs[id] = doc;
+      return CL().ecrire(doc).then(null, function () { failed++; }).then(function () { state.busy.done++; emit(); return worker(); });
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+      state.busy = null; saveCache();
+      if (failed) { state.error = 'sauvegarde'; emit(); throw err('sauvegarde', failed + ' titres non envoyés'); }
+      return saveProfil({ reglages: reglages, questionnaire: { type: 'import', date: new Date().toISOString() } });
+    }).then(function () { finirOnboarding(); return { n: ids.length }; }, function (e) { state.busy = null; emit(); throw e; });
+  }
+  function profilDepart() {
+    var r = state.profil && state.profil.reglages || {};
+    var reglages = { seed: true, plateformes: Array.isArray(r.plateformes) ? r.plateformes : [], toutAcces: r.toutAcces !== false, strict: r.strict !== false };
+    return saveProfil({ reglages: reglages, questionnaire: { type: 'seed', date: new Date().toISOString() } }).then(function () { finirOnboarding(); return state.profil; });
+  }
+  function terminerQuestionnaire(o) {
+    o = o || {};
+    var now = Date.now();
+    var questionnaire = { type: 'questionnaire', reponses: o.reponses || {}, format: o.format || 'les deux', date: new Date().toISOString() };
+    var reglages = { plateformes: Array.isArray(o.plateformes) ? o.plateformes : [], toutAcces: o.toutAcces !== false, strict: true };
+    var notes = (o.notes || []).filter(function (n) { return n && n.id && n.statut !== 'passe' && n.etoiles; });
+    return saveProfil({ questionnaire: questionnaire, reglages: reglages }).then(function () {
+      var jobs = [];
+      notes.forEach(function (n, i) {
+        var t = F.libraryTitle ? F.libraryTitle(n.id) : null;
+        if (!t) return;
+        t = Object.assign(t, { statut: 'vu', etoiles: n.etoiles, source: 'questionnaire', ajoute: now - i, maj: now });
+        jobs.push(writeDoc(t.id, t));
+      });
+      return Promise.all(jobs);
+    }).then(function (r) { finirOnboarding(); return { ecrits: r.length }; });
+  }
+
+  /* ---------- couple ---------- */
+  function lier(code) {
+    return CL().lier(code).then(function (prenom) { return loadPartner().then(function () { emit(); return prenom; }); });
+  }
+  function delier() {
+    return CL().delier().then(function () { partnerRaw = null; buildPartner(); emit(); return true; });
   }
 
   /* ---------- génération de candidats ---------- */
@@ -389,7 +474,7 @@
     var failed = 0;
     return pool(jobs, function (j) {
       return j.run().then(function (list) { guard(ctl); add(list, j.kind === 'pool', j.kind === 'cf' ? j.y : null); tick(ctl); }, function (e) {
-        if (e && (e.code === 'bad_token' || e.code === 'abort')) throw e;
+        if (e && (e.code === 'non_connecte' || e.code === 'abort')) throw e;
         failed++; tick(ctl);
       });
     }, ctl).then(function () {
@@ -435,7 +520,7 @@
           full.note = null; full.etoiles = null; full.raisons = []; full.ajoute = full.maj = Date.now();
           out.push(full);
           return writeDoc(full.id, full);
-        }, function (e) { if (e && (e.code === 'bad_token' || e.code === 'abort')) throw e; tick(ctl); });
+        }, function (e) { if (e && (e.code === 'non_connecte' || e.code === 'abort')) throw e; tick(ctl); });
       }, ctl).then(function () { return out; });
     }).then(function (r) { finish(ctl); return r; }, function (e) { finish(ctl); throw e; });
   }
@@ -451,7 +536,7 @@
       function () { return TM().discover('movie', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 3000, without_genres: NO_GENRES.movie, page: page }, o); },
       function () { return TM().discover('tv', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 1500, without_genres: NO_GENRES.tv, page: page }, o); }
     ];
-    return Promise.all(jobs.map(function (j) { return j().then(function (l) { tick(ctl); add(l); }, function (e) { if (e && (e.code === 'bad_token' || e.code === 'abort')) throw e; tick(ctl); }); })).then(function () {
+    return Promise.all(jobs.map(function (j) { return j().then(function (l) { tick(ctl); add(l); }, function (e) { if (e && (e.code === 'non_connecte' || e.code === 'abort')) throw e; tick(ctl); }); })).then(function () {
       guard(ctl);
       var chosen = Object.keys(byKey).map(function (k) { return byKey[k]; }).filter(function (c) { return acceptable(c) && releasedOrUnknown(c); })
         .sort(function (a, b) { return (b.votes || 0) - (a.votes || 0); }).slice(0, n + 4);
@@ -465,7 +550,7 @@
           full.note = null; full.etoiles = null; full.raisons = []; full.ajoute = full.maj = Date.now();
           out.push(full);
           return writeDoc(full.id, full);
-        }, function (e) { if (e && (e.code === 'bad_token' || e.code === 'abort')) throw e; tick(ctl); });
+        }, function (e) { if (e && (e.code === 'non_connecte' || e.code === 'abort')) throw e; tick(ctl); });
       }, ctl).then(function () { return out; });
     }).then(function (r) { finish(ctl); return r; }, function (e) { finish(ctl); throw e; });
   }
@@ -558,38 +643,28 @@
     } catch (e) { return Promise.reject(err('unavailable', 'Téléchargement indisponible')); }
   }
 
+
   /* ---------- initialisation ---------- */
   function init(onChange) {
     onChangeCb = onChange;
     if (inited) { emit(); return; }
     inited = true;
-    dbDocs = lsGet(LS_T) || {};
-    rawSettings = lsGet(LS_R) || {};
-    // v2 : Aubin a Netflix, Disney+ et Prime Video, et accède à tous les catalogues. On l'ajoute une fois à ses réglages existants.
-    if (rawSettings.v !== 2) {
-      var had = Array.isArray(rawSettings.plateformes) ? rawSettings.plateformes : [];
-      ['Netflix', 'Disney+', 'Prime Video'].forEach(function (x) { if (had.indexOf(x) < 0) had.push(x); });
-      rawSettings = Object.assign({}, rawSettings, { plateformes: had, toutAcces: true, v: 2 });
-      lsSet(LS_R, rawSettings);
-    }
-    recompute();
-    var tok = rawSettings.token || '';
-    if (tok) {
-      TM().setToken(tok); state.sampleState = 'on';
-      // reprise d'une liaison interrompue
-      var linked = 0;
-      allMerged.forEach(function (t) { if (t.tmdb || t.tmdbIntrouvable) linked++; });
-      if (allMerged.some(function (t) { return t.source === 'seed' && !t.tmdb && !t.tmdbIntrouvable; })) {
-        setTimeout(function () { linkSeed().then(null, function () { /* état dans busy */ }); }, 0);
-      }
-    } else state.sampleState = 'off';
-    state.link = { done: 0, total: (F.SEED || []).length, errors: 0 };
-    state.link.done = allMerged.filter(function (t) { return t.source === 'seed' && (t.tmdb || t.tmdbIntrouvable); }).length;
+    CL().onAuth(function (s) {
+      if (!s && state.compte.etat === 'connecte') { loadSeq++; resetAccount(); emit(); }
+    });
+    state.link = { done: (F.SEED || []).length, total: (F.SEED || []).length, errors: 0 };
+    CL().session().then(function (s) {
+      if (!s) { resetAccount(); emit(); return; }
+      return loadAccount(s).then(null, function () { /* l'état dit déjà ce qui s'est passé */ });
+    });
     emit();
   }
 
   F.data = {
     state: state, init: init, setToken: setToken, linkSeed: linkSeed,
+    connecter: connecter, inscrire: inscrire, deconnecter: deconnecter, refresh: refresh,
+    importerLocal: importerLocal, refuserImport: refuserImport, profilDepart: profilDepart, terminerQuestionnaire: terminerQuestionnaire,
+    recommencerQuestionnaire: recommencerQuestionnaire, modele: modele, lier: lier, delier: delier,
     saveTitle: saveTitle, patchTitle: patchTitle, removeTitle: removeTitle,
     saveSettings: saveSettings, findKnown: findKnown, searchLocal: searchLocal,
     claude: { discover: discover, search: search, identify: identify, toRate: toRate, cancel: cancel },
