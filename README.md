@@ -4,7 +4,7 @@ Flair recommande des films et des séries à partir de tes propres notes, dans l
 
 L'appli s'ouvre dans Chrome et s'installe sur l'écran d'accueil (menu ⋮ puis « Ajouter à l'écran d'accueil »).
 
-**Comptes.** Chacun crée son compte avec le code d'invitation qu'Aubin lui donne. Un questionnaire de deux minutes à la première connexion construit son profil : format préféré, abonnements, ce qui lui fait aimer un titre, et une quarantaine de titres connus à noter. Les notes sont synchronisées entre appareils. Deux comptes peuvent se lier (Profil, puis Couple) pour une rangée « À regarder ensemble ». La clé TMDB reste sur le serveur (Supabase) : personne n'a de jeton à coller.
+**Comptes.** Chacun crée son compte en saisissant son e-mail et un mot de passe. Un questionnaire de deux minutes à la première connexion construit son profil : format préféré, abonnements, ce qui lui fait aimer un titre, et une quarantaine de titres connus à noter. Les notes sont synchronisées entre appareils. Deux comptes peuvent se lier (Profil, puis Couple) pour une rangée « À regarder ensemble ». La clé TMDB reste sur le serveur (Supabase) : personne n'a de jeton à coller.
 
 **Ce que vaut le modèle.** Il a été testé en validation croisée stricte : chaque titre est prédit sans connaître sa note, et l'ADN des titres a été étiqueté par Claude à l'aveugle, sans voir tes notes.
 

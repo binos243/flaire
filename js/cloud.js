@@ -1,5 +1,5 @@
 /* Flair : accès Supabase (comptes, profil, titres, couple). Client supabase-js v2 (global `supabase`).
-   Les erreurs rejettent avec Error.code : code, deja_inscrit, mot_de_passe, email, prenom, trop_essais, identifiants, reseau,
+   Les erreurs rejettent avec Error.code : deja_inscrit, mot_de_passe, email, prenom, trop_essais, reserve, identifiants, reseau,
    non_connecte, code_inconnu, erreur. */
 (function () {
   'use strict';
@@ -44,21 +44,77 @@
     }, function (e) { throw err('reseau', e && e.message); });
   }
 
-  function inscrire(o) {
-    o = o || {};
-    return fetch(C.supabaseUrl + '/functions/v1/inscription', {
-      method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: o.email, password: o.password, prenom: o.prenom, code: o.code })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.ok && j && j.ok) return true;
-        var c = j && j.error, known = ['code', 'deja_inscrit', 'mot_de_passe', 'email', 'prenom', 'trop_essais'];
-        if (known.indexOf(c) < 0) c = r.status === 403 ? 'code' : r.status === 409 ? 'deja_inscrit' : r.status === 429 ? 'trop_essais' : 'erreur';
-        throw err(c);
-      });
+  function post(fn, body, auth) {
+    var h = { apikey: C.supabaseKey, 'Content-Type': 'application/json' };
+    if (auth) h.Authorization = 'Bearer ' + (auth === true ? accessToken : auth);
+    return fetch(C.supabaseUrl + '/functions/v1/' + fn, { method: 'POST', headers: h, body: JSON.stringify(body) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j || {} }; });
     }, function () { throw err('reseau', 'Réseau indisponible'); });
   }
+  function codeDe(x) {
+    var c = x.j.error, known = ['deja_inscrit', 'mot_de_passe', 'email', 'prenom', 'trop_essais', 'reserve', 'non_connecte'];
+    if (known.indexOf(c) < 0) c = x.r.status === 403 ? 'reserve' : x.r.status === 409 ? 'deja_inscrit' : x.r.status === 429 ? 'trop_essais' : x.r.status === 401 ? 'non_connecte' : 'erreur';
+    return c;
+  }
+  function inscrire(o) {
+    o = o || {};
+    return post('inscription', { email: o.email, password: o.password, prenom: o.prenom, site: '' }).then(function (x) {
+      if (x.r.ok && x.j.ok) return true;
+      throw err(codeDe(x));
+    });
+  }
+  function verifierCompte(email) {
+    return post('inscription', { email: email, verifier: true }).then(function (x) {
+      if (x.r.ok && typeof x.j.existe === 'boolean') return x.j.existe;
+      throw err(codeDe(x));
+    });
+  }
+  function supprimerCompte() {
+    return session().then(function (s) {
+      if (!s) throw err('non_connecte');
+      return post('compte', { action: 'supprimer' }, s.access_token);
+    }).then(function (x) {
+      if (!(x.r.ok)) throw err(codeDe(x));
+      // le compte n'existe plus : inutile (et bruyant) d'appeler /logout, on oublie simplement la session
+      try { client.auth.stopAutoRefresh(); localStorage.removeItem('flair-auth'); } catch (e) { }
+      setSession(null);
+      var ls = listeners.slice(); ls.forEach(function (cb) { try { cb(null); } catch (e) { if (window.console) console.error(e); } });
+      return true;
+    });
+  }
+  function installe() {
+    try { return !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone); } catch (e) { return false; }
+  }
+  function envoyerAvis(o) {
+    o = o || {};
+    var app = (navigator.userAgent || '').slice(0, 120) + (installe() ? ' [installée]' : ' [navigateur]');
+    return wrap(client.from('retours').insert({ texte: String(o.texte || '').slice(0, 2000), note: o.note, page: o.page || null, appareil: app })).then(function () { return true; });
+  }
+  function estAdmin() {
+    return client.rpc('est_admin').then(function (r) { return !r.error && r.data === true; }, function () { return false; });
+  }
+  function statsTesteurs() { return wrap(client.rpc('stats_testeurs')).then(function (r) { return r.data || []; }); }
+  function avisTous() {
+    return wrap(client.from('retours').select('id, user_id, texte, note, page, appareil, cree').order('cree', { ascending: false })).then(function (r) { return r.data || []; });
+  }
+  function reinitialiserMotDePasse(uid) {
+    return session().then(function (s) {
+      if (!s) throw err('non_connecte');
+      return post('compte', { action: 'reinitialiser', user_id: uid }, s.access_token);
+    }).then(function (x) {
+      if (x.r.ok && x.j.mot_de_passe) return x.j.mot_de_passe;
+      throw err(x.r.status === 403 ? 'reserve' : codeDe(x));
+    });
+  }
+  function changerMotDePasse(pw) {
+    return client.auth.updateUser({ password: pw }).then(function (r) {
+      if (r.error) throw err(/at least|characters|weak|short/i.test(r.error.message || '') ? 'mot_de_passe' : /same/i.test(r.error.message || '') ? 'identique' : 'erreur', r.error.message);
+      return true;
+    }, function () { throw err('reseau'); });
+  }
+
   function connecter(email, password) {
+    try { client.auth.startAutoRefresh(); } catch (e) { }
     return client.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
       if (r.error) throw err(r.error.status === 0 || /fetch/i.test(r.error.message || '') ? 'reseau' : 'identifiants', r.error.message);
       setSession(r.data.session); return r.data.session;
@@ -131,6 +187,8 @@
 
   F.cloud = {
     client: client, session: session, onAuth: onAuth, inscrire: inscrire, connecter: connecter, deconnecter: deconnecter, token: token,
-    profil: profil, majProfil: majProfil, titres: titres, ecrire: ecrire, supprimer: supprimer, lier: lier, delier: delier, partenaire: partenaire
+    profil: profil, majProfil: majProfil, titres: titres, ecrire: ecrire, supprimer: supprimer, lier: lier, delier: delier, partenaire: partenaire,
+    verifierCompte: verifierCompte, supprimerCompte: supprimerCompte, envoyerAvis: envoyerAvis, estAdmin: estAdmin,
+    statsTesteurs: statsTesteurs, avisTous: avisTous, reinitialiserMotDePasse: reinitialiserMotDePasse, changerMotDePasse: changerMotDePasse, installe: installe
   };
 })();

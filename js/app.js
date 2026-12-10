@@ -2,18 +2,20 @@
 (function () {
   'use strict';
   var F = window.Flair || {};
-  var E = F.engine, D = F.data;
+  var E = F.engine, D = F.data, CL = F.cloud;
   var $view = document.getElementById('view');
   var $root = document.getElementById('sheet-root');
   var $sheet = document.getElementById('sheet');
   var $sbody = document.getElementById('sheet-body');
   var $toasts = document.getElementById('toasts');
-  var ROUTES = ['pour-toi', 'noter', 'chercher', 'liste', 'profil'];
+  var ROUTES = ['pour-toi', 'noter', 'chercher', 'liste', 'profil', 'admin'];
   var FALLBACK = { titles: (F.SEED || []).slice(), settings: { plateformes: [], strict: true }, dbState: 'off', sampleState: 'off', busy: null };
 
   var S = {
     route: 'pour-toi', type: 'tout', mine: false, focus: null, tmdbRes: null, tmdbQ: '',
-    amode: 'connexion', aEmail: '', aPass: '', aPrenom: '', aCode: '', aErr: null, aBusy: false, aForgot: false, impBusy: false, pCode: '', pBusy: false, pm: null, redo: false,
+    aStep: 1, aEmail: '', aPass: '', aPass2: '', aPrenom: '', aShow: false, aErr: null, aBusy: false, aForgot: false, aWrong: false,
+    pwNew: '', pwNew2: '', pwBusy: false, pwErr: null, fNote: 0, fText: '', fBusy: false, fDone: false, fErr: null, avisPage: 'profil', delText: '', delBusy: false, delErr: null,
+    isAdmin: false, adminFor: null, adm: null, admConfirm: null, admPw: null, admBusy: null, installEvt: null, installOff: false, impBusy: false, pCode: '', pBusy: false, pm: null, redo: false,
     q: '', qStep: 1, qFormat: 'les deux', qPlats: [], qTout: true, qRep: {}, qNotes: {}, qBusy: false, qErr: null,
     searched: '', local: [], found: null, foundErr: null, extra: {},
     seg: 'a_voir', ltype: 'tout', lq: '',
@@ -208,34 +210,67 @@
   function partner() { return ds().partenaire || null; }
   function partnerName() { var p = partner(); return (p && p.prenom) || 'Partenaire'; }
   function viewLoading() { return '<div class="auth"><h1>Flair</h1><div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow">Ouverture de ton compte…</div></div></div>'; }
+  var EYE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function passField(id, bind, label, auto, val) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label><div class="pw"><input type="' + (S.aShow ? 'text' : 'password') + '" id="' + id + '" name="' + (auto === 'current-password' ? 'password' : id) + '" data-bind="' + bind + '" value="' + esc(val) + '" autocomplete="' + auto + '" autocapitalize="off" spellcheck="false" required>' +
+      '<button type="button" class="eye" data-act="eye" aria-label="' + (S.aShow ? 'Masquer le mot de passe' : 'Afficher le mot de passe') + '" aria-pressed="' + S.aShow + '">' + EYE + '</button></div></div>';
+  }
   function viewAuth() {
-    var cr = S.amode === 'creer', h = '<div class="auth"><h1>Flair</h1><p class="lead">Des films et des séries choisis pour toi, avec la note que tu vas leur donner.</p>';
-    h += '<div class="tabsw" role="tablist" aria-label="Connexion ou création de compte"><button type="button" role="tab" data-act="amode" data-v="connexion" aria-selected="' + !cr + '">Connexion</button><button type="button" role="tab" data-act="amode" data-v="creer" aria-selected="' + cr + '">Créer un compte</button></div>';
-    h += '<form class="form panel" data-form="auth" novalidate>';
-    if (cr) h += '<div class="field"><label for="a-prenom">Prénom</label><input type="text" id="a-prenom" data-bind="aPrenom" value="' + esc(S.aPrenom) + '" autocomplete="given-name" required></div>';
-    h += '<div class="field"><label for="a-email">Adresse e-mail</label><input type="email" id="a-email" data-bind="aEmail" value="' + esc(S.aEmail) + '" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required></div>' +
-      '<div class="field"><label for="a-pass">Mot de passe' + (cr ? ' (8 caractères ou plus)' : '') + '</label><input type="password" id="a-pass" data-bind="aPass" value="' + esc(S.aPass) + '" autocomplete="' + (cr ? 'new-password' : 'current-password') + '" required></div>';
-    if (cr) h += '<div class="field"><label for="a-code">Code d’invitation</label><input type="text" id="a-code" data-bind="aCode" value="' + esc(S.aCode) + '" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>';
+    var two = S.aStep === 2, h = '<div class="auth"><h1>Flair</h1>';
+    if (!two) {
+      h += '<p class="lead">Des films et des séries choisis pour toi, avec la note que tu vas leur donner.</p><form class="form panel" data-form="auth" novalidate>' +
+        '<div class="field"><label for="a-email">Adresse e-mail</label><input type="email" id="a-email" name="email" data-bind="aEmail" value="' + esc(S.aEmail) + '" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required></div>' +
+        passField('a-pass', 'aPass', 'Mot de passe', 'current-password', S.aPass);
+      if (S.aErr) h += '<div class="banner" role="alert" style="margin:0"><span>' + esc(S.aErr) + '</span></div>';
+      h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : 'Continuer') + '</button>';
+      if (S.aWrong) h += '<button class="linkbtn" type="button" data-act="forgot" aria-expanded="' + S.aForgot + '">Mot de passe oublié ?</button>' + (S.aForgot ? '<p class="fnote" role="status">Demande à Aubin : depuis son tableau de bord, il te donne un mot de passe provisoire. Tu pourras le changer ensuite.</p>' : '');
+      else h += '<p class="fnote">Pas encore de compte ? Saisis ton adresse et un mot de passe : on te propose de le créer.</p>';
+      return h + '</form>' + ATTR + '</div>';
+    }
+    h += '<h2 style="margin:6px 0 0">Bienvenue sur Flair</h2><p class="lead">Aucun compte avec cette adresse : créons le tien.</p><form class="form panel" data-form="creer" novalidate>' +
+      '<p style="margin:0;overflow-wrap:anywhere"><b>' + esc(S.aEmail.trim()) + '</b><br><button class="linkbtn" type="button" data-act="notme" style="padding:0">Ce n’est pas mon adresse</button></p>' +
+      '<input type="email" name="email" value="' + esc(S.aEmail.trim()) + '" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="ghost">' +
+      '<div class="field"><label for="a-prenom">Prénom</label><input type="text" id="a-prenom" name="prenom" data-bind="aPrenom" value="' + esc(S.aPrenom) + '" autocomplete="given-name" required></div>' +
+      passField('a-pass', 'aPass', 'Mot de passe (8 caractères ou plus)', 'new-password', S.aPass) +
+      passField('a-pass2', 'aPass2', 'Confirme ton mot de passe', 'new-password', S.aPass2) +
+      '<div class="hp" aria-hidden="true"><label for="a-site">Site</label><input type="text" id="a-site" name="site" tabindex="-1" autocomplete="off" value=""></div>';
     if (S.aErr) h += '<div class="banner" role="alert" style="margin:0"><span>' + esc(S.aErr) + '</span></div>';
-    h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : cr ? 'Créer mon compte' : 'Me connecter') + '</button>';
-    if (!cr) h += '<button class="linkbtn" type="button" data-act="forgot" aria-expanded="' + S.aForgot + '">Mot de passe oublié ?</button>' + (S.aForgot ? '<p class="fnote" role="status">Demande à Aubin de le réinitialiser.</p>' : '');
-    h += '</form>' + ATTR + '</div>';
+    h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : 'Créer mon compte') + '</button></form>' + ATTR + '</div>';
     return h;
   }
-  var AUTH_ERR = { code: 'Code d’invitation incorrect.', deja_inscrit: 'Cette adresse a déjà un compte : connecte-toi.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais, réessaie dans une heure.', reseau: 'Connexion impossible : vérifie ta connexion.', identifiants: 'E-mail ou mot de passe incorrect.' };
+  var AUTH_ERR = { deja_inscrit: 'Cette adresse a déjà un compte.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais depuis cette connexion, réessaie dans une heure.', reseau: 'Pas de connexion au serveur.', identifiants: 'Mot de passe incorrect.', reserve: 'Cette action est réservée.', confirme: 'Les deux mots de passe ne sont pas identiques.' };
   function authErr(e) { return AUTH_ERR[e && e.code] || 'Une erreur est survenue. Réessaie dans un instant.'; }
   function doAuth() {
     if (S.aBusy || !D) return;
-    var email = (S.aEmail || '').trim(), pw = S.aPass || '', cr = S.amode === 'creer', prenom = (S.aPrenom || '').trim();
-    if (cr && !prenom) { S.aErr = AUTH_ERR.prenom; render(); return; }
-    if (!email) { S.aErr = AUTH_ERR.email; render(); return; }
-    if (!pw) { S.aErr = cr ? AUTH_ERR.mot_de_passe : AUTH_ERR.identifiants; render(); return; }
+    var email = (S.aEmail || '').trim(), pw = S.aPass || '';
+    if (!email || !/^\S+@\S+$/.test(email)) { S.aErr = AUTH_ERR.email; render(); return; }
+    if (!pw) { S.aErr = 'Saisis ton mot de passe.'; render(); return; }
+    S.aBusy = true; S.aErr = null; S.aWrong = false; S.aForgot = false; render();
+    var p; try { p = D.connecter(email, pw); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aShow = false; resetQ(); onChange(); }, function (e) {
+      if (!e || e.code !== 'identifiants') { S.aBusy = false; S.aErr = authErr(e); render(); return; }
+      Promise.resolve(CL.verifierCompte(email)).then(function (existe) {
+        S.aBusy = false;
+        if (existe) { S.aErr = AUTH_ERR.identifiants; S.aWrong = true; } else { S.aStep = 2; S.aErr = null; }
+        render();
+        if (!existe) { var f = document.getElementById('a-prenom'); if (f) f.focus(); }
+      }, function (e2) { S.aBusy = false; S.aErr = authErr(e2); render(); });
+    });
+  }
+  function doCreate() {
+    if (S.aBusy || !D) return;
+    var email = (S.aEmail || '').trim(), pw = S.aPass || '', prenom = (S.aPrenom || '').trim(), site = document.getElementById('a-site');
+    if (site && site.value) return;   // champ piège rempli : on ignore
+    if (!prenom) { S.aErr = AUTH_ERR.prenom; render(); return; }
+    if (pw.length < 8) { S.aErr = AUTH_ERR.mot_de_passe; render(); return; }
+    if (pw !== S.aPass2) { S.aErr = AUTH_ERR.confirme; render(); return; }
     S.aBusy = true; S.aErr = null; render();
-    var p;
-    try {
-      p = cr ? Promise.resolve(D.inscrire({ email: email, password: pw, prenom: prenom, code: (S.aCode || '').trim() })).then(function () { return cp().etat === 'connecte' ? null : D.connecter(email, pw); }) : D.connecter(email, pw);
-    } catch (e) { p = Promise.reject(e); }
-    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aCode = ''; resetQ(); onChange(); }, function (e) { S.aBusy = false; S.aErr = authErr(e); render(); });
+    var p; try { p = D.inscrire({ email: email, password: pw, prenom: prenom }); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aStep = 1; S.aShow = false; resetQ(); onChange(); }, function (e) {
+      S.aBusy = false; S.aErr = authErr(e);
+      if (e && e.code === 'deja_inscrit') { S.aStep = 1; S.aWrong = true; }
+      render();
+    });
   }
   function viewImport() {
     var n = (ds().importLocal && ds().importLocal.n) || 0;
@@ -355,6 +390,7 @@
   }
   function viewPourToi() {
     var st = settings(), h = head('Pour toi', 'Chaque titre porte la note que Flair prévoit. Le badge « Sûr à 95 % » marque ceux où il ne se trompe presque jamais.');
+    h += installBanner();
     if (S.err.discover) h += banner(S.err.discover, 'discover');
     h += loader('link');
     h += '<div class="chips" role="group" aria-label="Type de titre">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="type" data-v="' + x[0] + '" aria-pressed="' + (S.type === x[0]) + '">' + x[1] + '</button>'; }).join('') +
@@ -371,6 +407,7 @@
     else h += form + plan;
     if (!rows.length) h += '<div class="empty"><h3>Aucune recommandation pour l’instant</h3><p>Il n’y a pas de titre à proposer' + (S.mine || S.type !== 'tout' ? ' avec ces filtres' : ' : tu as tout noté ou écarté') + '. Cherche de nouveaux titres sur TMDB, ils apparaîtront ici avec leur note prévue.</p></div>';
     rows.slice(1).forEach(function (r) { h += secRow(r); });
+    h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Flair ?</button></p>';
     return h;
   }
 
@@ -493,6 +530,7 @@
     var sentences = isSeed() ? String(F.PROFILE_TEXT || '').split('. ').filter(Boolean) : [];
     if (sentences.length) h += '<section class="sec" aria-labelledby="pt-h"><div class="sec-h"><h2 id="pt-h">Ton profil en phrases</h2></div><ul class="sent">' + sentences.map(function (s) { s = s.trim(); if (!/[.!?»)]$/.test(s)) s += '.'; return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
     h += accountSection() + coupleSection();
+    h += avisSection();
     var plats = F.PLATFORMS || [];
     h += '<section class="sec set" aria-labelledby="set-h"><h2 id="set-h">Réglages</h2>' +
       '<div><h3>Mes plateformes</h3><div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div></div>' +
@@ -505,6 +543,7 @@
       '<div><span class="dot on"></span>Tes notes sont enregistrées dans ton compte.</div></div>' +
       '<div><h3>Questionnaire</h3><p class="muted small">Refais le questionnaire de départ. Tes notes ne sont pas effacées.</p><button class="btn" type="button" data-act="redo">Refaire le questionnaire</button></div>' +
       '<div>' + ATTR + '</div></section>';
+    h += dangerSection();
     return h;
   }
 
@@ -512,7 +551,144 @@
   function isSeed() { var p = ds().profil; return !!(p && p.reglages && p.reglages.seed); }
   function accountSection() {
     var c = cp(), pr = ds().profil || {};
-    return '<section class="sec" aria-labelledby="acc-h"><div class="sec-h"><h2 id="acc-h">Compte</h2></div><div class="panel"><p style="margin:0 0 4px"><b>' + esc(c.prenom || pr.prenom || '') + '</b></p><p class="muted" style="overflow-wrap:anywhere">' + esc(c.email || '') + '</p><button class="btn" type="button" data-act="logout">Me déconnecter</button></div></section>';
+    var h = '<section class="sec" aria-labelledby="acc-h"><div class="sec-h"><h2 id="acc-h">Compte</h2></div><div class="panel" style="display:grid;gap:14px"><div><p style="margin:0 0 4px"><b>' + esc(c.prenom || pr.prenom || '') + '</b></p><p class="muted" style="overflow-wrap:anywhere;margin:0">' + esc(c.email || '') + '</p></div>';
+    h += '<form class="form" data-form="pw" novalidate><h3 style="margin:0">Changer mon mot de passe</h3><input type="email" name="email" value="' + esc(c.email || '') + '" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="ghost">' +
+      '<div class="field"><label for="pw-new">Nouveau mot de passe (8 caractères ou plus)</label><input type="password" id="pw-new" name="new-password" data-bind="pwNew" value="' + esc(S.pwNew) + '" autocomplete="new-password"></div>' +
+      '<div class="field"><label for="pw-new2">Confirme le nouveau mot de passe</label><input type="password" id="pw-new2" name="new-password2" data-bind="pwNew2" value="' + esc(S.pwNew2) + '" autocomplete="new-password"></div>' +
+      (S.pwErr ? '<p class="fnote" role="alert" style="color:var(--ac)">' + esc(S.pwErr) + '</p>' : '') +
+      '<button class="btn" type="submit"' + (S.pwBusy ? ' disabled' : '') + '>' + (S.pwBusy ? 'Un instant…' : 'Changer mon mot de passe') + '</button></form>';
+    if (S.isAdmin) h += '<button class="btn" type="button" data-act="admin">Tableau de bord des testeurs</button>';
+    h += '<button class="btn" type="button" data-act="logout">Me déconnecter</button></div></section>';
+    return h;
+  }
+  function doPw() {
+    if (S.pwBusy) return;
+    if ((S.pwNew || '').length < 8) { S.pwErr = '8 caractères minimum.'; render(); return; }
+    if (S.pwNew !== S.pwNew2) { S.pwErr = AUTH_ERR.confirme; render(); return; }
+    S.pwBusy = true; S.pwErr = null; render();
+    Promise.resolve(CL.changerMotDePasse(S.pwNew)).then(function () { S.pwBusy = false; S.pwNew = ''; S.pwNew2 = ''; toast('Mot de passe changé'); render(); },
+      function (e) { S.pwBusy = false; S.pwErr = e && e.code === 'identique' ? 'Choisis un mot de passe différent de l’actuel.' : authErr(e); render(); });
+  }
+  function avisSection() {
+    var h = '<section class="sec" id="avis" aria-labelledby="avis-h"><div class="sec-h"><h2 id="avis-h">Donner mon avis</h2><p>Un retour sur Flair, bon ou mauvais : Aubin le lira.</p></div><div class="panel">';
+    if (S.fDone) return h + '<p style="margin:0" role="status"><b>Merci, Aubin le lira.</b></p><button class="btn" type="button" data-act="avisagain" style="margin-top:12px">Écrire un autre avis</button></div></section>';
+    h += '<form class="form" data-form="avis" novalidate><div><p class="lbl" style="margin-top:0" id="f-l">Ta note de 1 à 5</p><div class="chips" role="group" aria-labelledby="f-l">' +
+      [1, 2, 3, 4, 5].map(function (n) { return '<button class="chip" type="button" data-act="fnote" data-v="' + n + '" aria-pressed="' + (S.fNote === n) + '" aria-label="' + n + ' sur 5" style="min-width:48px;justify-content:center">' + n + '</button>'; }).join('') + '</div></div>' +
+      '<div class="field"><label for="f-text">Ton message</label><textarea id="f-text" data-bind="fText" maxlength="2000" placeholder="Ce qui marche, ce qui te gêne, ce qui manque">' + esc(S.fText) + '</textarea></div>' +
+      (S.fErr ? '<p class="fnote" role="alert" style="color:var(--ac)">' + esc(S.fErr) + '</p>' : '') +
+      '<button class="btn btn-p" type="submit"' + (S.fBusy ? ' disabled' : '') + '>' + (S.fBusy ? 'Envoi…' : 'Envoyer mon avis') + '</button></form></div></section>';
+    return h;
+  }
+  function doAvis() {
+    if (S.fBusy) return;
+    if (!S.fNote) { S.fErr = 'Choisis une note de 1 à 5.'; render(); return; }
+    S.fBusy = true; S.fErr = null; render();
+    Promise.resolve(CL.envoyerAvis({ texte: (S.fText || '').trim(), note: S.fNote, page: S.avisPage || 'profil' })).then(function () { S.fBusy = false; S.fDone = true; S.fNote = 0; S.fText = ''; render(); },
+      function () { S.fBusy = false; S.fErr = 'Envoi impossible pour le moment. Réessaie.'; render(); });
+  }
+  function dangerSection() {
+    var ok = S.delText === 'SUPPRIMER';
+    return '<section class="sec" aria-labelledby="del-h"><div class="sec-h"><h2 id="del-h">Supprimer mon compte</h2></div><form class="panel danger form" data-form="del" novalidate><p style="margin:0">Cette action efface ton compte, tes notes et ton profil. Elle est définitive.</p>' +
+      '<div class="field"><label for="del-t">Pour confirmer, tape SUPPRIMER</label><input type="text" id="del-t" data-bind="delText" value="' + esc(S.delText) + '" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>' +
+      (S.delErr ? '<p class="fnote" role="alert" style="color:var(--ac)">' + esc(S.delErr) + '</p>' : '') +
+      '<button class="btn btn-d" type="submit"' + (ok && !S.delBusy ? '' : ' disabled') + '>' + (S.delBusy ? 'Suppression…' : 'Supprimer définitivement mon compte') + '</button></form></section>';
+  }
+  function doDelete() {
+    if (S.delBusy || S.delText !== 'SUPPRIMER') return;
+    var uid = cp().userId;
+    S.delBusy = true; S.delErr = null; render();
+    Promise.resolve(CL.supprimerCompte()).then(function () {
+      S.delBusy = false; S.delText = '';
+      try { Object.keys(localStorage).forEach(function (k) { if (uid && k.indexOf('flair:v3:' + uid + ':') === 0) localStorage.removeItem(k); }); } catch (e) { }
+      doLogout();
+    }, function (e) { S.delBusy = false; S.delErr = e && e.code === 'reseau' ? AUTH_ERR.reseau : 'Suppression impossible pour le moment. Réessaie.'; render(); });
+  }
+  /* ---------- installation (PWA) ---------- */
+  function standalone() { return CL.installe ? CL.installe() : false; }
+  function isIos() { var u = navigator.userAgent || ''; return /iPad|iPhone|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function installBanner() {
+    var closed = false; try { closed = localStorage.getItem('flair:install:ferme') === '1'; } catch (e) { }
+    if (closed || S.installOff || standalone()) return '';
+    var msg, btn = '';
+    if (S.installEvt) { msg = 'Installe Flair sur ton écran d’accueil pour l’ouvrir comme une app.'; btn = '<button class="btn btn-p btn-s" type="button" data-act="install">Installer</button>'; }
+    else if (isIos()) msg = 'Installer Flair : dans Safari, touche Partager puis « Sur l’écran d’accueil ».';
+    else msg = 'Installer Flair : menu ⋮ puis « Installer l’application ».';
+    return '<div class="banner info" role="region" aria-label="Installer Flair" style="align-items:center"><span class="grow" style="min-width:0">' + esc(msg) + '</span>' + btn + '<button type="button" data-act="noinstall" aria-label="Fermer">✕</button></div>';
+  }
+  function doInstall() {
+    var ev = S.installEvt; if (!ev) return;
+    S.installEvt = null;
+    try { ev.prompt(); Promise.resolve(ev.userChoice).then(function (c) { if (c && c.outcome === 'accepted') S.installOff = true; render(); }, function () { render(); }); } catch (e) { }
+    render();
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.installEvt = e; if (cp().etat === 'connecte') render(); });
+  window.addEventListener('appinstalled', function () { S.installOff = true; S.installEvt = null; render(); });
+  /* ---------- tableau de bord administrateur ---------- */
+  function checkAdmin() {
+    var uid = cp().userId; if (!uid || S.adminFor === uid) return;
+    S.adminFor = uid; S.isAdmin = false;
+    Promise.resolve(CL.estAdmin()).then(function (ok) {
+      if (cp().userId !== uid) return;
+      S.isAdmin = !!ok; S.adminChecked = uid;
+      if (S.route === 'admin') { if (ok) loadAdmin(); else location.hash = '#pour-toi'; }
+      render();
+    });
+  }
+  function loadAdmin() {
+    S.adm = { loading: true }; render();
+    Promise.all([CL.statsTesteurs(), CL.avisTous()]).then(function (r) { S.adm = { stats: r[0], avis: r[1] }; render(); },
+      function () { S.adm = { err: 'Chargement impossible pour le moment.' }; render(); });
+  }
+  function doReset(uid) {
+    if (S.admBusy) return;
+    S.admBusy = uid; render();
+    var row = ((S.adm && S.adm.stats) || []).filter(function (x) { return x.user_id === uid; })[0] || {};
+    Promise.resolve(CL.reinitialiserMotDePasse(uid)).then(function (pw) { S.admBusy = null; S.admConfirm = null; S.admPw = { uid: uid, pw: pw, prenom: row.prenom || '' }; render(); },
+      function (e) { S.admBusy = null; S.admConfirm = null; toast(e && e.code === 'reseau' ? AUTH_ERR.reseau : 'Impossible de générer un mot de passe.', true); render(); });
+  }
+  function copyText(txt, okMsg) {
+    if (!txt) return;
+    var fb = function () {
+      var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+      document.body.removeChild(ta); toast(ok ? okMsg : 'Copie impossible : note le texte affiché.', !ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast(okMsg); }, fb); else fb();
+  }
+  function frDate(v, time) {
+    if (!v) return '–'; var d = new Date(v); if (isNaN(d)) return '–';
+    return d.toLocaleDateString('fr-FR', time ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function viewAdmin() {
+    var h = head('Tableau de bord', 'Suivi des testeurs de Flair.');
+    h += '<p><a href="#profil">← Retour au profil</a></p>';
+    if (S.adminChecked !== cp().userId) return h + '<div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow">Vérification…</div></div>';
+    if (!S.isAdmin) return h + '<div class="empty"><p>Cet écran est réservé à l’administrateur.</p></div>';
+    var a = S.adm;
+    if (!a || a.loading) return h + '<div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow">Chargement…</div></div>';
+    if (a.err) return h + '<div class="banner" role="alert"><span>' + esc(a.err) + '</span><button type="button" data-act="admload">Réessayer</button></div>';
+    var st = a.stats || [], av = a.avis || [], now = Date.now(), nm = {};
+    st.forEach(function (x) { nm[x.user_id] = x.prenom; });
+    var actifs = st.filter(function (x) { return x.derniere_activite && now - new Date(x.derniere_activite).getTime() < 7 * 864e5; }).length;
+    var sn = 0, sp = 0, sj = 0; st.forEach(function (x) { sn += +x.notes || 0; sp += +x.predictions || 0; sj += +x.justes || 0; });
+    var tile = function (b, l) { return '<div class="stat"><b>' + esc(b) + '</b><span>' + esc(l) + '</span></div>'; };
+    h += '<div class="stats">' + tile(st.length, 'testeurs') + tile(actifs, 'actifs sur 7 jours') + tile(sn, 'notes au total') + tile(sp, 'prédictions vérifiées') + tile(sp ? Math.round(sj / sp * 100) + ' %' : '–', 'justesse globale') + tile(av.length, 'avis reçus') + '</div>';
+    h += '<section class="sec" aria-labelledby="adm-t"><div class="sec-h"><h2 id="adm-t">Testeurs</h2></div><div class="panel" style="padding:8px 12px"><table class="tbl stack adm"><thead><tr><th scope="col">Prénom</th><th scope="col">E-mail</th><th scope="col">Inscrit</th><th scope="col">Dernière activité</th><th scope="col">Notes</th><th scope="col">Prédictions</th><th scope="col">Justesse</th><th scope="col">Erreur moy.</th><th scope="col">Partenaire</th><th scope="col">Avis</th><th scope="col">Accès</th></tr></thead><tbody>';
+    st.forEach(function (x) {
+      var pr = +x.predictions || 0, jus = pr >= 5 ? Math.round((+x.justes || 0) / pr * 100) + ' %' : '–', cell = '';
+      if (S.admPw && S.admPw.uid === x.user_id) {
+        cell = '<div class="pwbox" role="status"><code class="pwv" id="adm-pw">' + esc(S.admPw.pw) + '</code><button class="btn btn-s" type="button" data-act="admcopy">Copier</button><p class="fnote">Donne-le à ' + esc(x.prenom || 'cette personne') + ' ; il ou elle pourra le changer dans Profil.</p></div>';
+      } else if (S.admConfirm === x.user_id) {
+        cell = '<div class="pwbox"><p class="fnote" style="color:var(--tx)">Remplacer le mot de passe de ' + esc(x.prenom || 'cette personne') + ' ? L’ancien ne marchera plus.</p><div class="cp2"><button class="btn btn-s btn-p" type="button" data-act="admgo" data-v="' + esc(x.user_id) + '"' + (S.admBusy ? ' disabled' : '') + '>Confirmer</button><button class="btn btn-s" type="button" data-act="admno">Annuler</button></div></div>';
+      } else cell = '<button class="btn btn-s" type="button" data-act="admask" data-v="' + esc(x.user_id) + '">Mot de passe provisoire</button>';
+      h += '<tr><td data-l="Prénom"><b>' + esc(x.prenom || '–') + '</b></td><td data-l="E-mail" class="em">' + esc(x.email || '–') + '</td><td data-l="Inscrit" class="num">' + esc(frDate(x.inscrit)) + '</td><td data-l="Dernière activité" class="num">' + esc(frDate(x.derniere_activite, true)) + '</td><td data-l="Notes" class="num">' + esc(x.notes == null ? 0 : x.notes) + '</td><td data-l="Prédictions" class="num">' + esc(pr) + '</td><td data-l="Justesse" class="num">' + esc(jus) + '</td><td data-l="Erreur moy." class="num">' + esc(x.erreur_moyenne == null ? '–' : fr1(+x.erreur_moyenne)) + '</td><td data-l="Partenaire">' + esc(x.partenaire || '–') + '</td><td data-l="Avis" class="num">' + esc(x.avis == null ? 0 : x.avis) + '</td><td data-l="Accès" class="act">' + cell + '</td></tr>';
+    });
+    if (!st.length) h += '<tr><td colspan="11">Aucun testeur.</td></tr>';
+    h += '</tbody></table></div></section>';
+    h += '<section class="sec" aria-labelledby="adm-a"><div class="sec-h"><h2 id="adm-a">Avis</h2></div>';
+    if (!av.length) h += '<div class="empty"><p>Aucun avis pour l’instant.</p></div>';
+    else h += '<ul class="sent">' + av.map(function (x) { return '<li><p class="muted small" style="margin:0 0 4px"><b>' + esc(nm[x.user_id] || 'Inconnu') + '</b> · ' + esc(frDate(x.cree, true)) + ' · ' + esc(x.note) + '/5 · ' + esc(x.page || '–') + '</p><p style="margin:0;overflow-wrap:anywhere">' + esc(x.texte || '(sans texte)') + '</p></li>'; }).join('') + '</ul>';
+    return h + '</section>';
   }
   function coupleSection() {
     var pr = ds().profil || {}, pt = partner(), code = pr.code_partage || '';
@@ -546,7 +722,7 @@
   function doLogout() {
     if (!D) return;
     Promise.resolve().then(function () { return D.deconnecter(); }).catch(function () { }).then(function () {
-      S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.amode = 'connexion'; S.aErr = null; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
+      S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.aStep = 1; S.aErr = null; S.aWrong = false; S.aForgot = false; S.aPass = ''; S.aPass2 = ''; S.isAdmin = false; S.adminFor = null; S.adm = null; S.admPw = null; S.admConfirm = null; S.fDone = false; S.fNote = 0; S.fText = ''; S.delText = ''; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
     });
   }
   /* ---------- couple ---------- */
@@ -665,8 +841,9 @@
       var html, gate = accountGate();
       document.body.classList.toggle('bare', gate != null);
       if (gate != null) { $view.innerHTML = gate; if (!$root.hidden) closeSheet(); return afterRender(fk, sy, rails); }
+      checkAdmin();
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
-      else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, chercher: viewChercher, liste: viewListe, profil: viewProfil })[S.route]();
+      else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
       if (D && ds().error === 'sauvegarde') html = banner('Une modification n’a pas pu être enregistrée. Vérifie ta connexion.', 'sauvegarde') + html;
       if (!D) html = '<div class="banner" role="alert"><span>La couche de données est introuvable : Flair affiche seulement la base de départ, sans enregistrement.</span></div>' + html;
       $view.innerHTML = html;
@@ -684,6 +861,7 @@
       var el = fk.root.querySelector(fk.sel);
       if (el && el !== document.activeElement) { try { el.focus({ preventScroll: true }); if (fk.ss != null && el.setSelectionRange) el.setSelectionRange(fk.ss, fk.se); } catch (e2) { } }
     }
+    if (S.focusAvis && S.route === 'profil') { S.focusAvis = false; var av = document.getElementById('avis'); if (av) av.scrollIntoView(); }
     updateTick();
   }
   function updateTick() {
@@ -692,6 +870,8 @@
   function route() {
     var r = (location.hash || '').replace(/^#/, '').split('?')[0];
     if (ROUTES.indexOf(r) < 0) r = 'pour-toi';
+    if (r === 'admin' && S.adminChecked === cp().userId && !S.isAdmin) { r = 'pour-toi'; if (location.hash !== '#pour-toi') location.hash = '#pour-toi'; }
+    if (r === 'admin' && S.isAdmin && (!S.adm) && cp().etat === 'connecte') setTimeout(function () { if (S.route === 'admin' && !S.adm) loadAdmin(); }, 0);
     var changed = r !== S.route; S.route = r;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = 'Flair';
@@ -761,7 +941,18 @@
         break;
       }
       case 'focus': S.focus = v || null; render(); break;
-      case 'amode': S.amode = v; S.aErr = null; render(); break;
+      case 'eye': S.aShow = !S.aShow; render(); break;
+      case 'notme': S.aStep = 1; S.aErr = null; S.aPass2 = ''; render(); break;
+      case 'gotoavis': S.avisPage = S.route; S.focusAvis = true; if (S.route !== 'profil') location.hash = '#profil'; else render(); break;
+      case 'install': doInstall(); break;
+      case 'noinstall': try { localStorage.setItem('flair:install:ferme', '1'); } catch (e) { } S.installOff = true; render(); break;
+      case 'fnote': S.fNote = +v; S.fErr = null; render(); break;
+      case 'admload': S.adm = null; loadAdmin(); break;
+      case 'admask': S.admConfirm = v; S.admPw = null; render(); break;
+      case 'admno': S.admConfirm = null; render(); break;
+      case 'admgo': doReset(v); break;
+      case 'admcopy': copyText(S.admPw && S.admPw.pw, 'Mot de passe copié'); break;
+      case 'admin': location.hash = '#admin'; break;
       case 'forgot': S.aForgot = !S.aForgot; render(); break;
       case 'importlocal': S.impBusy = true; S.err.imp = null; render(); Promise.resolve().then(function () { return D.importerLocal(); }).then(function () { S.impBusy = false; S.sig = null; onChange(); }, function () { S.impBusy = false; S.err.imp = 'La reprise a échoué. Réessaie.'; render(); }); break;
       case 'noimport': resetQ(); if (D.refuserImport) D.refuserImport(); else { ds().importLocal = null; ds().besoinQuestionnaire = true; } render(); break;
@@ -776,6 +967,7 @@
       case 'aubin': S.qBusy = true; render(); Promise.resolve().then(function () { return D.profilDepart(); }).then(function () { S.qBusy = false; S.sig = null; resetQ(); ds().besoinQuestionnaire = false; onChange(); }, function () { S.qBusy = false; S.qErr = 'Impossible de charger le profil de départ.'; render(); }); break;
       case 'redo': S.redo = true; resetQ(); if (D.recommencerQuestionnaire) D.recommencerQuestionnaire(); else ds().besoinQuestionnaire = true; window.scrollTo(0, 0); render(); break;
       case 'logout': doLogout(); break;
+      case 'avisagain': S.fDone = false; render(); break;
       case 'copycode': copyCode(); break;
       case 'unlink': doUnlink(); break;
       case 'relink': if (D && D.linkSeed && !busy()) { try { Promise.resolve(D.linkSeed()).catch(function () { }); } catch (e) { } onChange(); } break;
@@ -867,11 +1059,12 @@
   });
   document.addEventListener('input', function (e) {
     var b = e.target.getAttribute && e.target.getAttribute('data-bind'); if (b) S[b] = e.target.value;
+    if (b === 'delText') { var db = document.querySelector('form[data-form=del] button[type=submit]'); if (db) db.disabled = S.delText !== 'SUPPRIMER' || S.delBusy; }
   });
   document.addEventListener('submit', function (e) {
     var f = e.target.getAttribute && e.target.getAttribute('data-form'); if (!f) return;
     e.preventDefault();
-    if (f === 'discover') discover(); else if (f === 'search') search(); else if (f === 'auth') doAuth(); else if (f === 'link') doLink();
+    if (f === 'discover') discover(); else if (f === 'search') search(); else if (f === 'auth') doAuth(); else if (f === 'creer') doCreate(); else if (f === 'pw') doPw(); else if (f === 'avis') doAvis(); else if (f === 'del') doDelete(); else if (f === 'link') doLink();
   });
   document.addEventListener('error', function (e) {
     var im = e.target;
