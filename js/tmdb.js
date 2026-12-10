@@ -170,7 +170,8 @@
         notoriete: votes > 5000 ? 3 : votes > 800 ? 2 : votes > 100 ? 1 : 0,
         tmdb: { id: d.id, media: media }, poster: posterUrl(d.poster_path), kw: kw, genreIds: genreIds, sortie: sortie,
         lien: fr.link || ('https://www.themoviedb.org/' + media + '/' + d.id + '/watch?locale=FR'),
-        fournisseurs: raw, vote: d.vote_average || 0, votes: votes
+        fournisseurs: raw, vote: d.vote_average || 0, votes: votes,
+        collection: d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name } : null
       };
       T.t = F.traits.infer({ type: T.type, genreIds: genreIds, kw: kw, statut_prod: statut, saisons: T.saisons, episodes: T.episodes, duree: duree });
       var cat = F.CATALOG && F.CATALOG[media + ':' + d.id];

@@ -228,6 +228,16 @@
     /* Domaine de validité. Le modèle n'a été testé que sur des titres que tu as choisi de regarder :
        tous ont une note publique TMDB d'au moins 6,2, au moins 150 votes, et aucun n'est un film d'animation.
        Hors de ce domaine, il extrapole : on le pénalise et il ne se dit jamais « sûr ». */
+    /* Saga : si tu as noté d'autres titres de la même collection TMDB (Harry Potter, Fast & Furious…),
+       ta note de la saga pèse lourd. Constat sur tes vraies notes : 4 étoiles à tous les Harry Potter, prévus à 6,5 sans ce signal. */
+    var saga = null, col = t.collection && t.collection.id;
+    if (col) {
+      var same = model.rows.filter(function (r) { return r.seen && r.t.id !== t.id && r.t.collection && r.t.collection.id === col; });
+      if (same.length) {
+        var ys = same.reduce(function (acc, r) { return acc + r.y; }, 0) / same.length, w = Math.min(0.8, 0.5 + 0.1 * same.length);
+        m = (1 - w) * m + w * ys; saga = { nom: t.collection.name || '', n: same.length, y: ys };
+      }
+    }
     var gid = t.genreIds || [], hors = [];
     if (gid.indexOf(16) >= 0 || gid.indexOf(10762) >= 0) { hors.push('Animation : tu n\'en as noté aucune'); m -= 0.8; }
     if (typeof t.vote === 'number' && t.vote > 0 && (t.votes || 0) >= 30 && t.vote < 6.2) { hors.push('Moins bien reçu que tout ce que tu as vu (' + t.vote.toFixed(1).replace('.', ',') + ' sur TMDB)'); m -= (6.2 - t.vote) * 1.5; }
@@ -244,6 +254,7 @@
     return {
       m: m, sd: sd, epi: epi, bayes: mb, knn: kn.m, support: kn.support,
       pLove: 1 - Phi((LOVE - m) / sd), pHate: Phi((LIKE - m) / sd), pLike: 1 - Phi((LIKE - m) / sd),
+      saga: saga,
       sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE, sureNo: dom && Phi((LIKE - m) / sd) >= SURE, domaine: dom, hors: hors,
       stars: starsFromNote(m), classe: classLabel(m), cap: cap, trap: trap, motor: hasMotor(t),
       contrib: contrib.slice(0, 6), near: kn.near.filter(function (n) { return n.y >= LOVE; }).slice(0, 3), nearAll: kn.near,
@@ -260,6 +271,7 @@
     var s = pos.length ? pos.join(' et ') : (p.m >= LIKE ? 'proche de ce que tu notes haut' : 'peu de points communs avec ce que tu aimes');
     s = s.charAt(0).toUpperCase() + s.slice(1);
     if (near.length) s += ', comme ' + near.join(' et ');
+    if (p.saga) s = 'Même saga que ' + p.saga.n + (p.saga.n > 1 ? ' titres que tu as notés (' : ' titre que tu as noté (') + (p.saga.nom || 'collection') + '). ' + s;
     if (p.cap) s += '. Enquête réaliste : plafond à 8';
     return s + '.';
   }

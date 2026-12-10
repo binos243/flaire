@@ -525,27 +525,47 @@
     }).then(function (r) { finish(ctl); return r; }, function (e) { finish(ctl); throw e; });
   }
 
+  /* File « Noter » : d'abord des titres connus dont l'ADN a été étiqueté par Claude (bibliothèque et catalogue).
+     Constat sur les vraies notes d'Aubin : les titres populaires à l'ADN deviné par mots-clés étaient prédits à 66 % seulement. */
+  function libraryPool() {
+    var seedAcc = !!(state.profil && state.profil.reglages && state.profil.reglages.seed), out = [];
+    (seedAcc ? [] : (F.SEED || [])).concat(F.EXTRA || []).forEach(function (s) {
+      var t = F.libraryTitle ? F.libraryTitle(s.id) : null; if (t && t.tmdb && t.t) out.push(t);
+    });
+    var CAT = F.CATALOG || {};
+    Object.keys(CAT).forEach(function (k) {
+      var c = CAT[k]; if (!c || !c.t || (c.votes || 0) < 1500) return;
+      out.push({ id: 'cat-' + k, tmdb: { id: +k.split(':')[1], media: c.media }, titre: c.titre, original: c.original, annee: c.annee, type: c.type, t: c.t, votes: c.votes || 0, genreIds: c.genreIds || [] });
+    });
+    return out.filter(function (c) { return acceptable(c); });
+  }
   function toRate(n) {
     n = n || 12;
     var ctl = begin('toRate', n + 3);
     var o = { signal: ctl.signal }, byKey = {};
-    function add(list) { list.forEach(function (c) { if (!byKey[candKey(c)]) byKey[candKey(c)] = c; }); }
+    var lib = libraryPool().map(function (c) { return { c: c, r: Math.log(10 + (c.votes || 0)) * (0.5 + Math.random()) }; })
+      .sort(function (a, b) { return b.r - a.r; }).map(function (x) { return x.c; });
+    lib.forEach(function (c) { var k = candKey(c); if (!byKey[k]) byKey[k] = c; });
     var page = 1 + Math.floor(Math.random() * 3);
-    var jobs = [
-      function () { return TM().trending(o).then(function (l) { return l.filter(function (c) { return c.votes >= 2000 || c.vote >= 7; }); }); },
+    // Repli seulement si la bibliothèque est épuisée : titres populaires, ADN déduit des mots-clés.
+    var jobs = lib.length >= n + 4 ? [] : [
       function () { return TM().discover('movie', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 3000, without_genres: NO_GENRES.movie, page: page }, o); },
       function () { return TM().discover('tv', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 1500, without_genres: NO_GENRES.tv, page: page }, o); }
     ];
+    function add(list) { list.forEach(function (c) { if (!byKey[candKey(c)]) byKey[candKey(c)] = c; }); }
     return Promise.all(jobs.map(function (j) { return j().then(function (l) { tick(ctl); add(l); }, function (e) { if (e && (e.code === 'non_connecte' || e.code === 'abort')) throw e; tick(ctl); }); })).then(function () {
       guard(ctl);
-      var chosen = Object.keys(byKey).map(function (k) { return byKey[k]; }).filter(function (c) { return acceptable(c) && releasedOrUnknown(c); })
-        .sort(function (a, b) { return (b.votes || 0) - (a.votes || 0); }).slice(0, n + 4);
+      var keys = Object.keys(byKey), libKeys = {};
+      lib.forEach(function (c) { libKeys[candKey(c)] = 1; });
+      var chosen = keys.map(function (k) { return byKey[k]; }).filter(function (c) { return acceptable(c) && releasedOrUnknown(c); })
+        .sort(function (a, b) { return (libKeys[candKey(b)] || 0) - (libKeys[candKey(a)] || 0); }).slice(0, n + 4);
       var out = [];
-      state.busy.total = 3 + chosen.length; emit();
+      state.busy.total = jobs.length + chosen.length; emit();
       return pool(chosen, function (c) {
         return TM().details(c.tmdb.media, c.tmdb.id, o).then(function (full) {
           tick(ctl);
           if (out.length >= n || !acceptable(full)) return;
+          if (c.t) { full.t = Object.assign({}, c.t); full.tInf = false; full.tCat = true; } // ADN étiqueté par Claude
           full.statut = 'candidat'; full.source = 'tmdb'; full.aNoter = true;
           full.note = null; full.etoiles = null; full.raisons = []; full.ajoute = full.maj = Date.now();
           out.push(full);
