@@ -259,7 +259,7 @@
     var n = opts.n || 30, lambda = opts.lambda == null ? 0.75 : opts.lambda, strict = opts.strict !== false;
     var pool = titles.map(function (t) { return { t: t, p: predict(model, t), it: item(t) }; });
     if (strict) pool = pool.filter(function (x) { return !x.p.trap || x.p.m >= 7.5; });
-    pool.forEach(function (x) { x.score = x.p.m + 0.8 * x.p.pLove - 0.6 * x.p.pHate + 0.5 * (+x.t.cf || 0) - (x.t.tmdb && !(x.t.plateformes || []).length ? 0.6 : 0); }); // indisponible en abonnement en France : pénalité ; cf : signal collectif TMDB (« ceux qui ont aimé X ont aimé Y »), de 0 à 1
+    pool.forEach(function (x) { x.score = x.p.m + 0.8 * x.p.pLove - 0.6 * x.p.pHate + 0.5 * (+x.t.cf || 0) - (!opts.toutAcces && x.t.tmdb && !(x.t.plateformes || []).length ? 0.6 : 0); }); // indisponible en abonnement en France : pénalité ; cf : signal collectif TMDB (« ceux qui ont aimé X ont aimé Y »), de 0 à 1
     var out = [], r = rng(hash(new Date().toDateString() + (opts.seed || '')));
     while (out.length < n && pool.length) {
       var pick = -1;
@@ -303,8 +303,8 @@
     var scored = pool.map(function (t) { return { t: t, p: predict(model, t) }; });
     return ROWS.map(function (R) {
       var items;
-      if (R.id === 'sur') items = rank(model, scored.filter(function (x) { return x.p.sure && !x.p.trap; }).map(function (x) { return x.t; }), { n: 15, explore: false, lambda: 0.6 }); // diversifié : pas dix séries du même filon
-      else if (R.id === 'chances') items = rank(model, pool.filter(function (t) { return !predict(model, t).sure; }), { n: 15, seed: opts.seed });
+      if (R.id === 'sur') items = rank(model, scored.filter(function (x) { return x.p.sure && !x.p.trap; }).map(function (x) { return x.t; }), { n: 15, explore: false, lambda: 0.6, toutAcces: opts.toutAcces }); // diversifié : pas dix séries du même filon
+      else if (R.id === 'chances') items = rank(model, pool.filter(function (t) { return !predict(model, t).sure; }), { n: 15, seed: opts.seed, toutAcces: opts.toutAcces });
       else if (R.id === 'pieges') items = scored.filter(function (x) { return x.p.m < LIKE && (x.t.notoriete || 0) >= 2; }).sort(function (a, b) { return a.p.m - b.p.m; });
       else items = scored.filter(function (x) { return R.f(x.t) && !x.p.trap; }).sort(function (a, b) { return b.p.m - a.p.m; });
       return { id: R.id, titre: R.titre, sous: R.sous, items: items.slice(0, 15) };

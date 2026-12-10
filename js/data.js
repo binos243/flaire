@@ -12,7 +12,7 @@
 
   var state = {
     dbState: 'off', sampleState: 'off', titles: [],
-    settings: { plateformes: [], strict: true, token: '' }, busy: null,
+    settings: { plateformes: ['Netflix', 'Disney+', 'Prime Video'], strict: true, token: '', toutAcces: true }, busy: null,
     link: { done: 0, total: 0, errors: 0 }, error: null
   };
   var dbDocs = {}, rawSettings = {};
@@ -53,7 +53,7 @@
     Object.keys(dbDocs).forEach(function (id) { out[id] = Object.assign({}, map[id] || {}, dbDocs[id]); });
     allMerged = Object.keys(out).map(function (id) { var t = out[id]; t.id = id; return t; });
     state.titles = allMerged.filter(function (t) { return t.statut !== 'retire'; });
-    state.settings = Object.assign({ plateformes: [], strict: true, token: '' }, rawSettings);
+    state.settings = Object.assign({ plateformes: [], strict: true, token: '', toutAcces: true }, rawSettings);
     if (!Array.isArray(state.settings.plateformes)) state.settings.plateformes = [];
   }
   function currentById(id) {
@@ -565,6 +565,13 @@
     inited = true;
     dbDocs = lsGet(LS_T) || {};
     rawSettings = lsGet(LS_R) || {};
+    // v2 : Aubin a Netflix, Disney+ et Prime Video, et accède à tous les catalogues. On l'ajoute une fois à ses réglages existants.
+    if (rawSettings.v !== 2) {
+      var had = Array.isArray(rawSettings.plateformes) ? rawSettings.plateformes : [];
+      ['Netflix', 'Disney+', 'Prime Video'].forEach(function (x) { if (had.indexOf(x) < 0) had.push(x); });
+      rawSettings = Object.assign({}, rawSettings, { plateformes: had, toutAcces: true, v: 2 });
+      lsSet(LS_R, rawSettings);
+    }
     recompute();
     var tok = rawSettings.token || '';
     if (tok) {

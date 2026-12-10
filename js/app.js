@@ -164,9 +164,15 @@
   }
   /* Résumé court, coupé à quelques lignes ; le texte complet est dans la fiche. */
   function resumeP(t, cls) { return t.resume ? '<p class="' + cls + '">' + esc(t.resume) + '</p>' : ''; }
+  /* Où le voir : les plateformes en France, ou « hors abonnement » quand TMDB n'en connaît aucune. */
+  function platLine(t) {
+    var pl = t.plateformes || [];
+    if (pl.length) return '<div class="cm cp">' + pl.slice(0, 3).map(esc).join(' · ') + '</div>';
+    return t.tmdb && t.poster ? '<div class="cm cp muted">Hors abonnement en France</div>' : '';
+  }
   function card(t, p, slot) {
     return '<article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + tagsFor(t, slot) +
-      predRing(p) + '</div><div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' +
+      predRing(p) + '</div><div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) +
       '<div class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '">' + pct(p.pLove) + " de chances d'adorer</div>" + resumeP(t, 'cr') + '</div></article>';
   }
   function rail(id, label, items) {
@@ -218,13 +224,13 @@
       '<div><a class="btn btn-s" href="#liste" data-act="goplan">Voir le détail dans Ma liste</a></div></section>';
   }
   function homeRows() {
-    var st = settings(), opts = { type: S.type === 'tout' ? undefined : S.type, platforms: S.mine ? st.plateformes : null };
+    var st = settings(), opts = { type: S.type === 'tout' ? undefined : S.type, platforms: S.mine ? st.plateformes : null, toutAcces: st.toutAcces !== false };
     var rows = E.rows(S.model, titles(), opts);
     if (!st.strict) {
       var pool = titles().filter(function (t) { return t.statut === 'candidat' || t.statut === 'a_voir'; });
       if (opts.type) pool = pool.filter(function (t) { return t.type === opts.type; });
       if (opts.platforms && opts.platforms.length) pool = pool.filter(function (t) { return (t.plateformes || []).some(function (p) { return opts.platforms.indexOf(p) >= 0; }); });
-      var items = E.rank(S.model, pool, { n: 15, strict: false });
+      var items = E.rank(S.model, pool, { n: 15, strict: false, toutAcces: st.toutAcces !== false });
       rows = rows.filter(function (r) { return r.id !== 'chances'; });
       if (items.length) rows.unshift({ id: 'chances', titre: 'Tes meilleures chances', sous: 'Grille souple : les pièges connus ne sont pas écartés.', items: items });
     }
@@ -236,7 +242,7 @@
     if (S.err.discover) h += banner(S.err.discover, 'discover');
     h += loader('link');
     h += '<div class="chips" role="group" aria-label="Type de titre">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="type" data-v="' + x[0] + '" aria-pressed="' + (S.type === x[0]) + '">' + x[1] + '</button>'; }).join('') +
-      '<button class="chip" type="button" data-act="mine" aria-pressed="' + S.mine + '">Sur mes plateformes</button></div>';
+      '<button class="chip" type="button" data-act="mine" aria-pressed="' + S.mine + '">Sur mes abonnements</button></div>';
     if (S.mine && !st.plateformes.length) h += '<p class="muted small" style="margin-top:10px">Tu n’as choisi aucune plateforme : <a href="#profil">choisis-les dans ton profil</a>.</p>';
     var b = busy(), rows = homeRows();
     var secRow = function (r) { return '<section class="sec" aria-label="' + esc(r.titre) + '"><div class="sec-h"><h2>' + esc(r.titre) + '</h2><p>' + esc(r.sous) + '</p></div>' + rail(r.id, r.titre, r.items) + '</section>'; };
@@ -244,8 +250,9 @@
       FOCI.map(function (x) { return '<button class="chip" type="button" data-act="focus" data-v="' + (x[0] || '') + '" aria-pressed="' + (S.focus === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
       '<button class="btn btn-p" type="submit"' + (b || !sampleOn() ? ' disabled' : '') + '>Trouver de nouveaux titres</button></form>' + loader('discover');
     if (!sampleOn()) form += '<div style="margin-top:8px">' + (ds().sampleState === 'loading' && D ? '<p class="muted small">Connexion à TMDB…</p>' : claudeNote()) + '</div>';
-    if (rows.length) h += secRow(rows[0]) + form + '<div class="sec">' + planCard() + '</div>';
-    else h += form + '<div class="sec">' + planCard() + '</div>';
+    var plan = settings().toutAcces !== false ? '' : '<div class="sec">' + planCard() + '</div>'; // accès à tout : pas besoin de choisir un abonnement
+    if (rows.length) h += secRow(rows[0]) + form + plan;
+    else h += form + plan;
     if (!rows.length) h += '<div class="empty"><h3>Aucune recommandation pour l’instant</h3><p>Il n’y a pas de titre à proposer' + (S.mine || S.type !== 'tout' ? ' avec ces filtres' : ' : tu as tout noté ou écarté') + '. Cherche de nouveaux titres sur TMDB, ils apparaîtront ici avec leur note prévue.</p></div>';
     rows.slice(1).forEach(function (r) { h += secRow(r); });
     return h;
@@ -372,6 +379,7 @@
     h += '<section class="sec set" aria-labelledby="set-h"><h2 id="set-h">Réglages</h2>' +
       '<div><h3>Mes plateformes</h3><div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div></div>' +
       '<div><label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Grille stricte</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label></div>' +
+      '<div><label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Tout le catalogue m’est accessible</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label></div>' +
       '<div><h3>TMDB</h3>' + tmdbBlock() + '</div>' +
       '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
       (S.exportText != null ? '<p class="muted small" style="margin-top:10px">Le téléchargement n’est pas possible ici. Copie ce texte et garde-le :</p><textarea id="exp-text" readonly aria-label="Export JSON">' + esc(S.exportText) + '</textarea><button class="btn btn-s" type="button" data-act="copy">Copier dans le presse-papiers</button>' : '') + '</div>' +
@@ -648,6 +656,7 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.getAttribute && el.getAttribute('data-act') === 'strict') { if (D) D.saveSettings({ strict: el.checked }); }
+    if (el.getAttribute && el.getAttribute('data-act') === 'tout') { if (D) D.saveSettings({ toutAcces: el.checked }); }
     else if (el.getAttribute && el.getAttribute('data-act') === 'importfile' && el.files && el.files[0]) {
       var rd = new FileReader(); rd.onload = function () { doImport(String(rd.result || '')); }; rd.onerror = function () { toast('Lecture du fichier impossible.', true); }; rd.readAsText(el.files[0]);
     }
