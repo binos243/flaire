@@ -316,7 +316,7 @@
       state.compte.prenom = profil.prenom || state.compte.prenom;
       state.compte.etat = 'connecte'; state.sampleState = 'on'; state.dbState = 'on';
       state.importLocal = null; state.besoinQuestionnaire = false;
-      if (profil.questionnaire == null) {
+      if (profil.questionnaire == null && !fromAuth) {
         var loc = localV1();
         if (loc) state.importLocal = { n: loc.n }; else state.besoinQuestionnaire = true;
       }
@@ -332,8 +332,41 @@
       emit(); throw e;
     });
   }
+  var fromAuth = false;
+  function demoLu() { var o = lsGet('flair:demo'); return o && Array.isArray(o.picks) && o.picks.length ? o : null; }
   function connecter(email, password) {
-    return CL().connecter(email, password).then(function (s) { return loadAccount(s); });
+    return CL().connecter(email, password).then(function (s) { fromAuth = !!demoLu(); return loadAccount(s); }).then(function (c) {
+      var o = fromAuth ? demoLu() : null;
+      if (!o) { fromAuth = false; return c; }
+      return depuisDemo(o).then(null, function () { if (state.profil && state.profil.questionnaire == null) { state.besoinQuestionnaire = true; emit(); } }).then(function () { fromAuth = false; return c; });
+    }, function (e) { fromAuth = false; throw e; });
+  }
+  /* Démo sans compte : les coups de cœur ({picks: [id]}) deviennent des titres notés 4, les « à voir » des titres à voir.
+     Un profil sans questionnaire reçoit un questionnaire de type « demo » : l'écran du questionnaire est sauté. */
+  function depuisDemo(o) {
+    o = o || {};
+    var pool = F.demoPool ? F.demoPool() : [], by = {}, now = Date.now(), jobs = [], seen = {}, n = 0;
+    pool.forEach(function (t) { by[t.id] = t; });
+    var first = (state.profil && state.profil.questionnaire == null)
+      ? saveProfil({ questionnaire: { type: 'demo', date: now }, reglages: Object.assign({}, DEFAULTS) }) : Promise.resolve();
+    return first.then(function () {
+      (o.picks || []).forEach(function (id, i) {
+        var t = by[id]; if (!t || seen[id]) return; seen[id] = 1;
+        var cur = currentById(id); if (cur && cur.statut === 'vu') return;
+        n++; jobs.push(saveTitle(Object.assign({}, t, { statut: 'vu', etoiles: 4, source: 'demo', ajoute: now - i })));
+      });
+      (o.aVoir || []).forEach(function (id, i) {
+        var t = by[id]; if (!t || seen[id]) return; seen[id] = 1;
+        var cur = currentById(id); if (cur && cur.statut && cur.statut !== 'candidat') return;
+        n++; jobs.push(saveTitle(Object.assign({}, t, { statut: 'a_voir', source: 'demo', ajoute: now - 100 - i })));
+      });
+      return Promise.all(jobs);
+    }).then(function () {
+      state.besoinQuestionnaire = false; state.importLocal = null; state.demoDone = Math.max(1, n);
+      try { window.localStorage.removeItem('flair:demo'); } catch (e) { /* rien */ }
+      recompute(); emit();
+      return { ecrits: n };
+    });
   }
   function inscrire(o) {
     return CL().inscrire(o).then(function () { return connecter(o.email, o.password); });
@@ -713,7 +746,7 @@
 
   F.data = {
     state: state, init: init, setToken: setToken, linkSeed: linkSeed,
-    connecter: connecter, inscrire: inscrire, deconnecter: deconnecter, refresh: refresh,
+    connecter: connecter, inscrire: inscrire, depuisDemo: depuisDemo, deconnecter: deconnecter, refresh: refresh,
     importerLocal: importerLocal, refuserImport: refuserImport, profilDepart: profilDepart, terminerQuestionnaire: terminerQuestionnaire,
     recommencerQuestionnaire: recommencerQuestionnaire, modele: modele, lier: lier, delier: delier,
     saveTitle: saveTitle, patchTitle: patchTitle, removeTitle: removeTitle,

@@ -20,7 +20,8 @@
     searched: '', local: [], found: null, foundErr: null, extra: {},
     seg: 'a_voir', ltype: 'tout', lq: '',
     sheetId: null, err: {}, busy: null, model: null, ev: null, sig: null,
-    ratedPending: false, exportText: null, impText: '', prevFocus: null
+    ratedPending: false, exportText: null, impText: '', prevFocus: null,
+    dScreen: 'demo', dQ: '', dm: null, dItems: [], dScrolled: false, demo: null
   };
   var memoP = {}, timer = null;
 
@@ -37,7 +38,9 @@
   function kind(t) { return t.type === 'serie' ? 'Série' : 'Film'; }
   function busy() { return ds().busy || S.busy; }
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function P(t) { var k = t.id + '|' + (t.maj || 0); if (!memoP[k]) memoP[k] = E.predict(S.model, t); return memoP[k]; }
+  function demoOn() { return !!D && cp().etat === 'deconnecte'; }
+  function M() { return demoOn() ? S.dm : S.model; }
+  function P(t) { var k = t.id + '|' + (t.maj || 0); if (!memoP[k]) memoP[k] = E.predict(M(), t); return memoP[k]; }
   function ownNote(t) {
     if (!E.isRated(t)) return null;
     var g = E.target(t); return g ? g.y : null;
@@ -163,7 +166,7 @@
     var h = '';
     if (slot === 'duo') { if (x && x.p.sure && x.q && x.q.sure) h += '<span class="tag tag-sur">Sûr pour vous deux</span>'; }
     else if (slot === 'pari') h += '<span class="tag tag-pari">Pari</span>';
-    else if (S.model && t.statut !== 'vu' && E.predict(S.model, t).sure) h += '<span class="tag tag-sur">Sûr à 95 %</span>';
+    else if (M() && t.statut !== 'vu' && E.predict(M(), t).sure) h += '<span class="tag tag-sur">Sûr à 95 %</span>';
     if (t.statut === 'a_voir') h += '<span class="tag">À voir</span>';
     return h ? '<span class="tags">' + h + '</span>' : '';
   }
@@ -216,7 +219,8 @@
       '<button type="button" class="eye" data-act="eye" aria-label="' + (S.aShow ? 'Masquer le mot de passe' : 'Afficher le mot de passe') + '" aria-pressed="' + S.aShow + '">' + EYE + '</button></div></div>';
   }
   function viewAuth() {
-    var two = S.aStep === 2, h = '<div class="auth"><h1>Flair</h1>';
+    var two = S.aStep === 2, h = '<div class="auth">' + (cp().etat === 'deconnecte' ? '<button class="linkbtn dback" type="button" data-act="dback">← Retour</button>' : '') + '<h1>Flair</h1>';
+    if (demoPicks().length && cp().etat === 'deconnecte') h += '<p class="dnote" role="status">Tes ' + (demoPicks().length > 1 ? demoPicks().length + ' coups de cœur seront gardés' : 'coup de cœur sera gardé') + '.</p>';
     if (!two) {
       h += '<p class="lead">Des films et des séries choisis pour toi, avec la note que tu vas leur donner.</p><form class="form panel" data-form="auth" novalidate>' +
         '<div class="field"><label for="a-email">Adresse e-mail</label><input type="email" id="a-email" name="email" data-bind="aEmail" value="' + esc(S.aEmail) + '" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required></div>' +
@@ -247,7 +251,7 @@
     if (!pw) { S.aErr = 'Saisis ton mot de passe.'; render(); return; }
     S.aBusy = true; S.aErr = null; S.aWrong = false; S.aForgot = false; render();
     var p; try { p = D.connecter(email, pw); } catch (e) { p = Promise.reject(e); }
-    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aShow = false; resetQ(); onChange(); }, function (e) {
+    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aShow = false; resetQ(); onChange(); afterAuth(); }, function (e) {
       if (!e || e.code !== 'identifiants') { S.aBusy = false; S.aErr = authErr(e); render(); return; }
       Promise.resolve(CL.verifierCompte(email)).then(function (existe) {
         S.aBusy = false;
@@ -266,7 +270,7 @@
     if (pw !== S.aPass2) { S.aErr = AUTH_ERR.confirme; render(); return; }
     S.aBusy = true; S.aErr = null; render();
     var p; try { p = D.inscrire({ email: email, password: pw, prenom: prenom }); } catch (e) { p = Promise.reject(e); }
-    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aStep = 1; S.aShow = false; resetQ(); onChange(); }, function (e) {
+    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aStep = 1; S.aShow = false; resetQ(); onChange(); afterAuth(); }, function (e) {
       S.aBusy = false; S.aErr = authErr(e);
       if (e && e.code === 'deja_inscrit') { S.aStep = 1; S.aWrong = true; }
       render();
@@ -351,10 +355,127 @@
     var c = cp(), d = ds();
     if (!D) return null;
     if (c.etat === 'chargement') return viewLoading();
-    if (c.etat !== 'connecte') return viewAuth();
+    if (c.etat !== 'connecte') return (c.etat === 'deconnecte' && S.dScreen === 'demo') ? viewDemo() : viewAuth();
     if (d.importLocal) return viewImport();
     if (d.besoinQuestionnaire) return viewQuestionnaire();
     return null;
+  }
+
+  /* ---------- démo sans compte ---------- */
+  var DEMO_KEY = 'flair:demo', dIdx = null;
+  function demoLoad() {
+    if (S.demo) return S.demo;
+    var o = null; try { o = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch (e) { }
+    var ok = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : []; };
+    S.demo = { picks: ok(o && o.picks), aVoir: ok(o && o.aVoir) };
+    if (S.demo.picks.length >= 3) S.dScrolled = true;
+    return S.demo;
+  }
+  function demoSave() { try { localStorage.setItem(DEMO_KEY, JSON.stringify(S.demo)); } catch (e) { } }
+  function demoPicks() { return demoLoad().picks; }
+  function dPool() {
+    if (dIdx) return dIdx;
+    var pool = F.demoPool ? F.demoPool() : [], by = {}, list = pool.map(function (t) {
+      by[t.id] = t;
+      return { t: t, a: E.norm(t.titre), b: E.norm(t.original || ''), w: (t.votes || 0) + (t.notoriete || 0) * 1e5 };
+    });
+    dIdx = { pool: pool, by: by, list: list };
+    return dIdx;
+  }
+  function dTitle(id) { var x = dPool(); return x.by[id] || (F.libraryTitle && F.libraryTitle(id)) || null; }
+  function demoCompute() {
+    var d = demoLoad(), picks = d.picks.map(dTitle).filter(Boolean);
+    if (picks.length < 3 || !E) { S.dm = null; S.dItems = []; return; }
+    var r = E.demo(picks, dPool().pool, { n: 12 });
+    S.dm = r.model; S.dItems = r.items;
+    r.items.forEach(function (x) { S.extra[x.t.id] = x.t; });
+  }
+  var HEART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 2.9 4.5 6.5 4.5c2.1 0 3.7 1.1 5.5 3.1 1.8-2 3.4-3.1 5.5-3.1 3.6 0 5.6 3.7 4.1 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+  function dTileH(t) {
+    var on = demoLoad().picks.indexOf(t.id) >= 0;
+    return '<button class="dtile" type="button" data-act="dpick" data-id="' + esc(t.id) + '" aria-pressed="' + on + '" aria-label="J’adore : ' + esc(t.titre) + '"><span class="dp">' + poster(t) + '<span class="dheart" aria-hidden="true">' + HEART + '</span></span><span class="dtt">' + esc(t.titre) + '</span></button>';
+  }
+  function dCard(x) {
+    var t = x.t, p = x.p, voir = demoLoad().aVoir.indexOf(t.id) >= 0;
+    return '<div role="listitem"><article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + (voir ? '<span class="tags"><span class="tag">À voir</span></span>' : '') + predRing(p) + '</div>' +
+      '<div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) +
+      '<div class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '">' + pct(p.pLove) + " de chances d'adorer</div><p class=\"cr dx\">" + esc(E.explain(p, t)) + '</p></div></article></div>';
+  }
+  function dResultsH() {
+    if (demoLoad().picks.length < 3 || !S.dItems.length) return '';
+    return '<h2 id="d-rh">Pour toi, d’après tes coups de cœur</h2><p class="muted small" style="margin:0 0 8px">Calculé sur ton téléphone, en une fraction de seconde. Plus tu en touches, plus c’est juste.</p><div class="track dtrack" role="list" aria-label="Recommandations">' + S.dItems.map(dCard).join('') + '</div>';
+  }
+  function dProgH() {
+    var n = demoLoad().picks.length;
+    return n >= 3 ? '<b>' + n + ' coups de cœur</b> · touches-en d’autres pour affiner' : '<b>' + n + ' / 3</b> coups de cœur';
+  }
+  function dChipsH() {
+    return demoLoad().picks.map(function (id) { var t = dTitle(id); return t ? '<button class="chip dchip" type="button" data-act="dunpick" data-id="' + esc(id) + '" aria-label="Retirer : ' + esc(t.titre) + '">' + esc(t.titre) + ' <span aria-hidden="true">✕</span></button>' : ''; }).join('');
+  }
+  function dBarH() {
+    if (demoLoad().picks.length < 3) return '';
+    return '<div class="dcta"><div class="dct"><b>Garde tes recommandations</b><span>Tes coups de cœur seront gardés.</span></div><button class="btn btn-p" type="button" data-act="dsignup">Créer mon compte · 20 s</button></div>';
+  }
+  function dSearchH() {
+    var q = E.norm(S.dQ || '');
+    if (q.length < 1) return '';
+    var res = dPool().list.filter(function (x) { return x.a.indexOf(q) >= 0 || x.b.indexOf(q) >= 0; });
+    res.sort(function (a, b) { var sa = (a.a.indexOf(q) === 0 || a.b.indexOf(q) === 0) ? 1 : 0, sb = (b.a.indexOf(q) === 0 || b.b.indexOf(q) === 0) ? 1 : 0; return sb - sa || b.w - a.w; });
+    res = res.slice(0, 12);
+    if (!res.length) return '<p class="muted small" role="status">Aucun titre trouvé dans la démo. Avec un compte, tu cherches dans tout le catalogue.</p>';
+    return '<div class="dgrid dsr" role="group" aria-label="Résultats de la recherche">' + res.map(function (x) { return dTileH(x.t); }).join('') + '</div>';
+  }
+  function viewDemo() {
+    demoLoad(); demoCompute();
+    var tiles = (F.ONBOARD || []).map(function (id) { var t = dTitle(id); return t ? dTileH(t) : ''; }).join('');
+    return '<div class="demo"><section aria-labelledby="d-h"><h1 id="d-h">Touche 3 titres que tu adores.</h1><p class="lead">Flair te dit aussitôt ce que tu vas aimer, et pourquoi. Sans compte.</p>' +
+      '<div class="field dsearch"><label class="sr" for="d-q">Chercher un titre</label><input type="search" id="d-q" value="' + esc(S.dQ) + '" placeholder="Chercher un titre : Lupin, Dark…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>' +
+      '<div id="d-sres" aria-live="polite">' + dSearchH() + '</div>' +
+      '<div class="dprog" id="d-prog" role="status" aria-live="polite">' + dProgH() + '</div><div class="dchips" id="d-chips">' + dChipsH() + '</div>' +
+      '<div class="dgrid" id="d-grid">' + tiles + '</div></section>' +
+      '<section class="dres" id="d-results" aria-labelledby="d-rh" tabindex="-1">' + dResultsH() + '</section>' +
+      '<div id="d-bar">' + dBarH() + '</div></div>';
+  }
+  function dSync(fromPick) {
+    var d = demoLoad();
+    Array.prototype.forEach.call($view.querySelectorAll('[data-act="dpick"]'), function (b) { b.setAttribute('aria-pressed', d.picks.indexOf(b.getAttribute('data-id')) >= 0 ? 'true' : 'false'); });
+    var set = function (id, h) { var n = document.getElementById(id); if (n) n.innerHTML = h; };
+    set('d-prog', dProgH()); set('d-chips', dChipsH()); set('d-results', dResultsH()); set('d-bar', dBarH());
+    if (fromPick && d.picks.length >= 3 && !S.dScrolled) {
+      S.dScrolled = true;
+      var r = document.getElementById('d-results');
+      if (r) { var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; requestAnimationFrame(function () { r.scrollIntoView({ behavior: rm ? 'auto' : 'smooth', block: 'start' }); }); }
+    }
+  }
+  function dToggle(id) {
+    var d = demoLoad(), i = d.picks.indexOf(id);
+    if (i >= 0) d.picks.splice(i, 1); else if (d.picks.length < 30) d.picks.push(id); else return;
+    demoSave(); demoCompute(); dSync(true);
+  }
+  function dToAuth() {
+    if (S.sheetId) closeSheet();
+    S.dScreen = 'auth'; S.aStep = 1; S.aErr = null; S.aWrong = false; S.aForgot = false;
+    render(); window.scrollTo(0, 0);
+    var f = document.getElementById('a-email'); if (f) f.focus({ preventScroll: true });
+  }
+  function demoActs(t) {
+    var voir = demoLoad().aVoir.indexOf(t.id) >= 0;
+    return '<div class="blk dact"><h3>Ce titre te tente ?</h3><button class="btn btn-p" type="button" data-act="dsignup">Crée ton compte pour noter ce titre et le garder</button>' +
+      '<div class="acts3" style="margin-top:10px"><button class="chip" type="button" data-act="dvoir" data-id="' + esc(t.id) + '" aria-pressed="' + voir + '">À voir</button></div><p class="fnote" style="margin-top:8px">Sans compte, ton choix reste sur cet appareil.</p></div>';
+  }
+  function affineCard() {
+    var q = ds().profil && ds().profil.questionnaire;
+    if (!q || q.type !== 'demo' || S.affineOff) return '';
+    try { if (localStorage.getItem('flair:demo:affine:ferme') === '1') return ''; } catch (e) { }
+    return '<section class="panel daffine" aria-labelledby="af-h"><div class="grow"><h2 id="af-h">Affine ton profil en 1 minute</h2><p class="muted small" style="margin:0">Quelques questions de plus, et tes recommandations deviennent encore plus justes.</p></div><div class="dac"><button class="btn btn-p btn-s" type="button" data-act="redo">Affiner</button><button class="dx2" type="button" data-act="noaffine" aria-label="Fermer ce message">✕</button></div></section>';
+  }
+  function afterAuth() {
+    var d = ds();
+    if (!d.demoDone) return;
+    d.demoDone = 0; S.dScreen = 'demo'; S.demo = null; S.sig = null;
+    try { refreshModel(); } catch (e) { if (window.console) console.error(e); }
+    if (location.hash !== '#pour-toi') location.hash = '#pour-toi'; else route();
+    render(); discover();
   }
 
   function posterThumb(r) {
@@ -390,7 +511,7 @@
   }
   function viewPourToi() {
     var st = settings(), h = head('Pour toi', 'Chaque titre porte la note que Flair prévoit. Le badge « Sûr à 95 % » marque ceux où il ne se trompe presque jamais.');
-    h += installBanner();
+    h += installBanner() + affineCard();
     if (S.err.discover) h += banner(S.err.discover, 'discover');
     h += loader('link');
     h += '<div class="chips" role="group" aria-label="Type de titre">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="type" data-v="' + x[0] + '" aria-pressed="' + (S.type === x[0]) + '">' + x[1] + '</button>'; }).join('') +
@@ -939,6 +1060,7 @@
     if (t.vote > 0) h += '<p class="muted small">Note publique TMDB ' + fr1(t.vote) + (t.votes ? ' (' + String(Math.round(t.votes)).replace(/\B(?=(\d{3})+$)/g, '\u202f') + ' votes)' : '') + ', affichée pour info : Flair ne s’en sert pas pour classer.</p>';
     if (t.kw && t.kw.length) h += '<div class="blk"><h3>Mots-clés TMDB</h3><div class="chips" style="gap:6px">' + t.kw.slice(0, 8).map(function (k) { return '<span class="pill">' + esc(k) + '</span>'; }).join('') + '</div></div>';
     /* actions */
+    if (demoOn()) return h + demoActs(t) + '</div></div>';
     var vu = t.statut === 'vu';
     h += '<div class="blk"><h3>Ma note</h3><div class="acts4" role="group" aria-label="Classe">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '" aria-pressed="' + (vu && t.etoiles === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<div class="lbl">Note fine sur 10</div><div class="notes" role="group" aria-label="Note fine">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button class="cls" type="button" data-act="note" data-id="' + id + '" data-v="' + n + '" aria-pressed="' + (vu && t.note === n) + '">' + n + '</button>'; }).join('') + '</div>' +
@@ -987,7 +1109,8 @@
     try {
       var html, gate = accountGate();
       document.body.classList.toggle('bare', gate != null);
-      if (gate != null) { $view.innerHTML = gate; if (!$root.hidden) closeSheet(); return afterRender(fk, sy, rails); }
+      var aux = document.getElementById('top-aux'); if (aux) aux.innerHTML = (gate != null && cp().etat === 'deconnecte' && S.dScreen === 'demo') ? '<button class="linkbtn" type="button" data-act="dlogin">Déjà un compte ? Me connecter</button>' : '';
+      if (gate != null) { $view.innerHTML = gate; if (!$root.hidden && !(demoOn() && S.dScreen === 'demo')) closeSheet(); return afterRender(fk, sy, rails); }
       checkAdmin(); visite();
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
       else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
@@ -1092,6 +1215,11 @@
       case 'eye': S.aShow = !S.aShow; render(); break;
       case 'notme': S.aStep = 1; S.aErr = null; S.aPass2 = ''; render(); break;
       case 'gotoavis': S.avisPage = S.route; S.focusAvis = true; if (S.route !== 'profil') location.hash = '#profil'; else render(); break;
+      case 'dpick': case 'dunpick': dToggle(id); break;
+      case 'dvoir': { var dv = demoLoad(), di = dv.aVoir.indexOf(id); if (di >= 0) dv.aVoir.splice(di, 1); else dv.aVoir.push(id); demoSave(); renderSheet(); dSync(false); break; }
+      case 'dsignup': case 'dlogin': dToAuth(); break;
+      case 'dback': S.dScreen = 'demo'; S.aErr = null; render(); window.scrollTo(0, 0); break;
+      case 'noaffine': try { localStorage.setItem('flair:demo:affine:ferme', '1'); } catch (e) { } S.affineOff = true; render(); break;
       case 'install': doInstall(); break;
       case 'noinstall': try { localStorage.setItem('flair:install:ferme', '1'); } catch (e) { } S.installOff = true; render(); break;
       case 'freco': S.fReco = S.fReco === +v ? null : +v; render(); break;
@@ -1208,6 +1336,7 @@
   });
   document.addEventListener('input', function (e) {
     var b = e.target.getAttribute && e.target.getAttribute('data-bind'); if (b) S[b] = e.target.value;
+    if (e.target.id === 'd-q') { S.dQ = e.target.value; var sr = document.getElementById('d-sres'); if (sr) sr.innerHTML = dSearchH(); }
     if (b === 'delText') { var db = document.querySelector('form[data-form=del] button[type=submit]'); if (db) db.disabled = S.delText !== 'SUPPRIMER' || S.delBusy; }
   });
   document.addEventListener('submit', function (e) {

@@ -269,7 +269,7 @@
     return {
       m: m, sd: sd, epi: epi, bayes: mb, knn: kn.m, support: kn.support,
       pLove: 1 - Phi((LOVE - m) / sd), pHate: Phi((LIKE - m) / sd), pLike: 1 - Phi((LIKE - m) / sd),
-      saga: saga, collectif: collectif,
+      saga: saga, collectif: collectif, partage: partage(model, t, kn.near),
       sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE, sureNo: dom && Phi((LIKE - m) / sd) >= SURE, domaine: dom, hors: hors,
       stars: starsFromNote(m), classe: classLabel(m), cap: cap, trap: trap, motor: hasMotor(t),
       contrib: contrib.slice(0, 6), near: kn.near.filter(function (n) { return n.y >= LOVE; }).slice(0, 3), nearAll: kn.near,
@@ -277,13 +277,24 @@
     };
   }
 
+  /* Ce que le titre partage avec le titre noté le plus proche (pour une explication concrète, même avec très peu de notes). */
+  function partage(model, t, near) {
+    if (!near || !near.length) return [];
+    var r = model.rows.filter(function (x) { return x.t.id === near[0].id; })[0]; if (!r) return [];
+    var keys = ['eni', 'ruse', 'emp', 'com', 'ado', 'ryt', 'real'].filter(function (k) { return tv(t, k) >= 2 && tv(r.t, k) >= 2; });
+    if (!keys.length && tv(t, 'fin') >= 2 && tv(r.t, 'fin') >= 2) keys = ['fin']; // « histoire bouclée » seulement à défaut d'un vrai point commun
+    return keys.slice(0, 2).map(function (k) { return PHR[k]; });
+  }
   /* Phrase courte : pourquoi ce titre. */
   var PHR = { eni: 'une énigme au centre', ruse: 'un personnage qui gagne par la ruse', emp: 'une emprise qui se resserre', com: 'une comédie chaleureuse',
     ado: 'du surnaturel adolescent', ryt: 'un retournement par épisode', fin: 'une histoire bouclée', real: 'une enquête à retournement' };
   function explain(p, t) {
     var pos = p.contrib.filter(function (c) { return c.v > 0 && c.present && PHR[c.k]; }).slice(0, 2).map(function (c) { return PHR[c.k]; });
-    var near = p.near.slice(0, 2).map(function (n) { return n.titre; });
-    var s = pos.length ? pos.join(' et ') : (p.m >= LIKE ? 'proche de ce que tu notes haut' : 'peu de points communs avec ce que tu aimes');
+    var parPartage = false;
+    if (!pos.length && p.partage && p.partage.length) { pos = p.partage; parPartage = true; }
+    // Un point commun précis ne vaut que pour le titre qui le partage : on ne cite alors que lui.
+    var near = (parPartage && p.nearAll && p.nearAll[0] ? [p.nearAll[0]] : p.near.slice(0, 2)).map(function (n) { return n.titre; });
+    var s = pos.length ? pos.join(' et ') : (p.m >= LIKE ? 'proche de tes coups de cœur' : 'peu de points communs avec ce que tu aimes');
     s = s.charAt(0).toUpperCase() + s.slice(1);
     if (near.length) s += ', comme ' + near.join(' et ');
     if (p.saga) s = 'Même saga que ' + p.saga.n + (p.saga.n > 1 ? ' titres que tu as notés (' : ' titre que tu as noté (') + (p.saga.nom || 'collection') + '). ' + s;
@@ -446,6 +457,19 @@
     out.serie = q && q.format === 'series' ? 0.5 : q && q.format === 'films' ? -0.5 : 0; out._s.serie = 0.8;
     return out;
   }
+  /* Démo sans compte : 3 titres adorés suffisent. Tout est calculé dans le téléphone, à partir de la bibliothèque
+     et du catalogue déjà étiquetés par Claude (affiches, résumés et plateformes inclus) : aucun appel réseau.
+     Avec si peu de notes, les voisins (ressemblance d'ADN et de genres avec tes choix) pèsent autant que la régression,
+     et la moyenne de référence est celle d'un spectateur type (6,5), pas celle de tes trois coups de cœur. */
+  function demo(picks, pool, opts) {
+    opts = opts || {};
+    var rated = picks.map(function (t) { return Object.assign({}, t, { statut: 'vu', etoiles: 4, note: null }); });
+    var model = train(rated, 0.5, priorsFromQuestionnaire({ reponses: {} }));
+    model.mean = 6.5;
+    var ids = {}; picks.forEach(function (t) { ids[t.id] = 1; if (t.tmdb) ids[cleOf(t)] = 1; });
+    var cands = pool.filter(function (t) { return !ids[t.id] && !ids[cleOf(t)] && (t.votes == null || t.votes >= 300); });
+    return { model: model, items: rank(model, cands, { n: opts.n || 12, explore: false, lambda: 0.7, toutAcces: true }) };
+  }
   function snapshot(p) { return { m: Math.round(p.m * 10) / 10, sd: Math.round(p.sd * 100) / 100, sure: !!p.sure, at: Date.now() }; } // sure : pour mesurer la fiabilité réelle du mode « Sûr à 95 % »
 
   F.engine = {
@@ -455,6 +479,6 @@
     train: train, evaluate: evaluate, predict: predict, explain: explain, rank: rank, rows: rows,
     queue: queue, infoGain: infoGain, planner: planner, hours: hours, weights: weights,
     traitStats: traitStats, honesty: honesty, snapshot: snapshot, priorsFromQuestionnaire: priorsFromQuestionnaire,
-    setCollectif: setCollectif, cleOf: cleOf, exportModele: exportModele, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
+    setCollectif: setCollectif, cleOf: cleOf, exportModele: exportModele, demo: demo, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
   };
 })();

@@ -395,6 +395,56 @@ body.bare{padding-bottom:0}
   .stack td.act::before{display:none}
 }
 @media (min-width:861px){.adm{display:block;overflow-x:auto}}
+
+/* démo sans compte */
+.top-aux:empty{display:none}
+.top-aux .linkbtn{color:var(--tx);font-weight:600;text-align:right;line-height:1.2;padding:4px 0;text-decoration-color:var(--mu)}
+body.bare .top .wrap{gap:12px}
+.demo{max-width:1000px;margin:0 auto}
+.demo h1{font-size:clamp(30px,8.6vw,48px);text-wrap:balance}
+.dsearch{margin:0 0 14px}
+.dsearch input{font-size:16px}
+.dgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (min-width:560px){.dgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:860px){.dgrid{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}}
+.dgrid.dsr{margin:0 0 18px;padding:12px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r)}
+.dtile{display:grid;gap:6px;align-content:start;background:none;border:2px solid transparent;border-radius:12px;padding:3px;text-align:left;min-width:0;min-height:44px;color:var(--tx);transition:border-color .15s,transform .15s}
+.dtile:active{transform:scale(.97)}
+.dtile .dp{position:relative;display:block}
+.dtile .dtt{font-size:12.5px;font-weight:700;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;min-height:2.5em;padding:0 2px}
+.dheart{position:absolute;right:6px;top:6px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(14,14,17,.7);border:1px solid rgba(255,255,255,.25);color:#fff}
+.dheart svg{fill:none;stroke:currentColor;stroke-width:2}
+.dtile[aria-pressed="true"]{border-color:var(--ac)}
+.dtile[aria-pressed="true"] .dheart{background:var(--ac);border-color:var(--ac);color:var(--ac-d)}
+.dtile[aria-pressed="true"] .dheart svg{fill:currentColor}
+.dtile[aria-pressed="true"] .poster{box-shadow:0 0 0 1px var(--ac),0 8px 24px rgba(255,79,94,.35)}
+.dprog{margin:14px 0 8px;font-size:15px;color:var(--mu);min-height:24px}
+.dprog b{color:var(--tx)}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.dchips:empty{display:none}
+.dchip{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.dres{margin-top:28px;scroll-margin-top:72px;outline:none;padding-bottom:8px}
+.dres:empty{display:none}
+.dres h2{font-size:26px;margin-bottom:4px}
+.dres .card .cr.dx{-webkit-line-clamp:5}
+@media (min-width:760px){
+  .dtrack{flex-wrap:wrap;overflow:visible;margin:0;padding:4px 0 14px;gap:22px 16px}
+  .dtrack>[role=listitem]{width:calc((100% - 48px) / 4);min-width:0}
+  .dres .card{width:100%}
+}
+@media (min-width:1000px){.dtrack>[role=listitem]{width:calc((100% - 80px) / 6)}}
+.dcta{position:sticky;bottom:0;z-index:10;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:rgba(14,14,17,.97);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));margin:16px -16px -56px;box-shadow:0 -10px 30px rgba(0,0,0,.45);animation:rise .25s ease}
+.dcta .dct{flex:1;min-width:150px;display:grid;font-size:13px;color:var(--mu);line-height:1.3}
+.dcta .dct b{color:var(--tx);font-size:15px}
+.dcta .btn{flex:none}
+@media (max-width:420px){.dcta .btn{width:100%}}
+.dback{padding:0;margin:-8px 0 4px;text-decoration:none;color:var(--mu)}
+.dnote{background:var(--s1);border:1px solid rgba(76,214,138,.4);border-radius:12px;padding:10px 14px;margin:0 0 16px;color:var(--tx)}
+.daffine{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 16px}
+.daffine h2{font-size:20px;margin:0 0 2px}
+.daffine .grow{flex:1;min-width:200px}
+.dac{display:flex;gap:6px;align-items:center}
+.dx2{min-width:44px;min-height:44px;background:none;border:0;color:var(--mu);font-weight:700}
 </style>
 </head>
 <body>
@@ -409,6 +459,7 @@ body.bare{padding-bottom:0}
       <a href="#liste" data-route="liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4z"/></svg><span>Ma liste</span></a>
       <a href="#profil" data-route="profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg><span>Profil</span></a>
     </nav>
+    <div id="top-aux" class="top-aux"></div>
   </div>
 </header>
 <main id="view" class="wrap" tabindex="-1" aria-live="off"><p class="muted">Chargement de Flair…</p></main>
