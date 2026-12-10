@@ -11,7 +11,7 @@
   var LS_T = 'flair:v1:titres', LS_R = 'flair:v1:reglages';   // ancienne version (import seulement)
   var STATUTS = ['vu', 'abandon', 'a_voir', 'refuse', 'passe', 'candidat', 'retire'];
   var DAY = 86400000;
-  var DEFAULTS = { plateformes: [], strict: true, toutAcces: true };
+  var DEFAULTS = { plateformes: [], strict: true, toutAcces: true, epoque: 2010 };
 
   var state = {
     dbState: 'off', sampleState: 'off', titles: [], settings: Object.assign({}, DEFAULTS), busy: null,
@@ -473,8 +473,11 @@
   }
   function candKey(c) { return c.tmdb.media + ':' + c.tmdb.id; }
   function releasedOrUnknown(c) { return !c.sortie || c.sortie <= iso(Date.now()); }
+  function minYear() { var e = state.settings && state.settings.epoque; return e == null ? 2010 : +e || 0; }
+  function depuis(m, p) { var y = minYear(); if (y) p[m === 'tv' ? 'first_air_date.gte' : 'primary_release_date.gte'] = y + '-01-01'; return p; }
   function acceptable(c) {
     if (!c || !c.tmdb || !c.annee) return false;
+    if (minYear() && +c.annee < minYear()) return false;   // époque choisie dans Profil (contemporain par défaut)
     if (F.traits.excluded(c.genreIds || [])) return false;
     return !findKnown(c);
   }
@@ -494,7 +497,7 @@
     });
     function kwDiscover(m, key, ids) {
       var p = { 'vote_count.gte': 150, sort_by: 'vote_average.desc', with_keywords: ids.join('|'), without_genres: NO_GENRES[m], watch_region: 'FR' };
-      return TM().discover(m, p, opt());
+      return TM().discover(m, depuis(m, p), opt());
     }
     function engineJob(key, m) {
       return { kind: 'pool', run: function () {
@@ -513,7 +516,7 @@
         return TM().keywordIds(['satire', 'parody'], opt()).then(function (ids) {
           var p = { with_genres: 35, 'vote_count.gte': 150, sort_by: 'vote_average.desc', without_genres: NO_GENRES[m], watch_region: 'FR' };
           if (ids.length) p.without_keywords = ids.join(',');
-          return TM().discover(m, p, opt());
+          return TM().discover(m, depuis(m, p), opt());
         });
       } };
     }
@@ -613,8 +616,8 @@
     var page = 1 + Math.floor(Math.random() * 3);
     // Repli seulement si la bibliothèque est épuisée : titres populaires, ADN déduit des mots-clés.
     var jobs = lib.length >= n + 4 ? [] : [
-      function () { return TM().discover('movie', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 3000, without_genres: NO_GENRES.movie, page: page }, o); },
-      function () { return TM().discover('tv', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 1500, without_genres: NO_GENRES.tv, page: page }, o); }
+      function () { return TM().discover('movie', depuis('movie', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 3000, without_genres: NO_GENRES.movie, page: page }), o); },
+      function () { return TM().discover('tv', depuis('tv', { sort_by: 'vote_count.desc', 'vote_average.gte': 7, 'vote_count.gte': 1500, without_genres: NO_GENRES.tv, page: page }), o); }
     ];
     function add(list) { list.forEach(function (c) { if (!byKey[candKey(c)]) byKey[candKey(c)] = c; }); }
     return Promise.all(jobs.map(function (j) { return j().then(function (l) { tick(ctl); add(l); }, function (e) { if (e && (e.code === 'non_connecte' || e.code === 'abort')) throw e; tick(ctl); }); })).then(function () {

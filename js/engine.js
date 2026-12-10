@@ -311,9 +311,9 @@
   function rank(model, titles, opts) {
     opts = opts || {};
     var n = opts.n || 30, lambda = opts.lambda == null ? 0.75 : opts.lambda, strict = opts.strict !== false;
-    var pool = titles.map(function (t) { return { t: t, p: predict(model, t), it: item(t) }; });
+    var pool = titles.filter(function (t) { return epoqueOk(t, opts.minYear); }).map(function (t) { return { t: t, p: predict(model, t), it: item(t) }; });
     if (strict) pool = pool.filter(function (x) { return !x.p.trap || x.p.m >= 7.5; });
-    pool.forEach(function (x) { x.score = x.p.m + 0.8 * x.p.pLove - 0.6 * x.p.pHate + 0.5 * (+x.t.cf || 0) - (!opts.toutAcces && x.t.tmdb && !(x.t.plateformes || []).length ? 0.6 : 0); }); // indisponible en abonnement en France : pénalité ; cf : signal collectif TMDB (« ceux qui ont aimé X ont aimé Y »), de 0 à 1
+    pool.forEach(function (x) { x.score = x.p.m + 0.8 * x.p.pLove - 0.6 * x.p.pHate + 0.5 * (+x.t.cf || 0) + (opts.minYear ? 0.4 * recence(x.t) : 0) - (!opts.toutAcces && x.t.tmdb && !(x.t.plateformes || []).length ? 0.6 : 0); }); // indisponible en abonnement en France : pénalité ; cf : signal collectif TMDB (« ceux qui ont aimé X ont aimé Y »), de 0 à 1
     var out = [], r = rng(hash(new Date().toDateString() + (opts.seed || '')));
     while (out.length < n && pool.length) {
       var pick = -1;
@@ -347,18 +347,21 @@
     { id: 'soir', titre: 'Ce soir, un film', sous: 'Moins de 2 h 15.', f: function (t) { return t.type === 'film' && (!t.duree || t.duree <= 135); } },
     { id: 'pieges', titre: 'Pièges à éviter', sous: 'Connus, bien vus ailleurs, mais pas pour toi.' }
   ];
+  /* Époque : année minimale de sortie (réglage « epoque »). Un titre sans année passe. */
+  function epoqueOk(t, min) { return !min || !t || !t.annee || +t.annee >= min; }
+  function recence(t) { var a = +t.annee; if (!a) return 0.5; return clamp((a - 2008) / (new Date().getFullYear() - 2008), 0, 1); }
   function isRecent(t) { if (!t.sortie) return false; var d = Date.parse(t.sortie); return isFinite(d) && Date.now() - d < 150 * 864e5 && d <= Date.now() + 30 * 864e5; }
   function isOpen(t) { return t.statut === 'candidat' || t.statut === 'a_voir'; }
   function rows(model, titles, opts) {
     opts = opts || {};
-    var pool = titles.filter(isOpen);
+    var pool = titles.filter(function (t) { return isOpen(t) && epoqueOk(t, opts.minYear); });
     if (opts.type) pool = pool.filter(function (t) { return t.type === opts.type; });
     if (opts.platforms && opts.platforms.length) pool = pool.filter(function (t) { return (t.plateformes || []).some(function (p) { return opts.platforms.indexOf(p) >= 0; }); });
     var scored = pool.map(function (t) { return { t: t, p: predict(model, t) }; });
     return ROWS.map(function (R) {
       var items;
-      if (R.id === 'sur') items = rank(model, scored.filter(function (x) { return x.p.sure && !x.p.trap; }).map(function (x) { return x.t; }), { n: 15, explore: false, lambda: 0.6, toutAcces: opts.toutAcces }); // diversifié : pas dix séries du même filon
-      else if (R.id === 'chances') items = rank(model, pool.filter(function (t) { return !predict(model, t).sure; }), { n: 15, seed: opts.seed, toutAcces: opts.toutAcces });
+      if (R.id === 'sur') items = rank(model, scored.filter(function (x) { return x.p.sure && !x.p.trap; }).map(function (x) { return x.t; }), { n: 15, explore: false, lambda: 0.6, toutAcces: opts.toutAcces, minYear: opts.minYear }); // diversifié : pas dix séries du même filon
+      else if (R.id === 'chances') items = rank(model, pool.filter(function (t) { return !predict(model, t).sure; }), { n: 15, seed: opts.seed, toutAcces: opts.toutAcces, minYear: opts.minYear });
       else if (R.id === 'pieges') items = scored.filter(function (x) { return x.p.m < LIKE && (x.t.notoriete || 0) >= 2; }).sort(function (a, b) { return a.p.m - b.p.m; });
       else items = scored.filter(function (x) { return R.f(x.t) && !x.p.trap; }).sort(function (a, b) { return b.p.m - a.p.m; });
       return { id: R.id, titre: R.titre, sous: R.sous, items: items.slice(0, 15) };
@@ -367,8 +370,8 @@
 
   /* File « Noter » : les titres connus dont ta note apprendrait le plus au modèle (apprentissage actif). */
   function infoGain(model, t) { var x = feats(t); return quad(model.S, x) * (0.4 + 0.2 * (t.notoriete || 1)); }
-  function queue(model, titles, n) {
-    return titles.filter(function (t) { return t.statut === 'candidat'; })
+  function queue(model, titles, n, minYear) {
+    return titles.filter(function (t) { return t.statut === 'candidat' && epoqueOk(t, minYear); })
       .map(function (t) { return { t: t, g: infoGain(model, t) }; })
       .sort(function (a, b) { return b.g - a.g; }).slice(0, n || 12).map(function (x) { return x.t; });
   }
@@ -468,8 +471,9 @@
     model.mean = 6.5;
     var ids = {}; picks.forEach(function (t) { ids[t.id] = 1; if (t.tmdb) ids[cleOf(t)] = 1; });
     var cands = pool.filter(function (t) { return !ids[t.id] && !ids[cleOf(t)] && (t.votes == null || t.votes >= 300); });
-    return { model: model, items: rank(model, cands, { n: opts.n || 12, explore: false, lambda: 0.7, toutAcces: true }) };
+    return { model: model, items: rank(model, cands, { n: opts.n || 12, explore: false, lambda: 0.7, toutAcces: true, minYear: opts.minYear == null ? EPOQUE_DEFAUT : opts.minYear }) };
   }
+  var EPOQUE_DEFAUT = 2010;
   function snapshot(p) { return { m: Math.round(p.m * 10) / 10, sd: Math.round(p.sd * 100) / 100, sure: !!p.sure, at: Date.now() }; } // sure : pour mesurer la fiabilité réelle du mode « Sûr à 95 % »
 
   F.engine = {
@@ -479,6 +483,6 @@
     train: train, evaluate: evaluate, predict: predict, explain: explain, rank: rank, rows: rows,
     queue: queue, infoGain: infoGain, planner: planner, hours: hours, weights: weights,
     traitStats: traitStats, honesty: honesty, snapshot: snapshot, priorsFromQuestionnaire: priorsFromQuestionnaire,
-    setCollectif: setCollectif, cleOf: cleOf, exportModele: exportModele, demo: demo, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
+    setCollectif: setCollectif, cleOf: cleOf, exportModele: exportModele, demo: demo, epoqueOk: epoqueOk, EPOQUE_DEFAUT: EPOQUE_DEFAUT, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
   };
 })();

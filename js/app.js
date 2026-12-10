@@ -29,7 +29,7 @@
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ds() { return (D && D.state) || FALLBACK; }
   function titles() { return (ds().titles || []).filter(function (t) { return t && t.statut !== 'retire'; }); }
-  function settings() { var s = ds().settings || {}; return { plateformes: s.plateformes || [], strict: s.strict !== false }; }
+  function settings() { var s = ds().settings || {}; return { plateformes: s.plateformes || [], strict: s.strict !== false, toutAcces: s.toutAcces, epoque: s.epoque == null ? E.EPOQUE_DEFAUT : +s.epoque || 0 }; }
   function byId(id) { var a = titles(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function find(id) { return byId(id) || S.extra[id] || null; }
   function fr1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
@@ -494,13 +494,13 @@
       '<div><a class="btn btn-s" href="#liste" data-act="goplan">Voir le détail dans Ma liste</a></div></section>';
   }
   function homeRows() {
-    var st = settings(), opts = { type: S.type === 'tout' ? undefined : S.type, platforms: S.mine ? st.plateformes : null, toutAcces: st.toutAcces !== false };
+    var st = settings(), opts = { type: S.type === 'tout' ? undefined : S.type, platforms: S.mine ? st.plateformes : null, toutAcces: st.toutAcces !== false, minYear: st.epoque };
     var rows = E.rows(S.model, titles(), opts);
     if (!st.strict) {
       var pool = titles().filter(function (t) { return t.statut === 'candidat' || t.statut === 'a_voir'; });
       if (opts.type) pool = pool.filter(function (t) { return t.type === opts.type; });
       if (opts.platforms && opts.platforms.length) pool = pool.filter(function (t) { return (t.plateformes || []).some(function (p) { return opts.platforms.indexOf(p) >= 0; }); });
-      var items = E.rank(S.model, pool, { n: 15, strict: false, toutAcces: st.toutAcces !== false });
+      var items = E.rank(S.model, pool, { n: 15, strict: false, toutAcces: st.toutAcces !== false, minYear: st.epoque });
       rows = rows.filter(function (r) { return r.id !== 'chances'; });
       if (items.length) rows.unshift({ id: 'chances', titre: 'Tes meilleures chances', sous: 'Grille souple : les pièges connus ne sont pas écartés.', items: items });
     }
@@ -535,7 +535,7 @@
   /* ---------- Noter ---------- */
   function viewNoter() {
     var ev = S.ev, all = titles(), cand = all.filter(function (t) { return t.statut === 'candidat'; });
-    var first = cand.filter(function (t) { return t.aNoter; }), q = E.queue(S.model, all, 12), seen = {}, list = [];
+    var ep = settings().epoque, first = cand.filter(function (t) { return t.aNoter && E.epoqueOk(t, ep); }), q = E.queue(S.model, all, 12, ep), seen = {}, list = [];
     first.concat(q).forEach(function (t) { if (!seen[t.id] && list.length < 12) { seen[t.id] = 1; list.push(t); } });
     var b = busy();
     var h = head('Noter', 'Note ce que tu as déjà vu : ce sont les titres dont ta note apprend le plus au modèle.');
@@ -655,6 +655,7 @@
     var plats = F.PLATFORMS || [];
     h += '<section class="sec set" aria-labelledby="set-h"><h2 id="set-h">Réglages</h2>' +
       '<div><h3>Mes plateformes</h3><div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div></div>' +
+      '<div><h3>Époque des recommandations</h3><div class="chips" role="group" aria-label="Époque des recommandations">' + EPOQUES.map(function (x) { return '<button class="chip" type="button" data-act="epoque" data-v="' + x[0] + '" aria-pressed="' + (st.epoque === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="muted small" style="margin-top:8px">Les titres plus anciens ne sont plus proposés, ni dans « Pour toi » ni dans « Noter ». La recherche les trouve toujours.</p></div>' +
       '<div><label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Grille stricte</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label></div>' +
       '<div><label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Tout le catalogue m’est accessible</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label></div>' +
       '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
@@ -1004,6 +1005,7 @@
   var CLOSED = ['vu', 'abandon', 'refuse', 'passe'];
   function isOpen(t) { return t && (t.statut === 'candidat' || t.statut === 'a_voir'); }
   function partnerTitles() { var p = partner(); return p && Array.isArray(p.titles) ? p.titles.filter(function (t) { return t && t.statut !== 'retire'; }) : []; }
+  var EPOQUES = [[2015, 'Depuis 2015'], [2010, 'Depuis 2010'], [2000, 'Depuis 2000'], [0, 'Toutes les époques']];
   function togetherItems(opts) {
     var pt = partner(); if (!pt || !S.model || !S.pm) return [];
     var mine = titles(), theirs = partnerTitles(), im = indexOf(mine), ip = indexOf(theirs), seen = {}, out = [];
@@ -1014,6 +1016,7 @@
       if (pp && CLOSED.indexOf(pp.statut) >= 0) return;
       if (!mm) { try { kn = D.findKnown && D.findKnown(c); } catch (e) { } if (kn && CLOSED.indexOf(kn.statut) >= 0) return; }
       var base = mm || kn || c;
+      if (!E.epoqueOk(base, opts.minYear)) return;
       if (opts.type && base.type !== opts.type) return;
       if (opts.platforms && opts.platforms.length && !(base.plateformes || []).some(function (x) { return opts.platforms.indexOf(x) >= 0; })) return;
       var p = E.predict(S.model, base), q = E.predict(S.pm, pp || base);
@@ -1259,6 +1262,7 @@
         if (k >= 0) cur.splice(k, 1); else cur.push(v);
         if (D) D.saveSettings({ plateformes: cur }); break;
       }
+      case 'epoque': if (D) D.saveSettings({ epoque: +v || 0 }); break;
       case 'export': doExport(); break;
       case 'copy': doCopy(); break;
       case 'import': doImport(S.impText); break;
