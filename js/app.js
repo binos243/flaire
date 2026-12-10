@@ -28,7 +28,7 @@
   function byId(id) { var a = titles(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function find(id) { return byId(id) || S.extra[id] || null; }
   function fr1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
-  function pct(x) { return Math.round(x * 100) + ' %'; }
+  function pct(x) { return Math.max(1, Math.min(99, Math.round(x * 100))) + '\u00a0%'; } // jamais 0 ni 100 % : une prévision n'est pas une certitude
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function kind(t) { return t.type === 'serie' ? 'Série' : 'Film'; }
   function busy() { return ds().busy || S.busy; }
