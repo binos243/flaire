@@ -42,7 +42,7 @@ test('fiche d’un titre français : la vidéo fr s’ouvre sur youtube-nocookie
     r.fulfill({ contentType: 'text/html', body: '<html><body>lecteur</body></html>' }),
   );
   await page.goto('/');
-  await expect(page.locator('#d-h')).toBeVisible();
+  await expect(page.locator('.ac-hero h1')).toBeVisible();
   await page.evaluate(() => {
     const F = (
       window as unknown as {
@@ -74,7 +74,7 @@ test('bulle Valeur sûre : chiffre perso, chiffre des testeurs, aucun chiffre', 
     r.fulfill({ json: rpc, headers: { 'access-control-allow-origin': '*' } }),
   );
   await page.goto('/');
-  await expect(page.locator('#d-h')).toBeVisible();
+  await expect(page.locator('.ac-hero h1')).toBeVisible();
   const ouvrir = (perso: { v: number; n: number }) =>
     page.evaluate((p) => {
       const F = (
@@ -116,7 +116,7 @@ test('bandeau d’installation : absent aux visites 1 et 2, présent à la 3e', 
     const page = await ctx.newPage(); // nouvel onglet = nouvelle session, localStorage partagé
     await prepare(page);
     await page.goto('/');
-    await expect(page.locator('#d-h')).toBeVisible();
+    await expect(page.locator('.ac-hero h1')).toBeVisible();
     if (visite < 3) await expect(bandeau(page)).toHaveCount(0);
     else {
       await expect(bandeau(page)).toBeVisible();
@@ -128,7 +128,7 @@ test('bandeau d’installation : absent aux visites 1 et 2, présent à la 3e', 
   const page = await ctx.newPage();
   await prepare(page);
   await page.goto('/');
-  await expect(page.locator('#d-h')).toBeVisible();
+  await expect(page.locator('.ac-hero h1')).toBeVisible();
   await expect(bandeau(page)).toHaveCount(0); // refus mémorisé
   await ctx.close();
 });

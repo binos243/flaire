@@ -10,7 +10,12 @@ const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const redirection = (): string => `${location.origin}${location.pathname}`;
 
 const POMME = (
-  <svg class="ac-svg" viewBox="0 0 24 24" aria-hidden="true" style={{ fill: '#111', stroke: 'none' }}>
+  <svg
+    class="ac-svg"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    style={{ fill: '#111', stroke: 'none' }}
+  >
     <path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.800.9-3.500.9s-1.800-.8-3-.8C6.900 7.400 5.500 8.300 4.700 9.700 3.100 12.500 4.300 16.600 5.800 18.800c.8 1.100 1.700 2.300 2.900 2.300 1.200 0 1.600-.7 3-.7s1.800.7 3 .7 2-1.100 2.800-2.200c.9-1.300 1.200-2.500 1.300-2.600-.1 0-2.400-.9-2.400-3.700zM14.100 5.800c.6-.8 1.100-1.800.9-2.800-.9 0-2 .6-2.600 1.400-.6.700-1.100 1.700-.9 2.700 1 .1 2-.5 2.600-1.300z" />
   </svg>
 );
@@ -70,7 +75,11 @@ export function Garde({ profil, ecran, setEcran }: Props) {
     mesurer('ouvrir_navigateur', { integre: integre(ua) });
     const code = await creerCode();
     const src = source();
-    const lien = `${redirection()}?${src ? `src=${encodeURIComponent(src)}&` : ''}${code ? `reprise=${code}` : ''}`.replace(/[?&]$/, '');
+    const lien =
+      `${redirection()}?${src ? `src=${encodeURIComponent(src)}&` : ''}${code ? `reprise=${code}` : ''}`.replace(
+        /[?&]$/,
+        '',
+      );
     if (iphone) {
       try {
         await navigator.clipboard.writeText(lien);
@@ -95,13 +104,23 @@ export function Garde({ profil, ecran, setEcran }: Props) {
     }
   };
   const bApple = sw.connexion_apple ? (
-    <button type="button" class="ac-btn blanc petit" key="apple" onClick={() => void fournisseur('apple')}>
+    <button
+      type="button"
+      class="ac-btn blanc petit"
+      key="apple"
+      onClick={() => void fournisseur('apple')}
+    >
       {POMME}Continuer avec Apple
     </button>
   ) : null;
   const bGoogle =
     sw.connexion_google && googlePermis(ua) ? (
-      <button type="button" class="ac-btn blanc petit" key="google" onClick={() => void fournisseur('google')}>
+      <button
+        type="button"
+        class="ac-btn blanc petit"
+        key="google"
+        onClick={() => void fournisseur('google')}
+      >
         <span style={{ font: '800 18px var(--ui)', color: '#4285f4' }}>G</span>Continuer avec Google
       </button>
     ) : null;
@@ -119,7 +138,11 @@ export function Garde({ profil, ecran, setEcran }: Props) {
       Continuer par e-mail
     </button>
   );
-  const ordre = dedans ? [bEmail, bApple] : iphone ? [bApple, bGoogle, bEmail] : [bGoogle, bEmail, bApple];
+  const ordre = dedans
+    ? [bEmail, bApple]
+    : iphone
+      ? [bApple, bGoogle, bEmail]
+      : [bGoogle, bEmail, bApple];
   return (
     <div class="ac-garde" data-garde="choix">
       <h2>{dedans ? 'Ouvre dans ton navigateur' : 'Garde tes résultats'}</h2>
@@ -137,7 +160,12 @@ export function Garde({ profil, ecran, setEcran }: Props) {
               {COCHE}Lien copié
             </button>
           ) : (
-            <button type="button" class="ac-btn plein petit" data-act="ouvrir-navigateur" onClick={() => void ouvrir()}>
+            <button
+              type="button"
+              class="ac-btn plein petit"
+              data-act="ouvrir-navigateur"
+              onClick={() => void ouvrir()}
+            >
               {iphone ? 'Copier le lien' : 'Ouvre dans ton navigateur'}
             </button>
           )
@@ -147,7 +175,8 @@ export function Garde({ profil, ecran, setEcran }: Props) {
       {dedans && copie ? (
         <div class="ac-note-bulle">
           <p style={{ fontWeight: 700, lineHeight: 1.4 }}>
-            Lien copié. Touche <span style={{ letterSpacing: '.1em' }}>···</span> puis « Ouvrir dans le navigateur ».
+            Lien copié. Touche <span style={{ letterSpacing: '.1em' }}>···</span> puis « Ouvrir dans
+            le navigateur ».
           </p>
           <p class="ac-petit" style={{ marginTop: '8px' }}>
             Colle-le dans ton navigateur.
@@ -160,7 +189,12 @@ export function Garde({ profil, ecran, setEcran }: Props) {
         </p>
       ) : null}
       {profil ? null : (
-        <button type="button" class="ac-lien" style={{ marginTop: '2px' }} onClick={() => maj({ garde: 'plus_tard' })}>
+        <button
+          type="button"
+          class="ac-lien"
+          style={{ marginTop: '2px' }}
+          onClick={() => maj({ garde: 'plus_tard' })}
+        >
           Plus tard
         </button>
       )}
@@ -212,7 +246,13 @@ function Email({ retour }: { retour: () => void }) {
     else setErr(MSG[r] ?? MSG.erreur ?? null);
   };
   return (
-    <form class="ac-pad" style={{ paddingTop: '22px' }} onSubmit={valider} noValidate data-garde="email">
+    <form
+      class="ac-pad"
+      style={{ paddingTop: '22px' }}
+      onSubmit={valider}
+      noValidate
+      data-garde="email"
+    >
       <h1>Ton adresse e-mail</h1>
       <div style={{ marginTop: '16px' }}>
         <input
@@ -252,7 +292,8 @@ function Envoye() {
   const [occupe, setOccupe] = useState(false);
   const [reste, setReste] = useState(0);
   useEffect(() => {
-    const tic = () => setReste(Math.max(0, 30 - Math.floor((Date.now() - (mail?.envoye ?? 0)) / 1000)));
+    const tic = () =>
+      setReste(Math.max(0, 30 - Math.floor((Date.now() - (mail?.envoye ?? 0)) / 1000)));
     tic();
     const t = setInterval(tic, 1000);
     return () => clearInterval(t);
@@ -292,7 +333,13 @@ function Envoye() {
     else setErr(MSG[r] ?? null);
   };
   return (
-    <form class="ac-pad" style={{ paddingTop: '22px' }} onSubmit={valider} noValidate data-garde="envoye">
+    <form
+      class="ac-pad"
+      style={{ paddingTop: '22px' }}
+      onSubmit={valider}
+      noValidate
+      data-garde="envoye"
+    >
       <h1>Regarde tes e-mails</h1>
       <p class="ac-mu" style={{ marginTop: '8px' }}>
         On a envoyé un lien et un code à {mail.adresse}.
@@ -306,7 +353,9 @@ function Envoye() {
           aria-label="Code à 6 chiffres"
           placeholder="······"
           value={code}
-          onInput={(x) => setCode((x.currentTarget as HTMLInputElement).value.replace(/\D/g, '').slice(0, 6))}
+          onInput={(x) =>
+            setCode((x.currentTarget as HTMLInputElement).value.replace(/\D/g, '').slice(0, 6))
+          }
         />
       </div>
       <p class="ac-petit" style={{ marginTop: '6px' }}>
@@ -317,7 +366,12 @@ function Envoye() {
           {err}
         </p>
       ) : null}
-      <button type="submit" class="ac-btn plein" style={{ marginTop: '16px' }} disabled={occupe || code.length !== 6}>
+      <button
+        type="submit"
+        class="ac-btn plein"
+        style={{ marginTop: '16px' }}
+        disabled={occupe || code.length !== 6}
+      >
         Valider le code
       </button>
       <p class="ac-petit" style={{ marginTop: '12px', textAlign: 'center' }}>

@@ -1,10 +1,18 @@
 // Accueil : une page qui se déplie dans l'ordre (arrivée, coups de cœur, réglages, duels, déçu, bouton collé).
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { choisirDuels, type ChoixDuel, modeleAccueil, nombreDuels } from '../../engine/duels';
+import { type ChoixDuel, choisirDuels, modeleAccueil, nombreDuels } from '../../engine/duels';
 import type { Title } from '../../engine/engine';
-import { COCHE, COEUR, Affiche, defiler, Jauge, Logo, OEIL, useEtat } from './commun';
+import { Affiche, COCHE, COEUR, defiler, Jauge, Logo, OEIL, useEtat } from './commun';
 import { mesurer } from './legacy';
-import { coeurs, duelsFinis, etatDe, libelleBouton, pool, titreParId, titresGrille } from './logique';
+import {
+  coeurs,
+  duelsFinis,
+  etatDe,
+  libelleBouton,
+  pool,
+  titreParId,
+  titresGrille,
+} from './logique';
 import { ChampRecherche, MessageRecherche, useRecherche } from './Recherche';
 import { accueil, type Format, maj } from './store';
 import { completer, session, synchro, toutSauver, unefois } from './sync';
@@ -108,7 +116,7 @@ function Reglages() {
   return (
     <div class="ac-bloc" data-bloc="reglages">
       <h2>Tu regardes plutôt quoi comme époque ?</h2>
-      <div class="ac-puces" role="group" aria-label="Époque">
+      <div class="ac-puces">
         {EPOQUES.map(([v, l]) => (
           <button
             key={v}
@@ -125,7 +133,7 @@ function Reglages() {
         ))}
       </div>
       <h2 style={{ marginTop: '28px' }}>Des films, des séries ?</h2>
-      <div class="ac-puces" role="group" aria-label="Format">
+      <div class="ac-puces">
         {FORMATS.map(([v, l]) => (
           <button
             key={v}
@@ -145,7 +153,7 @@ function Reglages() {
       <p class="ac-petit" style={{ marginTop: '2px' }}>
         Plusieurs choix possibles. Tu pourras changer.
       </p>
-      <div class="ac-plats" role="group" aria-label="Abonnements">
+      <div class="ac-plats">
         {PLATS.map((p) => (
           <button
             key={p}
@@ -192,7 +200,10 @@ function Duels() {
       .filter((t): t is Title => !!t && !!t.t);
     const modele = modeleAccueil(picks, e.duels);
     const total = e.duelsTotal ?? nombreDuels(modele);
-    const liste = choisirDuels(modele, pool(), e.duels, { total, exclure: e.picks.map((p) => p.id) });
+    const liste = choisirDuels(modele, pool(), e.duels, {
+      total,
+      exclure: e.picks.map((p) => p.id),
+    });
     return { total, duel: liste[0] ?? null };
     // biome-ignore lint/correctness/useExhaustiveDependencies: l'état complet suffit
   }, [e.picks, e.titres, e.duels, e.duelsTotal]);
@@ -240,7 +251,9 @@ function Duels() {
       <p class="ac-petit" style={{ marginTop: '2px' }}>
         Pas besoin de connaître les titres.
       </p>
-      <p style={{ marginTop: '10px', fontSize: '14px', fontWeight: 700 }}>Touche celui qui te ressemble</p>
+      <p style={{ marginTop: '10px', fontSize: '14px', fontWeight: 700 }}>
+        Touche celui qui te ressemble
+      </p>
       <div class="ac-duel">
         {carte('a')}
         {carte('b')}
@@ -337,7 +350,10 @@ export function Grille({ redo }: { redo: boolean }) {
   const lienTitre = e.lien?.id ? titreParId(e.lien.id, e) : null;
   const grille = useMemo(() => {
     const base = titresGrille(18);
-    return (lienTitre ? [lienTitre, ...base.filter((t) => t.id !== lienTitre.id)] : base).slice(0, 18);
+    return (lienTitre ? [lienTitre, ...base.filter((t) => t.id !== lienTitre.id)] : base).slice(
+      0,
+      18,
+    );
   }, [lienTitre]);
   const court = (lienTitre?.titre ?? '').length <= 18;
   const titreH1 = lienTitre
@@ -397,13 +413,13 @@ export function Grille({ redo }: { redo: boolean }) {
       </div>
       <MessageRecherche q={q} r={r} />
       {q.trim().length >= 1 && r.titres.length > 0 ? (
-        <div class="ac-grille" role="group" aria-label="Résultats de la recherche">
+        <div class="ac-grille">
           {r.titres.map((t) => (
             <Tuile key={t.id} t={t} />
           ))}
         </div>
       ) : null}
-      <div class="ac-grille" role="group" aria-label="Titres à toucher">
+      <div class="ac-grille">
         {grille.map((t) => (
           <Tuile key={t.id} t={t} etiquette={!!lienTitre && t.id === lienTitre.id} />
         ))}

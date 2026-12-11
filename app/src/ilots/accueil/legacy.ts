@@ -24,7 +24,10 @@ export interface Cloud {
   ecrire(doc: Record<string, unknown>): Promise<unknown>;
   supprimer(id: string): Promise<unknown>;
   majProfil(patch: Record<string, unknown>): Promise<unknown>;
-  profil(): Promise<{ questionnaire?: Questionnaire | null; reglages?: Record<string, unknown> } | null>;
+  profil(): Promise<{
+    questionnaire?: Questionnaire | null;
+    reglages?: Record<string, unknown>;
+  } | null>;
   titres(): Promise<Array<Record<string, unknown>>>;
 }
 export interface Questionnaire {

@@ -42,7 +42,8 @@ export function rechercheLocale(q: string): Title[] {
   const res = pool()
     .map((t) => ({ t, a: E.norm(t.titre), b: E.norm(t.original || '') }))
     .filter((x) => x.a.indexOf(n) >= 0 || x.b.indexOf(n) >= 0);
-  const debut = (x: { a: string; b: string }) => (x.a.indexOf(n) === 0 || x.b.indexOf(n) === 0 ? 1 : 0);
+  const debut = (x: { a: string; b: string }) =>
+    x.a.indexOf(n) === 0 || x.b.indexOf(n) === 0 ? 1 : 0;
   res.sort((p, q2) => debut(q2) - debut(p) || poids(q2.t) - poids(p.t));
   return res.slice(0, 12).map((x) => x.t);
 }
@@ -71,7 +72,8 @@ export function palier(e: EtatAccueil): number {
   const n = coeurs(e).length;
   if (duelsFinis(e) && (e.decu || e.decuPasse)) return 5;
   if (duelsFinis(e)) return 4;
-  if (n >= 3 && (e.epoque != null || e.format != null || e.plats != null || e.duels.length > 0)) return 3;
+  if (n >= 3 && (e.epoque != null || e.format != null || e.plats != null || e.duels.length > 0))
+    return 3;
   if (n >= 3) return 2;
   return n >= 1 ? 1 : 0;
 }
@@ -114,8 +116,11 @@ const adjectif = (f: Format | null, rec: boolean) =>
   rec ? (f === 'series' ? 'récentes' : 'récents') : '';
 export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
   const out: string[] = [];
-  const pos = goutsPositifs(e, picks).slice(0, 2).map((k) => mot(k));
-  let l1 = pos.length === 2 ? `Tu aimes ${pos[0]} et ${pos[1]}.` : pos.length ? `Tu aimes ${pos[0]}.` : '';
+  const pos = goutsPositifs(e, picks)
+    .slice(0, 2)
+    .map((k) => mot(k));
+  let l1 =
+    pos.length === 2 ? `Tu aimes ${pos[0]} et ${pos[1]}.` : pos.length ? `Tu aimes ${pos[0]}.` : '';
   if (l1.length > 38 && pos.length === 2) l1 = `Tu aimes ${pos[0]}.`;
   const r = reponsesDe(e);
   const fuis = Object.keys(r)
@@ -127,7 +132,8 @@ export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
     const f = e.format ?? 'les deux';
     const nom = f === 'films' ? 'des films' : f === 'series' ? 'des séries' : 'des films et séries';
     const ep = e.epoque ?? 2010;
-    const quand = ep === 2015 ? adjectif(f, true) : ep === 0 ? 'de toutes les époques' : `depuis ${ep}`;
+    const quand =
+      ep === 2015 ? adjectif(f, true) : ep === 0 ? 'de toutes les époques' : `depuis ${ep}`;
     l3 = `Tu regardes surtout ${nom}, ${quand}.`;
   }
   if (!l1 && !l2 && !l3) return ['Voilà un premier aperçu de tes goûts.'];
@@ -145,9 +151,15 @@ export interface Carte {
   hors: boolean;
 }
 export const fr1 = (m: number): string => (Math.round(m * 10) / 10).toFixed(1).replace('.', ',');
-const surSesPlats = (t: Title, plats: string[]) => (t.plateformes ?? []).some((p) => plats.indexOf(p) >= 0);
+const surSesPlats = (t: Title, plats: string[]) =>
+  (t.plateformes ?? []).some((p) => plats.indexOf(p) >= 0);
 
-function raisonDe(e: EtatAccueil, t: Title, near: string | undefined, picks: Title[]): string | null {
+function raisonDe(
+  e: EtatAccueil,
+  t: Title,
+  near: string | undefined,
+  picks: Title[],
+): string | null {
   const noms = picks.map((p) => p.titre);
   if (near && noms.indexOf(near) >= 0) {
     const r = `Comme ${near}, que tu as aimé.`;
@@ -181,16 +193,24 @@ export function revelation(e: EtatAccueil): { cartes: Carte[]; picks: Title[] } 
   for (const p of e.picks) marque(p.id);
   marque(e.decu);
   const fmt = e.format;
-  const dansFormat = (t: Title) => !fmt || fmt === 'les deux' || (fmt === 'films') === (t.type !== 'serie');
-  const base = pool().filter((t) => !exclus[t.id] && !(t.tmdb && exclus[`${t.tmdb.media}-${t.tmdb.id}`]));
+  const dansFormat = (t: Title) =>
+    !fmt || fmt === 'les deux' || (fmt === 'films') === (t.type !== 'serie');
+  const base = pool().filter(
+    (t) => !exclus[t.id] && !(t.tmdb && exclus[`${t.tmdb.media}-${t.tmdb.id}`]),
+  );
   let candidats = base.filter(dansFormat);
   if (candidats.length < 12) candidats = base;
   const minYear = e.epoque == null ? 2010 : e.epoque;
   const ecartes = new Set(e.vus);
-  const items = E.demo(picks, candidats, { n: 12, minYear }).items.filter((x) => !ecartes.has(x.t.id));
+  const items = E.demo(picks, candidats, { n: 12, minYear }).items.filter(
+    (x) => !ecartes.has(x.t.id),
+  );
   const plats = e.plats ?? [];
   const tries = plats.length
-    ? [...items.filter((x) => surSesPlats(x.t, plats)), ...items.filter((x) => !surSesPlats(x.t, plats))]
+    ? [
+        ...items.filter((x) => surSesPlats(x.t, plats)),
+        ...items.filter((x) => !surSesPlats(x.t, plats)),
+      ]
     : items;
   const cartes = tries.map((x) => ({
     t: x.t,
@@ -272,7 +292,8 @@ export function decoderReprise(r: ReponsesReprise): Decode {
 }
 
 /* ---------- documents écrits sur le serveur ---------- */
-const court = (v: unknown, n: number) => (typeof v === 'string' && v.length > n ? `${v.slice(0, n - 1)}…` : v);
+const court = (v: unknown, n: number) =>
+  typeof v === 'string' && v.length > n ? `${v.slice(0, n - 1)}…` : v;
 export function docDe(t: Title, patch: Record<string, unknown>): Record<string, unknown> {
   const o: Record<string, unknown> = { ...t, ...patch };
   o.titre = court(o.titre, 140);

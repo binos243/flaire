@@ -1163,7 +1163,7 @@
       var html, gate = accountGate();
       document.body.classList.toggle('bare', gate != null);
       var aux = document.getElementById('top-aux'); if (aux) aux.innerHTML = (gate != null && cp().etat === 'deconnecte' && S.dScreen === 'demo') ? '<button class="linkbtn" type="button" data-act="dlogin">Déjà un compte ? Me connecter</button>' : '';
-      if (gate != null && gate.indexOf('data-ilot="accueil"') === 0 && $view.querySelector('[data-ilot="accueil"][data-ilot-monte="1"]')) return afterRender(fk, sy, rails); // l'accueil est déjà monté : on ne le détruit pas à chaque rendu
+      if (gate != null && gate.indexOf('<div data-ilot="accueil"') === 0 && $view.querySelector('[data-ilot="accueil"][data-ilot-monte="1"]')) return afterRender(fk, sy, rails); // l'accueil est déjà monté : on ne le détruit pas à chaque rendu
       if (gate != null) { $view.innerHTML = gate; if (!$root.hidden && !(demoOn() && S.dScreen === 'demo')) closeSheet(); return afterRender(fk, sy, rails); }
       checkAdmin(); visite();
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';

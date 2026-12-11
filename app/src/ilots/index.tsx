@@ -4,7 +4,7 @@
 //   window.Flair.ilots.monter(racine) après chaque rendu ; chaque emplacement reçoit son composant.
 import { type ComponentType, render } from 'preact';
 import { Accueil } from './accueil/Accueil';
-import { initialiser as initialiserAccueil, voulu as accueilVoulu } from './accueil/entree';
+import { voulu as accueilVoulu, initialiser as initialiserAccueil } from './accueil/entree';
 import { GardeProfil } from './accueil/Garde';
 import { repartir as repartirAccueil } from './accueil/store';
 import { BandeAnnonce } from './BandeAnnonce';

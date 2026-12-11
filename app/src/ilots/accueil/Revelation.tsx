@@ -1,7 +1,7 @@
 // Accueil : la révélation (phrase de profil, « Garde tes résultats », 3 titres avec leur note prévue).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Affiche, Logo, useEtat } from './commun';
-import { Garde, type EcranCompte } from './Garde';
+import { type EcranCompte, Garde } from './Garde';
 import { mesurer } from './legacy';
 import { type Carte, fr1, phraseProfil, revelation } from './logique';
 import { maj } from './store';
@@ -57,7 +57,13 @@ function CarteTitre({
           <button type="button" class="ac-puce" data-act="deja-vu" onClick={onVu}>
             Déjà vu
           </button>
-          <button type="button" class="ac-puce" data-act="envie" aria-pressed={envie} onClick={onEnvie}>
+          <button
+            type="button"
+            class="ac-puce"
+            data-act="envie"
+            aria-pressed={envie}
+            onClick={onEnvie}
+          >
             Envie
           </button>
         </div>

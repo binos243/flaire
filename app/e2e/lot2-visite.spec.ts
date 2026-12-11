@@ -1,7 +1,53 @@
 // Visite guidée et bandeau de vérification (lot 2, F2). Compte @example.com créé par l'interface puis supprimé par Profil.
 // L'état de l'utilisateur (e-mail confirmé ou non) est simulé en interceptant GET /auth/v1/user.
 import { expect, type Page, test } from '@playwright/test';
-import { creerCompte, motDePasseTest, supprimerCompte } from './compte';
+
+const URL_SERVEUR = 'https://asiqgjhrxjzstkvlntsq.supabase.co';
+const CLE_PUBLIQUE = 'sb_publishable_MfsMwedOuw6OW2-5sBhDXQ_qPjoPWv8';
+const ORPHELINS: string[] = [];
+
+async function lireSession(
+  page: Page,
+): Promise<{ access_token: string; user: { id: string } } | null> {
+  return page.evaluate(() => {
+    try {
+      return JSON.parse(localStorage.getItem('flair2-auth') ?? 'null');
+    } catch {
+      return null;
+    }
+  });
+}
+/** Supprime le compte de test par la fonction edge « compte » (jeton de sa propre session). */
+async function supprimerCompte(page: Page) {
+  const s = await lireSession(page).catch(() => null);
+  if (!s?.access_token) return;
+  const r = await fetch(`${URL_SERVEUR}/functions/v1/compte`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: CLE_PUBLIQUE,
+      Authorization: `Bearer ${s.access_token}`,
+    },
+    body: JSON.stringify({ action: 'supprimer' }),
+  }).catch(() => null);
+  if (!r?.ok) ORPHELINS.push(s.user.id);
+}
+test.afterAll(() => {
+  if (ORPHELINS.length) console.log(`COMPTES NON SUPPRIMES : ${ORPHELINS.join(', ')}`);
+  expect(ORPHELINS).toEqual([]);
+});
+
+/** Compte anonyme du nouvel accueil : 3 coups de cœur, révélation, puis Pour toi. */
+async function arriverDansPourToi(page: Page) {
+  await page.goto('/');
+  const tuiles = page.locator('.ac-tuile');
+  await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+  for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
+  await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
+  await expect(page.getByRole('heading', { name: /Voilà ce qu.on a pour toi/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Voir toutes mes recommandations' }).click();
+  await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 40000 });
+}
 
 const bulle = (page: Page) => page.getByTestId('visite-bulle');
 
@@ -19,7 +65,7 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
 
-  // Utilisateur Auth simulé : non confirmé tant que `verifie` est faux.
+  // Utilisateur Auth simulé : anonyme avec une adresse en attente tant que `verifie` est faux.
   let verifie = false;
   await page.route('**/auth/v1/user', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
@@ -27,7 +73,15 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
     const j = await r.json();
     await route.fulfill({
       response: r,
-      json: { ...j, email_confirmed_at: verifie ? new Date().toISOString() : null },
+      json: verifie
+        ? {
+            ...j,
+            is_anonymous: false,
+            email: 'visite@example.com',
+            new_email: null,
+            email_confirmed_at: new Date().toISOString(),
+          }
+        : { ...j, is_anonymous: true, new_email: 'visite@example.com', email_confirmed_at: null },
     });
   });
   let renvois = 0;
@@ -36,7 +90,7 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
     await route.fulfill({ status: 200, json: {} });
   });
 
-  await creerCompte(page, `visite.${Date.now()}@example.com`, motDePasseTest());
+  await arriverDansPourToi(page);
   await page.goto('/#pour-toi');
 
   // Première entrée dans Pour toi : bulle 1 sur le chiffre, avec Passer.

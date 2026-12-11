@@ -1,6 +1,7 @@
 // État de l'accueil : écrit à chaque toucher (clé flair2_accueil), relu après un rechargement.
-import type { Title } from '../../engine/engine';
+
 import type { ReponseDuel } from '../../engine/duels';
+import type { Title } from '../../engine/engine';
 import { boite, ecrire, lire } from '../store';
 
 export type EtatPick = 'coeur' | 'vu';
@@ -80,7 +81,9 @@ function charger(): EtatAccueil {
 
 export const accueil = boite<EtatAccueil>(charger());
 
-export function maj(f: Partial<EtatAccueil> | ((e: EtatAccueil) => Partial<EtatAccueil>)): EtatAccueil {
+export function maj(
+  f: Partial<EtatAccueil> | ((e: EtatAccueil) => Partial<EtatAccueil>),
+): EtatAccueil {
   const cur = accueil.get();
   const n = { ...cur, ...(typeof f === 'function' ? f(cur) : f) };
   ecrire('accueil', n);

@@ -16,24 +16,13 @@ export async function creerCompte(page: Page, email: string, mdp: string) {
   await page.fill('#a-pass', mdp);
   await page.fill('#a-pass2', mdp);
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
-  await expect(page.locator('[data-act="qnext"]')).toBeVisible({ timeout: 30000 });
-  // Défaut connu de l'ancien accueil (réécrit au lot 2) : le questionnaire revient à l'étape 1 si l'on répond
-  // pendant la synchronisation qui suit la création du compte. On attend qu'elle soit finie.
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(3000);
-  await expect(page.locator('.q-step')).toHaveText('Étape 1 sur 3');
-  for (const etape of [2, 3]) {
-    await page.locator('[data-act="qnext"]').dispatchEvent('click');
-    await expect(page.locator('.q-step')).toHaveText(`Étape ${etape} sur 3`);
-  }
-  for (let i = 0; i < 6; i++) {
-    await page
-      .locator('.otile:not(.done) [data-act="qnote"][data-v="4"]')
-      .first()
-      .dispatchEvent('click');
-    await expect(page.locator('.otile.done')).toHaveCount(i + 1);
-  }
-  await page.locator('[data-act="qfinish"]').click();
+  // Lot 2 : l'accueil (îlot) remplace l'ancien questionnaire : trois coups de cœur suffisent.
+  const tuiles = page.locator('.ac-tuile');
+  await expect(tuiles.first()).toBeVisible({ timeout: 30000 });
+  for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
+  await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
+  await expect(page.locator('.ac-titre')).toHaveCount(3);
+  await page.locator('[data-act="voir-toutes"]').click();
   await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 40000 });
 }
 
@@ -45,4 +34,28 @@ export async function supprimerCompte(page: Page) {
   await expect(page.locator('[data-form="auth"], [data-act="dlogin"]').first()).toBeVisible({
     timeout: 30000,
   });
+}
+
+const URL_SERVEUR = 'https://asiqgjhrxjzstkvlntsq.supabase.co';
+const CLE_PUBLIQUE = 'sb_publishable_MfsMwedOuw6OW2-5sBhDXQ_qPjoPWv8';
+/** Supprime le compte anonyme de la page (fonction edge « compte », jeton de sa propre session). Renvoie l'identifiant si l'échec. */
+export async function supprimerAnonyme(page: Page, orphelins: string[] = []): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    if (await page.evaluate(() => !!localStorage.getItem('flair2-auth')).catch(() => false)) break;
+    await page.waitForTimeout(250).catch(() => undefined);
+  }
+  const s = await page
+    .evaluate(() => JSON.parse(localStorage.getItem('flair2-auth') ?? 'null'))
+    .catch(() => null);
+  if (!s?.access_token) return;
+  const r = await fetch(`${URL_SERVEUR}/functions/v1/compte`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: CLE_PUBLIQUE,
+      Authorization: `Bearer ${s.access_token}`,
+    },
+    body: JSON.stringify({ action: 'supprimer' }),
+  }).catch(() => null);
+  if (!r?.ok) orphelins.push(s.user.id);
 }

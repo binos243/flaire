@@ -69,6 +69,15 @@ Une seule page qui se déplie dans l'ordre ; en haut, collée, la **jauge « Jus
 4. **« Plus tard »** visible sur la carte de compte (proposé) ou seulement après défilement ?
 5. **Visite guidée** : 4 bulles ou 3 (sans Ensemble) ?
 
+## Décisions du directeur à l'intégration (11 décembre, visite guidée et bandeau)
+
+- Sur l'écran Noter, la bulle de la visite se place en haut : en bas, elle cachait le bouton « Noter 10 titres de plus ».
+- « Suivant » sur la bulle Noter ouvre l'écran Noter ; la bulle ne se ferme qu'à la première note.
+- La bulle Valeur sûre attend qu'un badge « Valeur sûre » soit affiché ; sinon elle reste cachée.
+- Refus de liaison sans le prénom du partenaire : « Cette personne doit d'abord vérifier son e-mail. » ou « Vérifie ton e-mail pour rejoindre ton ou ta partenaire. » Le prénom viendra avec les amis (lot 4).
+- Dans Ensemble, le bandeau et la phrase d'aide suffisent ; le bloc d'invitation n'est pas grisé. La carte grisée « Choisir à deux » passe au lot 4.
+- Dans Pour toi, un seul bandeau, sous le titre.
+
 ## 4. Ce qu'Aubin crée lui-même, et quand
 
 **Livrable sans aucun compte** : accueil complet, compte anonyme, révélation, détection des navigateurs intégrés et reprise, e-mail sans mot de passe **en test** (le SMTP par défaut de Supabase n'envoie qu'à l'équipe, quelques messages par heure), bandeau, visite guidée, refus serveur sans vérification. Google et Apple restent cachés par leurs interrupteurs.

@@ -46,7 +46,9 @@ async function titreDuLien(cle: string): Promise<void> {
   maj((e) => ({
     lien: { src: e.lien?.src ?? null, titre: cle, id: plein.id },
     titres: parTmdb(m[1] as string, Number(m[2])) ? e.titres : { ...e.titres, [plein.id]: plein },
-    picks: e.picks.some((p) => p.id === plein.id) ? e.picks : [{ id: plein.id, e: 'coeur' }, ...e.picks],
+    picks: e.picks.some((p) => p.id === plein.id)
+      ? e.picks
+      : [{ id: plein.id, e: 'coeur' }, ...e.picks],
     debut: e.debut || Date.now(),
   }));
   unefois('demo_debut');
@@ -82,7 +84,10 @@ async function lienEmail(th: string, type: string, code: string | null): Promise
 export async function depuisServeur(): Promise<boolean> {
   const c = cloud();
   if (!c) return false;
-  const [docs, profil] = await Promise.all([c.titres().catch(() => []), c.profil().catch(() => null)]);
+  const [docs, profil] = await Promise.all([
+    c.titres().catch(() => []),
+    c.profil().catch(() => null),
+  ]);
   const picks: { id: string; e: 'coeur' | 'vu' }[] = [];
   const titres: Record<string, Title> = {};
   const envies: string[] = [];
@@ -123,7 +128,9 @@ async function fusionner(code: string): Promise<void> {
   const r = await c.repriseLire(code);
   if (!r) return;
   const connus = new Set(
-    ((await c.titres().catch(() => [])) as unknown as Title[]).filter((d) => d.statut).map((d) => d.id),
+    ((await c.titres().catch(() => [])) as unknown as Title[])
+      .filter((d) => d.statut)
+      .map((d) => d.id),
   );
   const vide = accueil.get();
   for (const p of decoderReprise(r).picks) {

@@ -17,10 +17,15 @@ export function Accueil({ redo }: Props) {
   const refaire = redo === '1';
   useEffect(() => {
     initialiser();
-    const w = window as unknown as { Flair?: { data?: { state?: { compte?: { etat?: string } } } } };
+    const w = window as unknown as {
+      Flair?: { data?: { state?: { compte?: { etat?: string } } } };
+    };
     // une personne revient après « Refaire le questionnaire » ou après la fin d'un accueil : page neuve
     const etat = w.Flair?.data?.state?.compte?.etat;
-    if ((refaire && (!e.redo || e.etape === 'fini')) || (etat === 'deconnecte' && e.etape === 'fini'))
+    if (
+      (refaire && (!e.redo || e.etape === 'fini')) ||
+      (etat === 'deconnecte' && e.etape === 'fini')
+    )
       repartir(refaire);
     // biome-ignore lint/correctness/useExhaustiveDependencies: au montage seulement
   }, []);

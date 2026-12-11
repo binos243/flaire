@@ -117,7 +117,13 @@ export async function ecrireProfil(e: EtatAccueil): Promise<boolean> {
         epoque,
         date: new Date().toISOString(),
       },
-      reglages: { ...actuel, plateformes: plats, toutAcces: plats.length === 0, strict: true, epoque },
+      reglages: {
+        ...actuel,
+        plateformes: plats,
+        toutAcces: plats.length === 0,
+        strict: true,
+        epoque,
+      },
     });
     return true;
   } catch {

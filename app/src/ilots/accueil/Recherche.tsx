@@ -1,10 +1,10 @@
 // Accueil : champ de recherche à résultats en direct (catalogue local d'abord, puis TMDB sous la session anonyme).
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Title } from '../../engine/engine';
+import { LOUPE } from './commun';
 import { mesurer } from './legacy';
 import { rechercheLocale } from './logique';
 import { chercherTmdb, session } from './sync';
-import { LOUPE } from './commun';
 
 export interface Resultats {
   titres: Title[];

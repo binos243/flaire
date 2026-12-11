@@ -22,7 +22,8 @@ async function lireSession(page: Page): Promise<Session> {
 }
 /** Captures pour relecture (seulement si PW_SHOTS est défini). */
 async function capture(page: Page, nom: string) {
-  if (process.env.PW_SHOTS) await page.screenshot({ path: `${process.env.PW_SHOTS}/${nom}.png`, fullPage: true });
+  if (process.env.PW_SHOTS)
+    await page.screenshot({ path: `${process.env.PW_SHOTS}/${nom}.png`, fullPage: true });
 }
 async function supprimerAnonyme(page: Page, attendre = true): Promise<void> {
   // le compte anonyme s'ouvre en tâche de fond : on lui laisse le temps d'exister avant de le supprimer
@@ -130,7 +131,8 @@ test.describe('accueil sans compte', () => {
     await tuiles.nth(3).click(); // « Vu, sans plus »
     await page.getByRole('button', { name: 'Depuis 2000' }).click();
     await page.getByRole('button', { name: 'Films', exact: true }).click();
-    const etats = () => page.locator('.ac-tuile').evaluateAll((l) => l.map((x) => x.getAttribute('data-etat')));
+    const etats = () =>
+      page.locator('.ac-tuile').evaluateAll((l) => l.map((x) => x.getAttribute('data-etat')));
     const avant = await etats();
     expect(avant.slice(0, 4)).toEqual(['coeur', 'coeur', 'coeur', 'vu']);
     await expect(page.locator('.ac-jauge b')).toHaveText('Ça se précise');
@@ -138,8 +140,14 @@ test.describe('accueil sans compte', () => {
     await page.reload();
     await expect(page.locator('.ac-tuile').first()).toBeVisible();
     expect(await etats()).toEqual(avant);
-    await expect(page.getByRole('button', { name: 'Depuis 2000' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Films', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Depuis 2000' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('button', { name: 'Films', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     // révélation, puis rechargement : même écran
     await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
     await expect(page.locator('.ac-titre')).toHaveCount(3);
@@ -154,7 +162,9 @@ test.describe('accueil sans compte', () => {
     const dark = page.locator('.ac-tuile[data-id="dark-2017"]');
     await expect(dark).toHaveAttribute('data-etat', 'coeur', { timeout: 2000 });
     await expect(page.getByText('Tu viens pour lui')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tu viens pour Dark ? On part de là.' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Tu viens pour Dark ? On part de là.' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Je continue' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Encore 2 coups de cœur' })).toBeVisible();
     // un titre inconnu ou faux est ignoré en silence
@@ -166,9 +176,15 @@ test.describe('accueil sans compte', () => {
 
   test('un lien de vidéo : le titre reste en cœur après un rechargement', async ({ page }) => {
     await page.goto('/?titre=tv-70523&src=tt-v12');
-    await expect(page.locator('.ac-tuile[data-id="dark-2017"]')).toHaveAttribute('data-etat', 'coeur');
+    await expect(page.locator('.ac-tuile[data-id="dark-2017"]')).toHaveAttribute(
+      'data-etat',
+      'coeur',
+    );
     await page.reload();
-    await expect(page.locator('.ac-tuile[data-id="dark-2017"]')).toHaveAttribute('data-etat', 'coeur');
+    await expect(page.locator('.ac-tuile[data-id="dark-2017"]')).toHaveAttribute(
+      'data-etat',
+      'coeur',
+    );
   });
 });
 
@@ -177,7 +193,7 @@ test.describe('navigateur intégré', () => {
   test.afterEach(async ({ page }) => {
     await supprimerAnonyme(page);
   });
-  test("TikTok : aucun bouton Google, « Ouvre dans ton navigateur » en tête", async ({ page }) => {
+  test('TikTok : aucun bouton Google, « Ouvre dans ton navigateur » en tête', async ({ page }) => {
     await jusquaRevelation(page);
     await expect(page.getByRole('button', { name: /Ouvre dans ton navigateur/ })).toBeVisible();
     await expect(page.getByText(/Google/)).toHaveCount(0);
@@ -242,7 +258,9 @@ test.describe('réseau et e-mail', () => {
     expect(await lireSession(page)).toBeNull();
   });
 
-  test('conversion par e-mail : écran « Regarde tes e-mails » et champ du code', async ({ page }) => {
+  test('conversion par e-mail : écran « Regarde tes e-mails » et champ du code', async ({
+    page,
+  }) => {
     await jusquaRevelation(page);
     let requete: { email?: string } | null = null;
     await page.route('**/auth/v1/user**', async (route) => {
@@ -275,7 +293,9 @@ test.describe('réseau et e-mail', () => {
     await expect(page.getByText('Cette adresse n’a pas l’air bonne.')).toBeVisible();
     await page.getByLabel('Ton adresse e-mail').fill('lea@example.com');
     await page.getByRole('button', { name: 'Envoyer le lien' }).click();
-    await expect(page.getByRole('heading', { name: 'Regarde tes e-mails' })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('heading', { name: 'Regarde tes e-mails' })).toBeVisible({
+      timeout: 30000,
+    });
     await expect(page.getByText('On a envoyé un lien et un code à lea@example.com.')).toBeVisible();
     await expect(page.getByLabel('Code à 6 chiffres')).toBeVisible();
     await capture(page, 'email-envoye');

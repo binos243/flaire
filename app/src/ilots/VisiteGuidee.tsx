@@ -64,6 +64,7 @@ interface Pos {
   bulleBas: number | null;
   fleche: number;
   dessus: boolean;
+  sansFleche: boolean;
 }
 
 export function VisiteGuidee(_props: Record<string, string> = {}) {
@@ -124,7 +125,11 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
         el.scrollIntoView({ block: 'center' });
         r = el.getBoundingClientRect();
       }
-      const place = vh - r.bottom >= 190;
+      // Sur l'écran Noter, la bulle va en haut : elle ne couvre ni le bouton collé en bas ni les réponses.
+      const enHaut = nom === 'noter' && routeCourante() === 'noter';
+      const entete =
+        document.querySelector<HTMLElement>('header.top')?.getBoundingClientRect().bottom ?? 56;
+      const place = enHaut || vh - r.bottom >= 190;
       const vw = document.documentElement.clientWidth;
       const largeur = Math.min(520, vw - 32);
       const gauche = Math.max(16, (vw - largeur) / 2);
@@ -134,7 +139,8 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
         gauche: r.left - 3,
         largeur: r.width + 6,
         hauteur: r.height + 6,
-        bulleHaut: place ? r.bottom + 14 : null,
+        bulleHaut: enHaut ? entete + 8 : place ? r.bottom + 14 : null,
+        sansFleche: enHaut,
         bulleBas: place ? null : vh - r.top + 14,
         fleche: Math.max(18, Math.min(largeur - 34, centre - gauche - 8)),
         dessus: !place,
@@ -205,16 +211,20 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
             : { bottom: `${pos.bulleBas}px` }),
         }}
       >
-        <i class={`vg-fleche${pos.dessus ? ' bas' : ''}`} style={{ left: `${pos.fleche}px` }} />
+        {!pos.sansFleche && (
+          <i class={`vg-fleche${pos.dessus ? ' bas' : ''}`} style={{ left: `${pos.fleche}px` }} />
+        )}
         <p class="vg-texte">{TEXTES[nom]}</p>
         <div class="vg-pied">
           <span class="vg-prog">{etape + 1} sur 3</span>
           <button type="button" class="vg-passer" onClick={passe}>
             Passer
           </button>
-          <button type="button" class="vg-ok" onClick={valider}>
-            {fin ? "C'est parti" : 'Suivant'}
-          </button>
+          {!(nom === 'noter' && route === 'noter') && (
+            <button type="button" class="vg-ok" onClick={valider}>
+              {fin ? "C'est parti" : 'Suivant'}
+            </button>
+          )}
         </div>
       </div>
     </div>
