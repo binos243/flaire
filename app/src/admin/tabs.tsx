@@ -141,9 +141,10 @@ export function Acquisition() {
         class="onglets"
         style={{ position: 'static', padding: '0 0 8px', border: 0 }}
         role="group"
+        aria-label="Période"
       >
         {[7, 30, 90].map((j) => (
-          <button type="button" key={j} aria-selected={jours === j} onClick={() => setJours(j)}>
+          <button type="button" key={j} aria-pressed={jours === j} onClick={() => setJours(j)}>
             {j} jours
           </button>
         ))}

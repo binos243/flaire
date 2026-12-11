@@ -232,7 +232,7 @@ function Phi(z: number): number {
 }
 function dot(a: number[], b: number[]): number {
   let s = 0;
-  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!;
   return s;
 }
 function quad(S: number[][], x: number[]): number {
@@ -240,8 +240,8 @@ function quad(S: number[][], x: number[]): number {
   for (let i = 0; i < x.length; i++) {
     if (!x[i]) continue;
     let r = 0;
-    for (let j = 0; j < x.length; j++) r += S[i][j] * x[j];
-    s += x[i] * r;
+    for (let j = 0; j < x.length; j++) r += S[i]![j]! * x[j]!;
+    s += x[i]! * r;
   }
   return s;
 }
@@ -255,17 +255,17 @@ function inv(M: number[][]): number[][] {
   let r: number, k: number;
   for (let c = 0; c < n; c++) {
     let p = c;
-    for (r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
-    const tmp = A[c];
-    A[c] = A[p];
+    for (r = c + 1; r < n; r++) if (Math.abs(A[r]![c]!) > Math.abs(A[p]![c]!)) p = r;
+    const tmp = A[c]!;
+    A[c] = A[p]!;
     A[p] = tmp;
-    const d = A[c][c] || 1e-12;
-    for (k = 0; k < 2 * n; k++) A[c][k] /= d;
+    const d = A[c]![c] || 1e-12;
+    for (k = 0; k < 2 * n; k++) A[c]![k]! /= d;
     for (r = 0; r < n; r++) {
       if (r === c) continue;
-      const f = A[r][c];
+      const f = A[r]![c];
       if (!f) continue;
-      for (k = 0; k < 2 * n; k++) A[r][k] -= f * A[c][k];
+      for (k = 0; k < 2 * n; k++) A[r]![k]! -= f * A[c]![k]!;
     }
   }
   return A.map((r) => r.slice(n));
@@ -303,7 +303,7 @@ function starsFromNote(n: number): number {
   return n >= LOVE ? 4 : n >= LIKE ? 3 : n >= 3.5 ? 2 : 1;
 }
 function classLabel(n: number): string {
-  return CLASSES[starsFromNote(n) - 1];
+  return CLASSES[starsFromNote(n) - 1]!;
 }
 /* Valeur cible d'un titre pour l'apprentissage, ou null s'il n'apprend rien. */
 function target(t: Title | null | undefined): Target | null {
@@ -365,9 +365,9 @@ function cos(u: number[], v: number[]): number {
     b = 0,
     c = 0;
   for (let i = 0; i < u.length; i++) {
-    a += u[i] * v[i];
-    b += u[i] * u[i];
-    c += v[i] * v[i];
+    a += u[i]! * v[i]!;
+    b += u[i]! * u[i]!;
+    c += v[i]! * v[i]!;
   }
   return b && c ? a / Math.sqrt(b * c) : 0;
 }
@@ -410,16 +410,16 @@ function fit(rows: Pick<Row, 'x' | 'y' | 'w'>[], P?: Prior[]): { mu: number[]; S
   let i: number, j: number;
   for (i = 0; i < D; i++) {
     A.push(new Array(D).fill(0));
-    A[i][i] = 1 / (P[i].s * P[i].s);
-    b[i] = P[i].m / (P[i].s * P[i].s);
+    A[i]![i] = 1 / (P[i]!.s * P[i]!.s);
+    b[i] = P[i]!.m / (P[i]!.s * P[i]!.s);
   }
   rows.forEach((r) => {
     const w = r.w / SIG2,
       x = r.x;
     for (i = 0; i < D; i++) {
       if (!x[i]) continue;
-      b[i] += w * x[i] * r.y;
-      for (j = 0; j < D; j++) A[i][j] += w * x[i] * x[j];
+      b[i]! += w * x[i]! * r.y;
+      for (j = 0; j < D; j++) A[i]![j]! += w * x[i]! * x[j]!;
     }
   });
   const S = inv(A),
@@ -491,7 +491,7 @@ function train(
   const seen = rows.filter((r) => r.seen);
   let xbar: number[] = new Array(D).fill(0);
   seen.forEach((r) => {
-    for (let i = 0; i < D; i++) xbar[i] += r.x[i] / (seen.length || 1);
+    for (let i = 0; i < D; i++) xbar[i]! += r.x[i]! / (seen.length || 1);
   });
   if (!seen.length) xbar = P.map((_p, i) => (i === 0 ? 1 : 0.3)); // aucun titre noté : moyenne neutre pour les explications
   return {
@@ -534,7 +534,7 @@ function evaluate(titles?: Title[] | null, opts?: EvalOptions | null): EvalResul
   });
   const grid = opts.grid || [1];
   let best =
-      grid[0] /* régression seule : meilleure justesse en mode sûr ; les voisins servent aux explications */,
+      grid[0]! /* régression seule : meilleure justesse en mode sûr ; les voisins servent aux explications */,
     bestErr = 1e9;
   // critère : d'abord le nombre d'erreurs « aimé ou pas », puis l'erreur absolue
   grid.forEach((a) => {
@@ -722,12 +722,12 @@ function predict(model: Model, t: Title): Prediction {
   const dom = !hors.length;
   const contrib: Contrib[] = [];
   for (let i = 1; i < D; i++) {
-    const c = a * (x[i] - model.xbar[i]) * model.mu[i];
+    const c = a * (x[i]! - model.xbar[i]!) * model.mu[i]!;
     if (Math.abs(c) >= 0.12) {
-      const pr = x[i] >= model.xbar[i];
+      const pr = x[i]! >= model.xbar[i]!;
       contrib.push({
-        k: FEATS[i].k,
-        label: pr ? FEATS[i].label : ABS[FEATS[i].k],
+        k: FEATS[i]!.k,
+        label: pr ? FEATS[i]!.label : ABS[FEATS[i]!.k]!,
         present: pr,
         v: c,
       });
@@ -777,13 +777,13 @@ function predict(model: Model, t: Title): Prediction {
 /* Ce que le titre partage avec le titre noté le plus proche (pour une explication concrète, même avec très peu de notes). */
 function partage(model: Model, t: Title, near: KnnResult['near']): string[] {
   if (!near || !near.length) return [];
-  const r = model.rows.filter((x) => x.t.id === near[0].id)[0];
+  const r = model.rows.filter((x) => x.t.id === near[0]!.id)[0];
   if (!r) return [];
   let keys = ['eni', 'ruse', 'emp', 'com', 'ado', 'ryt', 'real'].filter(
     (k) => tv(t, k) >= 2 && tv(r.t, k) >= 2,
   );
   if (!keys.length && tv(t, 'fin') >= 2 && tv(r.t, 'fin') >= 2) keys = ['fin']; // « histoire bouclée » seulement à défaut d'un vrai point commun
-  return keys.slice(0, 2).map((k) => PHR[k]);
+  return keys.slice(0, 2).map((k) => PHR[k]!);
 }
 /* Phrase courte : pourquoi ce titre. */
 const PHR: Record<string, string> = {
@@ -881,7 +881,7 @@ function rank(model: Model, titles: Title[], opts?: RankOptions | null): RankedI
         }
       });
       if (pick >= 0) {
-        pool[pick].slot = 'pari';
+        pool[pick]!.slot = 'pari';
       }
     }
     if (pick < 0) {
@@ -899,7 +899,7 @@ function rank(model: Model, titles: Title[], opts?: RankOptions | null): RankedI
         }
       });
     }
-    const chosen = pool.splice(pick, 1)[0];
+    const chosen = pool.splice(pick, 1)[0]!;
     chosen.slot = chosen.slot || 'top';
     out.push(chosen);
   }
@@ -1064,7 +1064,7 @@ function planner(model: Model, titles: Title[], mine?: string[] | null): Planner
   });
   return Object.keys(by)
     .map((k) => {
-      const e = by[k];
+      const e = by[k]!;
       e.titres.sort((a, b) => b.p.m - a.p.m);
       e.heures = Math.round(e.heures);
       return e;
@@ -1077,17 +1077,17 @@ function weights(model: Model): Weight[] {
   return FEATS.slice(1)
     .map((f, i) => {
       const k = i + 1,
-        sd = Math.sqrt(model.S[k][k]);
+        sd = Math.sqrt(model.S[k]![k]!);
       return {
         k: f.k,
         label: f.label,
-        mean: model.mu[k],
-        lo: model.mu[k] - 1.96 * sd,
-        hi: model.mu[k] + 1.96 * sd,
+        mean: model.mu[k]!,
+        lo: model.mu[k]! - 1.96 * sd,
+        hi: model.mu[k]! + 1.96 * sd,
         prior: f.m,
       };
     })
-    .sort((a, b) => b.mean - a.mean);
+    .sort((a, b) => b.mean! - a.mean!);
 }
 function traitStats(titles?: Title[] | null): TraitStat[] {
   const rs = rowsOf(titles).filter((r) => r.seen);
@@ -1156,10 +1156,10 @@ function applyReasons(t: Title, raisons?: string[] | null): Record<string, numbe
     const R = REASONS.filter((x) => x.k === r)[0];
     if (!R) return;
     Object.keys(R.set || {}).forEach((k) => {
-      T[k] = Math.max(+(T[k] as number) || 0, (R.set as Record<string, number>)[k]);
+      T[k] = Math.max(+(T[k] as number) || 0, (R.set as Record<string, number>)[k]!);
     });
     Object.keys(R.max || {}).forEach((k) => {
-      T[k] = Math.min(+(T[k] as number) || 0, (R.max as Record<string, number>)[k]);
+      T[k] = Math.min(+(T[k] as number) || 0, (R.max as Record<string, number>)[k]!);
     });
   });
   return T;
@@ -1185,7 +1185,7 @@ const QW: Record<string, number> = {
 function exportModele(model: Model): ExportedModel {
   const mu: Record<string, number> = {};
   FEATS.forEach((f, i) => {
-    mu[f.k] = Math.round(model.mu[i] * 1000) / 1000;
+    mu[f.k] = Math.round(model.mu[i]! * 1000) / 1000;
   });
   return { n: model.n, mu: mu, at: Date.now() };
 }
@@ -1195,7 +1195,7 @@ function priorsFromQuestionnaire(q?: Questionnaire | null, pop?: Population | nu
   if (!pop || !(pop.n >= 2) || !pop.mu) return base;
   const w = Math.min(1, pop.n / 10);
   FEATS.forEach((f) => {
-    const v = +pop.mu[f.k];
+    const v = +pop.mu[f.k]!;
     if (!isFinite(v)) return;
     const bk = base[f.k];
     const b = typeof bk === 'number' ? bk : f.m;
@@ -1214,8 +1214,8 @@ function priorsFromQuestionnaireSeul(q?: Questionnaire | null): FullPriors {
     _s: { b: 1.5, tot: 0.8, empf: 0.8, mot: 0.8, tue: 0.8 },
   };
   Object.keys(QW).forEach((k) => {
-    const v = +r[k];
-    out[k] = isFinite(v) ? clamp(v, -2, 2) * QW[k] : 0;
+    const v = +r[k]!;
+    out[k] = isFinite(v) ? clamp(v, -2, 2) * QW[k]! : 0;
     out._s[k] = 1;
   });
   out.serie = q && q.format === 'series' ? 0.5 : q && q.format === 'films' ? -0.5 : 0;
