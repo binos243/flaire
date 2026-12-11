@@ -107,7 +107,8 @@ insert into res select 'actif mais période échue : inactif', 'false', prive.fl
 insert into res select 'impayé', 'ok',
   public.abonnement_appliquer('evt_testab302e', '00000000-0000-4000-8000-000000000302', 'impaye', 'cus_testab302', 'sub_testab302',
                               now() + interval '30 days', now() - interval '4 minutes');
-insert into res select 'impayé (fin de période à venir) : inactif', 'false', prive.flairplus_actif('00000000-0000-4000-8000-000000000302')::text;
+-- Depuis le lot 3 (20261213090000_lot3_flairplus.sql) : un impayé garde Flair+ 7 jours (avant : 'false').
+insert into res select 'impayé récent (fin de période à venir) : actif pendant la grâce de 7 jours', 'true', prive.flairplus_actif('00000000-0000-4000-8000-000000000302')::text;
 -- 302 redevient actif pour la suite.
 insert into res select '302 réactivé', 'ok',
   public.abonnement_appliquer('evt_testab302f', '00000000-0000-4000-8000-000000000302', 'actif', 'cus_testab302', 'sub_testab302',

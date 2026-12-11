@@ -3,7 +3,10 @@
 // { action: 'reinitialiser', user_id } : admin en double authentification (aal2), donne un mot de passe provisoire (pas d'e-mail pendant les tests).
 // { action: 'supprimer_utilisateur', user_id } : admin en double authentification (aal2), supprime le compte d'une autre personne.
 // Les deux actions admin refusent toute cible admin et sont écrites dans journal_admin.
+// Lot 3 : avant toute suppression, l'abonnement Stripe du compte (s'il existe) est annulé chez Stripe (abonnement.ts).
+// Si Stripe échoue, le compte n'est PAS supprimé : 409 abonnement_actif. Sans STRIPE_SECRET_KEY : comportement inchangé.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { annulerChezStripe, type Issue } from './abonnement.ts';
 
 // Origines autorisées : le site en ligne et les serveurs locaux de développement. À compléter au passage sur le nom de domaine.
 const ORIGINES = ['https://binos243.github.io', 'http://localhost:5173', 'http://localhost:4173'];
@@ -30,6 +33,14 @@ function niveau(jwt: string): string {
     return typeof o.aal === 'string' ? o.aal : '';
   } catch { return ''; }
 }
+// Annule l'abonnement Stripe du compte avant sa suppression. La ligne n'est lue que si la clé Stripe est présente.
+async function annulerAbonnement(uid: string): Promise<{ issue: Issue | 'lecture'; detail?: string }> {
+  const cle = Deno.env.get('STRIPE_SECRET_KEY') || '';
+  if (!cle) return { issue: 'sans_cle' };
+  const { data, error } = await admin.from('abonnements').select('fournisseur, abonnement_ext').eq('user_id', uid).maybeSingle();
+  if (error) return { issue: 'lecture', detail: error.code || error.message };
+  return annulerChezStripe(data, cle);
+}
 async function estAdmin(id: string): Promise<boolean> {
   const { data, error } = await admin.from('admins').select('user_id').eq('user_id', id).maybeSingle();
   if (error) throw error;
@@ -55,7 +66,10 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ error: 'requete' }, 400); }
 
   if (b.action === 'supprimer') {
-    const { error } = await admin.auth.admin.deleteUser(moi); // profil, titres et avis partent en cascade
+    const ab = await annulerAbonnement(moi);
+    if (ab.issue === 'lecture') return echec('serveur', ab.detail);
+    if (ab.issue === 'echec') return echec('abonnement_actif', ab.detail, 409);
+    const { error } = await admin.auth.admin.deleteUser(moi); // profil, titres, avis et abonnement partent en cascade
     if (error) return echec('serveur', error);
     return json({ ok: true });
   }
@@ -84,7 +98,13 @@ Deno.serve(async (req) => {
 
       const { error: ej } = await journal({ etape: 'demande' }); // écrit avant : l'action ne passe pas sans trace
       if (ej) return echec('journal', ej);
-      const { error } = await admin.auth.admin.deleteUser(cible); // profil, titres, visites, événements et avis en cascade
+      const ab = await annulerAbonnement(cible);
+      if (ab.issue === 'lecture' || ab.issue === 'echec') {
+        await journal({ echec: true, raison: ab.issue === 'echec' ? 'abonnement_actif' : 'lecture_abonnement' });
+        return ab.issue === 'echec' ? echec('abonnement_actif', ab.detail, 409) : echec('serveur', ab.detail);
+      }
+      if (ab.issue === 'annule') await journal({ etape: 'abonnement_annule' });
+      const { error } = await admin.auth.admin.deleteUser(cible); // profil, titres, visites, événements, avis et abonnement en cascade
       if (error) {
         await journal({ echec: true });
         return echec('serveur', error);

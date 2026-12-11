@@ -1,12 +1,16 @@
 // Paiement Flair+ : crée une session Stripe Checkout (abonnement) pour la personne connectée. Pas de SDK : fetch.
-// Corps : { formule?: 'mensuel' | 'annuel' } (mensuel par défaut). Réponse : { url } vers la page de paiement Stripe.
+// Corps : { formule?: 'mensuel' | 'annuel', essai?: boolean } (mensuel, sans essai par défaut). Réponse : { url } vers
+// la page de paiement Stripe. Essai (lot 3) : 7 jours, accordé seulement si paiement_droit.essai_possible (compte
+// vérifié, jamais abonné, au moins 30 notes).
 // Refus, dans cet ordre : 401 non_connecte ; 403 non_verifie (compte anonyme, ou ni e-mail confirmé ni Google/Apple) ;
-// 403 flairplus_eteint (interrupteur flairplus_actif de reglages_app) ; 409 deja_abonne ; 503 paiement_non_configure
-// (secrets absents) ; 400 formule ; 429 trop_de_demandes ; 502 stripe.
+// 403 flairplus_eteint (interrupteur flairplus_actif de reglages_app) ; 409 deja_abonne (impayé dans sa grâce compris) ;
+// 400 requete ; 503 paiement_non_configure (secrets absents) ; 400 formule ; 403 essai_impossible ; 429 trop_de_demandes ; 502 stripe.
 // Les trois premiers contrôles viennent de la RPC paiement_droit (prive.verifie, reglages_app, prive.flairplus_actif).
 // Secrets (collés par Aubin) : STRIPE_SECRET_KEY, STRIPE_PRICE_ID = « prix_mensuel » ou « prix_mensuel,prix_annuel ».
 // Le compte est relié à Stripe par client_reference_id et subscription_data.metadata.user_id (= user_id Supabase).
+// Parties pures (demande, essai, paramètres Stripe) : session.ts.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { choisirEssai, lireDemande, parametresCheckout, prixDe } from './session.ts';
 
 // Origines autorisées : le site en ligne et les serveurs locaux de développement. À compléter au passage sur le nom de domaine.
 const ORIGINES = ['https://binos243.github.io', 'http://localhost:5173', 'http://localhost:4173'];
@@ -64,37 +68,34 @@ Deno.serve(async (req) => {
   if (refus === 'deja_abonne') return json({ error: refus }, 409);
   if (refus) return echec('serveur', `refus inconnu ${refus}`);
 
-  let b: { formule?: unknown } = {};
+  let b: unknown = {};
   try {
     const texte = await req.text();
     if (texte) b = JSON.parse(texte);
   } catch {
     return json({ error: 'requete' }, 400);
   }
+  const demande = lireDemande(b);
+  if ('erreur' in demande && demande.erreur === 'requete') return json({ error: 'requete' }, 400);
 
   const cle = Deno.env.get('STRIPE_SECRET_KEY') || '';
-  const prix = (Deno.env.get('STRIPE_PRICE_ID') || '').split(',').map((x) => x.trim());
-  if (!cle || !prix[0]) return json({ error: 'paiement_non_configure' }, 503);
-  const formule = b.formule === undefined ? 'mensuel' : b.formule;
-  const choisi = formule === 'mensuel' ? prix[0] : formule === 'annuel' ? prix[1] : undefined;
-  if (!choisi || !/^price_[A-Za-z0-9]{1,200}$/.test(choisi)) return json({ error: 'formule' }, 400);
+  const secretPrix = Deno.env.get('STRIPE_PRICE_ID') || '';
+  if (!cle || !secretPrix.split(',')[0].trim()) return json({ error: 'paiement_non_configure' }, 503);
+  if ('erreur' in demande) return json({ error: 'formule' }, 400);
+  const choisi = prixDe(demande.formule, secretPrix);
+  if (!choisi) return json({ error: 'formule' }, 400);
+  const essai = choisirEssai(demande.essai, (droit as { essai_possible?: unknown }).essai_possible);
+  if ('erreur' in essai) return json({ error: essai.erreur }, 403);
   if (tropDeDemandes(moi)) return json({ error: 'trop_de_demandes' }, 429);
 
-  const base = retour(req);
-  const f = new URLSearchParams({
-    mode: 'subscription',
-    'line_items[0][price]': choisi,
-    'line_items[0][quantity]': '1',
-    client_reference_id: moi,
-    'metadata[user_id]': moi,
-    'subscription_data[metadata][user_id]': moi,
-    success_url: `${base}?flairplus=merci`,
-    cancel_url: `${base}?flairplus=annule`,
-    locale: 'fr',
+  const f = parametresCheckout({
+    prix: choisi,
+    moi,
+    base: retour(req),
+    essai: essai.essai,
+    client: (droit as { client_ext?: string | null }).client_ext,
+    email: who.user.email,
   });
-  const client = (droit as { client_ext?: string | null }).client_ext;
-  if (client && /^cus_[A-Za-z0-9]{1,200}$/.test(client)) f.set('customer', client); // même client Stripe qu'avant
-  else if (who.user.email) f.set('customer_email', who.user.email); // pré-rempli dans la page de paiement
 
   let r: Response;
   try {
