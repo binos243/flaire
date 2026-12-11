@@ -1,0 +1,29 @@
+{
+  "name": "flair-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:preview": "FLAIR_BASE=/flaire/preview/ vite build --outDir ../preview --emptyOutDir",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off",
+    "lint": "biome check src tests scripts e2e",
+    "typecheck": "tsc --noEmit",
+    "secrets": "node scripts/secrets.mjs",
+    "check": "npm run typecheck && npm run lint && npm run secrets && npm run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "1.63.0",
+    "@preact/preset-vite": "^2.10.6",
+    "preact": "^11.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}

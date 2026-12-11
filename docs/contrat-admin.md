@@ -71,6 +71,6 @@ Liste blanche (le client actuel `js/mesure.js` envoie déjà `visite`) :
 
 ## Interface
 
-- Nouvelle appli `app/`, route `#admin`, en Preact. Si l'appelant n'est pas admin : retour à l'accueil. S'il est admin sans double authentification : écran d'activation (QR code TOTP de Supabase `auth.mfa.enroll`, puis code à 6 chiffres), ou écran de saisie du code s'il a déjà un facteur.
+- Nouvelle appli `app/`, page séparée `app/admin.html` (en prévisualisation : `/flaire/preview/admin.html`), en Preact, qui ne charge pas l'ancienne appli. Elle reprend la session de l'appli (même origine, même stockage Supabase) ; sans session, elle affiche une connexion e-mail et mot de passe. Si l'appelant n'est pas admin : message et lien vers l'appli. S'il est admin sans double authentification : écran d'activation (QR code TOTP de Supabase `auth.mfa.enroll`, puis code à 6 chiffres), ou écran de saisie du code s'il a déjà un facteur.
 - Onglets : Santé (par défaut), Acquisition, Rétention, Moteur, Usage, Revenus, Utilisateurs, Contrôle, Réglages. Mobile d'abord (390 × 844).
 - Chaque chiffre affiche sa taille d'échantillon (« sur 8 personnes ») et, si `fiable` est faux, le voyant « pas encore fiable ». Un indicateur indisponible affiche sa phrase `indispo`.
