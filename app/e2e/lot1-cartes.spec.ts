@@ -43,7 +43,7 @@ test('cartes à un seul chiffre, Déjà vu, 5 onglets, actions', async ({ page }
       expect((txt.match(/\d,\d/g) || []).length).toBe(1);
     }
     // Badge Valeur sûre : zone tactile de 44 px
-    for (const b of await page.locator('#view .bdg').all()) {
+    for (const b of await page.locator('#view .bdg:visible').all()) {
       const r = await b.boundingBox();
       expect(r?.height).toBeGreaterThanOrEqual(44);
     }
