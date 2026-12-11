@@ -1257,15 +1257,17 @@ function priorsFromQuestionnaireSeul(q?: Questionnaire | null): FullPriors {
 /* Démo sans compte : 3 titres adorés suffisent. Tout est calculé dans le téléphone, à partir de la bibliothèque
    et du catalogue déjà étiquetés par Claude (affiches, résumés et plateformes inclus) : aucun appel réseau.
    Avec si peu de notes, les voisins (ressemblance d'ADN et de genres avec tes choix) pèsent autant que la régression,
-   et la moyenne de référence est celle d'un spectateur type (6,5), pas celle de tes trois coups de cœur. */
+   et la moyenne de référence est celle d'un spectateur type (6,5), pas celle de tes trois coups de cœur.
+   Option priors (lot 2) : point de départ tiré des duels de l'accueil (priorsFromQuestionnaire, voir duels.ts).
+   Sans elle, le calcul est inchangé à l'octet près. Branchement décidé par validation croisée : docs/moteur-duels.md. */
 function demo(
   picks: Title[],
   pool: Title[],
-  opts?: { n?: number; minYear?: number | null } | null,
+  opts?: { n?: number; minYear?: number | null; priors?: PriorOverrides | null } | null,
 ): DemoResult {
   opts = opts || {};
   const rated = picks.map((t) => Object.assign({}, t, { statut: 'vu', etoiles: 4, note: null }));
-  const model = train(rated, 0.5, priorsFromQuestionnaire({ reponses: {} }));
+  const model = train(rated, 0.5, opts.priors || priorsFromQuestionnaire({ reponses: {} }));
   model.mean = 6.5;
   const ids: Record<string, number> = {};
   picks.forEach((t) => {
