@@ -52,3 +52,29 @@ Règle : ce qui est **dans** les listes rendues par `render()` (chaînes HTML) r
 - **AdSense refuse `github.io`** : `pub_active` reste faux jusqu'au domaine d'Aubin (règle 7). L'emplacement est testé avec une fausse annonce en mode dev.
 - **Déjà vu dégrade les prédictions** : décision prise par validation croisée ; repli à w = 0.
 - **Bascule** : servir le build de `app/` à la racine (Cloudflare Pages sur le domaine), garder GitHub Pages 2 semaines, puis supprimer `js/` et `legacy-base.json`.
+
+## 7. Contrat entre l'ancien code et les îlots (directeur, à respecter par M3, M4a, M4b, M5)
+
+**M3 expose `window.Flair.actions`** (dans `app/src/legacy/app.js`, qui garde ses fonctions internes `rate`, `persist`, `ev`, `origine`) :
+
+| Fonction | Rôle |
+|---|---|
+| `fileNoter(n)` → `Titre[]` | Les n prochains titres à noter (même source que la file Noter actuelle, `D.claude.toRate`/`E.queue`), sans Déjà vu, vus, refusés ni passés, et respectant l'époque choisie |
+| `noter(id, etoiles, origine)` → `Promise` | Même chemin que l'actuel `rate` : prévision figée, `doc.origine`, événement `note` |
+| `marquer(id, statut, origine)` → `Promise` | `statut` ∈ `deja_vu`, `passe`, `a_voir` ; événement `deja_vu` ou `envie` |
+| `annuler(id, avant)` → `Promise` | Remet le titre dans l'état `avant` (copie prise avant l'action), pour « Annuler » pendant 5 s |
+| `resume()` → `{ notes, fiabilite, traits }` | Nombre de notes, fiabilité du profil (0 à 1, la jauge actuelle), 3 traits forts (libellé et poids), pour le compteur de Noter et l'écran de récompense (« Tes goûts ont bougé », comparaison avant et après la série) |
+| `valeurSurePerso()` → `{ v, n }` | Part des titres « Valeur sûre » (`prev.sure`) notés et aimés, sur les titres de la personne ; `n` prédictions vérifiées |
+| `ouvrir(id)` | Ouvre la fiche d'un titre |
+| `rendre()` | Redessine l'écran courant |
+
+**Emplacements laissés par M3 dans le HTML** (montés par `Flair.ilots.monter(racine)` dans `afterRender`) :
+- fiche : `<div data-ilot="ba" data-media="movie|tv" data-tmdb="70523" data-titre="…" data-langue-originale="de">` ;
+- route `#noter` : `<div data-ilot="noter"></div>` à la place de l'ancien écran Noter ;
+- badge « Valeur sûre » : un toucher appelle `Flair.ilots.ouvrirValeurSure(id, ecran)`.
+
+**Règles d'affichage du chiffre Valeur sûre (bulle, M4b)** : chiffre personnel si `valeurSurePerso().n ≥ 10` ; sinon chiffre des testeurs par la RPC `valeur_sure_collectif()` seulement si `n ≥ 30` et `personnes ≥ 5` ; sinon la phrase sans chiffre. Événement `explication_ouverte` avec `ecran` et `source_chiffre` (`perso`, `collectif`, `aucun`).
+
+**Statut `deja_vu`** : M3 l'ajoute à `STATUTS` (`legacy/data.js`) ; il n'est jamais compté comme une note (le moteur le gère déjà : `isRated` faux, exclu des rangées et de la file).
+
+**Les 8 points gênants du test des maquettes** (`docs/lot1-test-maquettes.md`) sont à corriger dans le code : plateforme visible sur les cartes de Pour toi (logo ou nom court), badge Valeur sûre avec « i » et zone de 44 px, rangée libellée « ta note prévue », œil Déjà vu de 44 px, code d'invitation affiché après « Inviter », Déjà vu et Pas vu bien distincts dans Noter avec des sous-titres lisibles, « Tes goûts ont bougé » au lieu de « ADN » sur la récompense avec une légende, et le cas « lecteur bloqué » de la bande-annonce avec le lien « Voir sur YouTube ».
