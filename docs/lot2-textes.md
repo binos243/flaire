@@ -217,7 +217,7 @@ Les boutons Apple et Google sont absents tant que leurs interrupteurs sont étei
 | Emplacement | Texte | Max |
 |---|---|---|
 | Titre | Ton adresse e-mail | 26 |
-| Indication du champ | prenom@exemple.fr | 24 |
+| Indication du champ | prenom@example.com | 24 |
 | Aide, petit | Pas de mot de passe. On t'envoie un lien. | 48 |
 | Bouton | Envoyer le lien | 22 |
 | Adresse mal écrite | Cette adresse n'a pas l'air bonne. | 38 |

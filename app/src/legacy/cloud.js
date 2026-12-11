@@ -6,18 +6,9 @@
   var F = window.Flair = window.Flair || {};
   var C = F.CONFIG || {};
   /* Clé de session propre à la nouvelle appli : le site en ligne (même domaine) garde 'flair-auth'.
-     Reprise au premier lancement : COPIE (jamais déplacement) d'une session 'flair-auth' existante. */
-  var CLE = 'flair2-auth', CLE_ANCIENNE = 'flair-auth';
-  function reprendreAncienne() {
-    try {
-      if (localStorage.getItem(CLE) !== null) return false;
-      var v = localStorage.getItem(CLE_ANCIENNE);
-      if (!v) return false;
-      localStorage.setItem(CLE, v);
-      return true;
-    } catch (e) { return false; }
-  }
-  reprendreAncienne();
+     Pas de copie de 'flair-auth' : deux copies d'un même jeton de renouvellement se l'useraient l'une l'autre,
+     et Supabase révoque alors toute la session (déconnexion des deux applis). On se reconnecte une fois. */
+  var CLE = 'flair2-auth';
   var client = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: CLE }
   });
