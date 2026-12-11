@@ -39,9 +39,9 @@
 
 ## Acquisition (`admin_acquisition(p_jours)`, 30 jours par défaut)
 
-- Événements depuis minuit (Paris) il y a `p_jours − 1` jours. Exclus : ceux des comptes exclus, et ceux des appareils ayant déjà servi à un compte exclu.
+- Événements depuis minuit (Paris) il y a `p_jours − 1` jours. Population des événements : `population_premier_contact()` (vraies personnes plus comptes anonymes ; toujours ni `@example.com` ni admin). Exclus : ceux des comptes test ou admin, et ceux des appareils ayant déjà servi à l'un d'eux. Un appareil passé par un compte anonyme n'est donc plus exclu.
 - **sources** : par `source` de l'événement, `visiteurs` = appareils distincts ayant un événement `visite`, `inscrits` = personnes (ou appareils) distinctes ayant un événement `inscription`.
-- **entonnoir** : appareils distincts pour `visite`, `demo_debut`, `demo_resultats`, `inscription_ouverte`, `inscription`, `questionnaire_fini` ; pour « première note » et « 10 notes », vraies personnes inscrites dans la période ayant au moins 1 ou 10 titres notés.
+- **entonnoir** (lot 2, migration 20261212110000) : appareils distincts, dans l'ordre « Visite », « Accueil commencé » (`demo_debut`), « Révélation » (`demo_resultats`), « Questionnaire fini » (`questionnaire_fini`, juste après la révélation), « Écran d'inscription » (`inscription_ouverte`), « Compte gardé » (`inscription`) ; pour « première note » et « 10 notes », vraies personnes inscrites dans la période ayant au moins 1 ou 10 titres notés.
 - **liens** : les sources qui ne sont pas un référent connu (direct, google, bing, tiktok, instagram, facebook, youtube, ia, autre, inconnu), donc venues d'un `?src=`. Approximation : un `?src=tiktok` se confond avec le référent tiktok.
 
 ## Rétention (`admin_retention()`)
@@ -114,3 +114,39 @@ Liste blanche du contrat (réservés compris). Ignorés sans erreur : nom hors l
 - Les événements de source `test` (appli servie en local par les tests automatiques, voir `js/mesure.js`) sont exclus.
 - Les étapes « Première note » et « 10 notes » ne comptent que les personnes inscrites depuis le début de la mesure, pour que toutes les étapes de l'entonnoir couvrent la même période.
 - Sans compte, seuls `visite`, `demo_debut`, `demo_resultats`, `inscription_ouverte`, `installation`, `fiche_ouverte`, `bande_annonce`, `pub_consentement`, `pub_affichee` et `flairplus_page` sont acceptés : les inscrits par source ne peuvent pas être forgés (migration 20261211183000).
+
+## Premier contact (`admin_premier_contact(p_jours)`, 30 jours par défaut ; migration 20261212110000)
+
+Onglet Acquisition, bloc « Premier contact ». Mêmes règles d'événements que l'acquisition : population `population_premier_contact()`, événements de source `test` exclus, appareils des comptes test ou admin exclus. On compte par **appareil** (`coalesce(appareil, user_id)`), sauf la vérification par e-mail, comptée par compte. Seuil : 30 par indicateur (taille d'échantillon = le nombre d'appareils ou de comptes distincts de la définition, affiché sous la valeur) ; « pas encore fiable » en dessous, ou sous 20 personnes.
+
+| Indicateur | En clair | Calcul | Échantillon (`n`) |
+|---|---|---|---|
+| `duree_mediane` | Temps que prend l'accueil, de premier cœur à révélation | médiane, en secondes, de `demo_resultats.duree_s` (si > 0), sinon de l'écart entre le premier `demo_debut` de l'appareil et sa première révélation suivante ; un appareil compte une fois | accueils terminés |
+| `taux_revelation` | Part des accueils commencés qui vont jusqu'à la révélation | appareils avec `demo_debut` suivi d'un `demo_resultats` / appareils avec `demo_debut` | accueils commencés |
+| `comptes_gardes` | Part des révélations qui se terminent par un compte | appareils ayant un `demo_resultats` et un `inscription` (le compte anonyme devenu inscrit, ou la création directe) / appareils ayant un `demo_resultats` | révélations vues |
+| `verifies_24h` | Part des inscrits par e-mail qui confirment leur adresse dans la journée | comptes dont `email_verifie` tombe dans les 24 h suivant leur premier `inscription` / comptes inscrits par e-mail (`methode` = `email` ou absente) depuis plus de 24 h. Les comptes Google ou Apple sont vérifiés d'office et ne comptent pas ; un compte de moins de 24 h ne compte pas encore | inscrits par e-mail depuis plus de 24 h |
+| `visite_finie` | Part des visites guidées ouvertes qui vont au bout | appareils avec `visite_guidee` `action = finie` / appareils avec un événement `visite_guidee` | visites guidées ouvertes |
+| `visite_passee` | Part des visites guidées abandonnées par « Passer » | appareils avec `action = passee` et sans `finie` / mêmes appareils | visites guidées ouvertes |
+| `integres` | Part des arrivées depuis un navigateur intégré (TikTok, Instagram…) | appareils dont une `visite` a `integre` ≠ `non` / appareils ayant une `visite` avec la propriété `integre` (les visites d'avant le lot 2 n'en ont pas et sont ignorées) | appareils venus |
+| `ouvrir_navigateur` | Part de ces arrivées qui touchent « Ouvrir dans ton navigateur » | appareils intégrés avec un événement `ouvrir_navigateur` / appareils intégrés | appareils en navigateur intégré |
+
+Les valeurs sont des parts de 0 à 1 (secondes pour la durée), affichées en pourcentage (« 2 min 40 s » pour la durée).
+
+## Événements du lot 2 (liste blanche de `prive.evenement`)
+
+Noms ajoutés. Les cinq premiers sont acceptés sans compte (appareil obligatoire) ; les quatre suivants exigent une session, anonyme comprise.
+
+| Événement | Sens | Propriétés |
+|---|---|---|
+| `coup_de_coeur` | Un titre est mis en coup de cœur dans l'accueil | `origine`, `lien` (vrai si c'est le titre du lien de vidéo) |
+| `recherche` | Une recherche de titre dans l'accueil | `origine`, `n_resultats` |
+| `reponse_accueil` | Une réponse à un bloc de l'accueil | `bloc` (plateformes, epoque, format, duel, decu), `choix` |
+| `ouvrir_navigateur` | Touche « Ouvrir dans ton navigateur » (en navigateur intégré) | `integre` |
+| `reprise` | Les réponses de l'accueil sont reprises dans un autre navigateur grâce au code | `src` |
+| `compte_anonyme` | Un compte anonyme vient d'être créé pour garder les réponses de l'accueil | |
+| `email_verifie` | Compte devenu non anonyme et adresse confirmée (envoyé par le navigateur qui confirme) ; ignoré si le compte est encore anonyme | `meme_navigateur` |
+| `bandeau_verification` | Bandeau « confirme ton e-mail » | `action` (vu, renvoyer, changer) |
+| `visite_guidee` | Bulle de la visite guidée | `etape` (1 à 3), `action` (vue, suivant, finie, passee, relancee) |
+
+Sens des événements existants dans l'accueil du lot 2 : `demo_debut` = premier cœur ; `demo_resultats` = révélation (`n_coups`, `duree_s`) ; `questionnaire_fini` est envoyé juste après la révélation ; `inscription_ouverte` = toucher d'un bouton de compte (`methode`) ; `inscription` (`methode`) = compte devenu non anonyme, ignoré si le compte est encore anonyme ; `visite` porte aussi `integre` (`non`, `tiktok`, `instagram`, `facebook`, `autre`) et `titre_lien`.
+Propriétés ajoutées à la liste blanche : `titre_lien`, `integre`, `lien`, `n_resultats`, `bloc`, `duree_s`, `meme_navigateur`, `etape`, `action`.

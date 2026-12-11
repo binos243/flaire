@@ -30,3 +30,10 @@ Migration `supabase/migrations/20261212090000_lot2_comptes.sql`, tests `supabase
 - **Non fait ici** : les libellés de l'entonnoir (« Accueil commencé », « Révélation », « Compte gardé ») et `admin_premier_contact()`. Ils reviennent à A1, pour que la sortie reste identique.
 - **La purge supprime dans `auth.users`** par SQL (rôle postgres). Le test le vérifie. Si le droit manque, il faudra passer par la fonction edge `compte`.
 - **Le contenu interne de `titres` et `duels` dans une reprise n'est pas validé** : seules la taille et les clés de premier niveau le sont. Point à faire relire par l'agent `securite`.
+
+## Corrections de la revue de sécurité (11 décembre, migration `20261212120000_lot2_revue_securite`, appliquée)
+
+- **Reprise** : plafond global d'échecs relevé à 5 000 en 10 minutes (au lieu de 100, qui permettait de bloquer toutes les reprises), plus 20 échecs par compte.
+- **Codes de partenaire** : 10 signes (40 bits) au lieu de 6 signes hexadécimaux (24 bits). Les codes existants sont renouvelés, sauf celui du compte admin (aucune écriture dans les données d'Aubin) ; aucun couple n'était lié. Le compte admin garde son ancien code jusqu'à ce qu'Aubin le renouvelle lui-même.
+- **Données collectives** : seuls les vrais comptes y entrent (ni anonymes ni `@example.com`) ; un titre n'est rendu que s'il est noté par au moins 2 autres personnes ; un compte anonyme reçoit un résultat vide ; le point de départ commun exige 3 modèles. Contrôle sur la vraie base (transaction annulée) : 7 sur 7.
+- **Reportés (mineurs)** : limite de débit de la fonction `tmdb` (lot 3) ; durée du code à 6 chiffres à régler à 15 minutes dans Supabase (Auth, action d'Aubin) ; flux PKCE avant d'allumer Google ou Apple ; `inscription` en 410 avant le social du lot 4.

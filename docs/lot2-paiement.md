@@ -17,7 +17,7 @@ Tout est écrit, rien n'est allumé. Tant qu'Aubin n'a pas créé son compte Str
 
 ### Réponses des deux fonctions
 
-- **`stripe-webhook`** : 503 si `STRIPE_WEBHOOK_SECRET` ou `STRIPE_SECRET_KEY` manque ; 400 sans écriture si l'en-tête manque, si la signature est fausse, si l'horodatage a plus de 5 minutes, ou si l'événement a déjà été traité ; 200 si l'événement est écrit ou volontairement ignoré (autre type, compte inconnu, événement plus ancien) ; 500 si Stripe ou la base échouent (Stripe renverra l'événement).
+- **`stripe-webhook`** : 503 si `STRIPE_WEBHOOK_SECRET` ou `STRIPE_SECRET_KEY` manque ; 400 sans écriture si l'en-tête manque, si la signature est fausse, si l'horodatage a plus de 5 minutes ; 200 « deja_vu » sans écriture si l'événement a déjà été traité ; 200 si l'événement est écrit ou volontairement ignoré (autre type, compte inconnu, événement plus ancien) ; 500 si Stripe ou la base échouent (Stripe renverra l'événement).
 - **`paiement`** (corps `{ "formule": "mensuel" | "annuel" }`) : 401 sans session ; 403 `non_verifie` (compte anonyme, ou ni e-mail confirmé ni Google/Apple) ; 403 `flairplus_eteint` ; 409 `deja_abonne` ; 503 `paiement_non_configure` ; 429 au-delà de 5 sessions en 10 minutes ; sinon `{ "url": ... }`, la page de paiement Stripe.
 
 ## 2. Déploiement (directeur)
