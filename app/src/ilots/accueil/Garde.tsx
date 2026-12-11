@@ -203,7 +203,7 @@ export function Garde({ profil, ecran, setEcran }: Props) {
 }
 
 /* ---------- e-mail ---------- */
-async function envoyer(adresse: string, connu: boolean): Promise<'ok' | 'reseau' | 'erreur'> {
+async function envoyer(adresse: string, connu: boolean): Promise<'ok' | 'reseau' | 'ferme' | 'erreur'> {
   const c = cloud();
   if (!c) return 'erreur';
   try {
@@ -218,12 +218,14 @@ async function envoyer(adresse: string, connu: boolean): Promise<'ok' | 'reseau'
     const m = String((x as Error).message ?? '');
     const k = (x as { code?: string }).code;
     if (!connu && /already|registered|exists|déjà/i.test(m)) return envoyer(adresse, true);
+    if (/not authorized|not_authorized|not allowed|n.est pas autoris/i.test(m)) return 'ferme';
     return k === 'reseau' ? 'reseau' : 'erreur';
   }
 }
 const MSG: Record<string, string> = {
   reseau: 'Pas de connexion. Réessaie dans un instant.',
-  erreur: 'Ça n’a pas marché. Réessaie.',
+  ferme: 'L’envoi d’e-mails n’est pas encore ouvert. Tes résultats restent gardés sur ce téléphone.',
+  erreur: 'Ça n’a pas marché. Réessaie dans quelques minutes.',
 };
 
 function Email({ retour }: { retour: () => void }) {

@@ -59,7 +59,9 @@ function messageErreur(e: unknown): string {
   const m = String((e as { message?: string } | null)?.message ?? '');
   const st = (e as { status?: number } | null)?.status;
   if (st === 0 || /fetch|network/i.test(m)) return 'Pas de connexion. Réessaie dans un instant.';
-  return "Ça n'a pas marché. Réessaie.";
+  if (/not authorized|not allowed/i.test(m))
+    return 'L’envoi d’e-mails n’est pas encore ouvert. Tes résultats restent gardés sur ce téléphone.';
+  return 'Ça n’a pas marché. Réessaie dans quelques minutes.';
 }
 
 export function BandeauVerification(props: Record<string, string> = {}) {

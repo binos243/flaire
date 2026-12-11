@@ -74,9 +74,51 @@ export function neuf(redo = false): EtatAccueil {
   };
 }
 
+const texte = (v: unknown): v is string => typeof v === 'string';
+const listeTextes = (v: unknown): v is string[] => Array.isArray(v) && v.every(texte);
+/** Vrai si l'état lu sur l'appareil a la bonne forme partout où l'écran s'y fie. */
+export function etatValide(e: unknown): e is EtatAccueil {
+  if (!e || typeof e !== 'object') return false;
+  const x = e as Record<string, unknown>;
+  const dans = (v: unknown, l: unknown[]) => v === null || l.indexOf(v) >= 0;
+  return (
+    x.v === 1 &&
+    dans(x.etape, ['grille', 'revelation', 'fini']) &&
+    x.etape !== null &&
+    Array.isArray(x.picks) &&
+    x.picks.every(
+      (p) =>
+        !!p &&
+        typeof p === 'object' &&
+        texte((p as Pick).id) &&
+        ((p as Pick).e === 'coeur' || (p as Pick).e === 'vu'),
+    ) &&
+    !!x.titres &&
+    typeof x.titres === 'object' &&
+    !Array.isArray(x.titres) &&
+    (x.plats === null || x.plats === undefined || listeTextes(x.plats)) &&
+    listeTextes(x.vus) &&
+    listeTextes(x.envies) &&
+    Array.isArray(x.duels) &&
+    x.duels.every(
+      (d) => !!d && typeof d === 'object' && texte((d as { a: unknown }).a) && texte((d as { b: unknown }).b),
+    ) &&
+    (x.reponses == null ||
+      (typeof x.reponses === 'object' &&
+        Object.values(x.reponses as object).every((n) => typeof n === 'number'))) &&
+    (x.decu === null || texte(x.decu)) &&
+    (x.epoque === null || typeof x.epoque === 'number') &&
+    dans(x.format, ['films', 'series', 'les deux'])
+  );
+}
 function charger(): EtatAccueil {
-  const e = lire<EtatAccueil | null>('accueil', null);
-  return e && e.v === 1 ? { ...neuf(), ...e } : neuf();
+  const e = lire<unknown>('accueil', null);
+  if (e === null) return neuf();
+  if (etatValide(e)) return { ...neuf(), ...e };
+  // état abîmé : on repart d'un accueil vide, et on efface ce qui était gardé
+  const n = neuf();
+  ecrire('accueil', n);
+  return n;
 }
 
 export const accueil = boite<EtatAccueil>(charger());

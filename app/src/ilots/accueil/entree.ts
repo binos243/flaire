@@ -56,10 +56,30 @@ async function titreDuLien(cle: string): Promise<void> {
   void synchro();
 }
 
+/** Seuls ces types de lien d'e-mail sont appliqués. */
+export const TYPES_LIEN = ['email_change', 'email', 'magiclink'];
+
+/** Adresse du compte non anonyme déjà ouvert sur cet appareil, sinon null. */
+function compteOuvert(): string | null {
+  const c = L().data?.state?.compte as
+    | { etat?: string; anonyme?: boolean; email?: string | null }
+    | undefined;
+  return c?.etat === 'connecte' && c.anonyme !== true ? (c.email ?? 'un autre compte') : null;
+}
+
 /** Lien d'e-mail ouvert où que ce soit : ouvre la même personne, reprend ses résultats. */
 async function lienEmail(th: string, type: string, code: string | null): Promise<void> {
   const c = cloud();
   if (!c) return;
+  if (TYPES_LIEN.indexOf(type) < 0) return;
+  const ouvert = compteOuvert();
+  if (
+    ouvert &&
+    !window.confirm(
+      `Cet appareil est déjà connecté avec ${ouvert}. Ouvrir ce lien te connecte avec un autre compte. Continuer ?`,
+    )
+  )
+    return;
   const e0 = accueil.get();
   const memeNavigateur = e0.picks.length > 0 && e0.email != null;
   try {
@@ -71,7 +91,12 @@ async function lienEmail(th: string, type: string, code: string | null): Promise
       if (memeNavigateur) maj({ confirme: true });
       else await depuisServeur();
     } else if (code) {
-      await fusionner(code);
+      if (window.confirm('Ajouter les titres choisis sur cet appareil à ton compte ?'))
+        await fusionner(code);
+      else {
+        repartir();
+        maj({ etape: 'fini' });
+      }
     }
     await L().data?.charger?.();
     window.dispatchEvent(new CustomEvent('flair:accueil-fini'));

@@ -9,7 +9,7 @@ export type Indic = {
   personnes?: number;
 };
 
-export type Format = 'nombre' | 'pct' | 'sur10';
+export type Format = 'nombre' | 'pct' | 'sur10' | 'duree';
 
 export function enSurDix(part: number): string {
   const k = Math.max(0, Math.min(10, Math.round(part * 10)));
@@ -20,10 +20,20 @@ export function pct(part: number): string {
   return `${Math.round(part * 100)} %`;
 }
 
+/** Durée en secondes : « 45 s », « 2 min 40 s », « 3 min ». */
+export function duree(secondes: number): string {
+  const s = Math.max(0, Math.round(secondes));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  const reste = s % 60;
+  return reste === 0 ? `${m} min` : `${m} min ${reste} s`;
+}
+
 export function valeur(v: number | null, format: Format): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '–';
   if (format === 'sur10') return enSurDix(v);
   if (format === 'pct') return pct(v);
+  if (format === 'duree') return duree(v);
   return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(v);
 }
 

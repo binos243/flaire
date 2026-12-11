@@ -587,6 +587,7 @@
       else h += '<div class="panel emptyc"><p><b>Pas encore assez de titres en commun.</b></p><p class="muted">Plus vous notez, plus on trouve.</p><a class="btn btn-p" href="#noter">Noter 10 titres de plus</a></div>';
       return h;
     }
+    if (cp().anonyme === true) return h + '<h1>Ensemble</h1><section class="panel inv" data-ensemble="garde" aria-labelledby="inv-h"><h2 id="inv-h">Garde tes résultats pour te lier à ton ou ta partenaire</h2><p class="muted">Un compte gardé permet de vous retrouver tous les deux.</p><a class="btn btn-p btn-w" href="#profil" data-act="garder-resultats">Garder mes résultats</a></section>';
     var code = (ds().profil || {}).code_partage || '';
     h += '<h1>Ensemble</h1><section class="panel inv" aria-labelledby="inv-h"><h2 id="inv-h">Regarder à deux</h2><p class="muted">Invite quelqu’un. Flair te montre les titres que vous aimerez tous les deux.</p><button class="btn btn-p btn-w" type="button" data-act="invite">Inviter</button>';
     if (S.invited) h += '<div class="invc"><span>Ton code : <b class="code" id="my-code">' + esc(code || '…') + '</b></span><button class="btn btn-s" type="button" data-act="copycode"' + (code ? '' : ' disabled') + '>Copier</button></div>' + (S.canShare ? '' : '<button class="btn btn-w" type="button" data-act="copymsg">Copier le message</button>');
@@ -1001,7 +1002,20 @@
     var code = (S.pCode || '').trim().toUpperCase(); if (!code || !D || S.pBusy) return;
     S.pBusy = true; S.pErr = null; render();
     Promise.resolve().then(function () { return D.lier(code); }).then(function (n) { S.pBusy = false; S.pCode = ''; ev('partenaire_lie'); toast('Comptes liés' + (typeof n === 'string' && n ? ' avec ' + n : '') + '.'); onChange(); },
-      function (e) { S.pBusy = false; S.pErr = e && e.code === 'reseau' ? 'Pas de connexion. Réessaie dans un instant.' : e && e.code === 'email_non_verifie' ? (F.ilots && F.ilots.moiNonVerifie && F.ilots.moiNonVerifie() ? 'Vérifie ton e-mail pour rejoindre ton ou ta partenaire.' : 'Cette personne doit d’abord vérifier son e-mail.') : 'Ce code ne marche pas. Vérifie-le.'; render(); });
+      function (e) {
+        S.pBusy = false;
+        if (e && e.code === 'email_non_verifie') {
+          /* le refus vient de MON compte s'il est anonyme ou non vérifié : relire l'état avant de parler de l'autre personne */
+          var I = F.ilots || {};
+          Promise.resolve(I.relireVerification ? I.relireVerification() : null).catch(function () { }).then(function () {
+            var moi = cp().anonyme === true || (I.moiNonVerifie && I.moiNonVerifie());
+            S.pErr = moi ? 'Vérifie ton e-mail pour rejoindre ton ou ta partenaire.' : 'Cette personne doit d’abord vérifier son e-mail.';
+            render();
+          });
+          return;
+        }
+        S.pErr = e && e.code === 'reseau' ? 'Pas de connexion. Réessaie dans un instant.' : 'Ce code ne marche pas. Vérifie-le.'; render();
+      });
   }
   function doUnlink() {
     if (!D || S.pBusy) return;

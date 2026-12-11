@@ -1,6 +1,8 @@
 -- Tests du lot 2 (B1, transaction annulée) : social vérifié, colonnes de profils, code de reprise, mesure,
 -- acquisition inchangée, purge des anonymes. À exécuter d'un bloc, en tant que postgres, APRÈS la migration
 -- 20261212090000_lot2_comptes.sql. Résultat attendu : reussis = total, echecs = null.
+-- NB : les 3 tests « admin_acquisition identique » ne valent qu'AVANT la migration 20261212110000 (libellés et ordre
+-- de l'entonnoir changés exprès) ; après elle, ils échouent normalement. Passé à 43 sur 43 le 11 décembre.
 -- Faux comptes : *@example.com (exclus des statistiques) et comptes anonymes de test. Aucune donnée réelle n'est
 -- écrite : tout est annulé par le rollback final.
 begin;

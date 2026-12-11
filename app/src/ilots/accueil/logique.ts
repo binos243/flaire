@@ -97,8 +97,18 @@ const MOTS: Record<string, string> = {
   real: 'les twists',
   fin: 'les vraies fins',
 };
-const MOTS_FUIR: Record<string, string> = { lent: 'les histoires trop lentes' };
-const mot = (k: string, fuir = false) => (fuir && MOTS_FUIR[k]) || MOTS[k] || '';
+const mot = (k: string) => MOTS[k] || '';
+/** « à » devant un mot de la liste : le suspense -> au suspense, les twists -> aux twists. */
+const apres = (m: string): string =>
+  m.startsWith('le ')
+    ? `au ${m.slice(3)}`
+    : m.startsWith('les ')
+      ? `aux ${m.slice(4)}`
+      : m.startsWith('la ')
+        ? `à la ${m.slice(3)}`
+        : m.startsWith('l’')
+          ? `à ${m}`
+          : `à ${m}`;
 
 function goutsPositifs(e: EtatAccueil, picks: Title[]): string[] {
   const r = reponsesDe(e);
@@ -122,11 +132,20 @@ export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
   let l1 =
     pos.length === 2 ? `Tu aimes ${pos[0]} et ${pos[1]}.` : pos.length ? `Tu aimes ${pos[0]}.` : '';
   if (l1.length > 38 && pos.length === 2) l1 = `Tu aimes ${pos[0]}.`;
+  // Les duels ne disent jamais « tu fuis » (un seul duel ne suffit pas, et la révélation ne les lit pas) :
+  // ils donnent seulement « Tu préfères X à Y ».
   const r = reponsesDe(e);
-  const fuis = Object.keys(r)
-    .filter((k) => (r[k] ?? 0) < 0 && MOTS[k])
+  const aimes = Object.keys(r)
+    .filter((k) => (r[k] ?? 0) > 0 && MOTS[k])
+    .sort((a, b) => (r[b] ?? 0) - (r[a] ?? 0) || (a < b ? -1 : 1));
+  const rejetes = Object.keys(r)
+    .filter((k) => (r[k] ?? 0) < 0 && MOTS[k] && aimes.indexOf(k) < 0)
     .sort((a, b) => (r[a] ?? 0) - (r[b] ?? 0) || (a < b ? -1 : 1));
-  const l2 = fuis.length ? `Tu fuis ${mot(fuis[0] as string, true)}.` : '';
+  let l2 = '';
+  if (aimes[0] && rejetes[0]) {
+    l2 = `Tu préfères ${mot(aimes[0])} ${apres(mot(rejetes[0]))}.`;
+    if (l2.length > 38) l2 = '';
+  }
   let l3 = '';
   if (e.format != null || e.epoque != null) {
     const f = e.format ?? 'les deux';
@@ -136,6 +155,13 @@ export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
       ep === 2015 ? adjectif(f, true) : ep === 0 ? 'de toutes les époques' : `depuis ${ep}`;
     l3 = `Tu regardes surtout ${nom}, ${quand}.`;
   }
+  const lp =
+    e.plats == null
+      ? ''
+      : e.plats.length
+        ? 'Tes abonnements sont pris en compte.'
+        : 'Pas d’abonnement : on te montre tout.';
+  if (!l3 && lp) l3 = lp;
   if (!l1 && !l2 && !l3) return ['Voilà un premier aperçu de tes goûts.'];
   if (l1) out.push(l1);
   out.push(l2 || 'Ce que tu fuis, on le saura mieux avec tes notes.');
@@ -144,6 +170,12 @@ export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
 }
 
 /* ---------- révélation ---------- */
+export interface Revele {
+  cartes: Carte[];
+  picks: Title[];
+  /** Des plateformes sont choisies mais aucun titre proposé n'y est : on le dit au lieu de marquer chaque carte. */
+  aucuneSurPlats: boolean;
+}
 export interface Carte {
   t: Title;
   m: number;
@@ -177,7 +209,7 @@ function raisonDe(
 }
 
 /** Les cartes, dans l'ordre. Sans l'option priors : la révélation garde le point de départ neutre. */
-export function revelation(e: EtatAccueil): { cartes: Carte[]; picks: Title[] } {
+export function revelation(e: EtatAccueil): Revele {
   pool();
   const picks = coeurs(e)
     .map((p) => titreParId(p.id, e))
@@ -202,23 +234,24 @@ export function revelation(e: EtatAccueil): { cartes: Carte[]; picks: Title[] } 
   if (candidats.length < 12) candidats = base;
   const minYear = e.epoque == null ? 2010 : e.epoque;
   const ecartes = new Set(e.vus);
-  const items = E.demo(picks, candidats, { n: 12, minYear }).items.filter(
+  const items = E.demo(picks, candidats, { n: 40, minYear }).items.filter(
     (x) => !ecartes.has(x.t.id),
   );
   const plats = e.plats ?? [];
+  // Le tri par plateforme se fait sur un lot assez large (40) : avec 12 titres seulement, une petite plateforme
+  // (Canal+) n'en avait souvent aucun et les 3 cartes sortaient « Hors abonnement ».
+  const sur = plats.length ? items.filter((x) => surSesPlats(x.t, plats)) : [];
+  const aucuneSurPlats = plats.length > 0 && sur.length === 0;
   const tries = plats.length
-    ? [
-        ...items.filter((x) => surSesPlats(x.t, plats)),
-        ...items.filter((x) => !surSesPlats(x.t, plats)),
-      ]
-    : items;
+    ? [...sur, ...items.filter((x) => !surSesPlats(x.t, plats))].slice(0, 12)
+    : items.slice(0, 12);
   const cartes = tries.map((x) => ({
     t: x.t,
     m: x.p.m,
     raison: raisonDe(e, x.t, x.p.near[0]?.titre, picks),
-    hors: plats.length > 0 && !surSesPlats(x.t, plats),
+    hors: plats.length > 0 && !aucuneSurPlats && !surSesPlats(x.t, plats),
   }));
-  return { cartes, picks };
+  return { cartes, picks, aucuneSurPlats };
 }
 
 /* ---------- code de reprise : réponses seules (clés permises par le serveur) ---------- */
@@ -259,18 +292,67 @@ export interface Decode {
   /** Titres à aller chercher (hors catalogue local) : « movie-603 ». */
   tmdb: string[];
 }
-export function decoderReprise(r: ReponsesReprise): Decode {
+export const EPOQUES_VALEURS: readonly number[] = [2015, 2010, 2000, 0];
+export const FORMATS_VALEURS: readonly string[] = ['films', 'series', 'les deux'];
+const RE_TMDB = /^(movie|tv)-\d{1,9}$/;
+const RE_SRC = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
+const CHOIX_DUEL = ['a', 'b', 'deux', 'aucun', 'passe'];
+const PLATS_DEFAUT = ['Netflix', 'Prime Video', 'Disney+', 'Apple TV+', 'Canal+', 'HBO Max', 'Paramount+'];
+export function plateformesConnues(): string[] {
+  const l = (window as unknown as { Flair?: { PLATFORMS?: unknown } }).Flair?.PLATFORMS;
+  return Array.isArray(l) && l.every((x) => typeof x === 'string') ? (l as string[]) : PLATS_DEFAUT;
+}
+const tableauTexte = (v: unknown, max: number): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 80).slice(0, max) : [];
+function refConnue(id: string): boolean {
+  pool();
+  return !!PAR_ID[id] || !!L().libraryTitle?.(id);
+}
+
+/** Ne garde du contenu d'une reprise que ce qui est de la bonne forme : tout le reste est ignoré. */
+export function repriseSure(brut: unknown): ReponsesReprise {
+  const r = (brut && typeof brut === 'object' ? brut : {}) as Record<string, unknown>;
+  const titres = tableauTexte(r.titres, 60).filter((s) => {
+    const i = s.indexOf(':');
+    if (i < 1 || ['c', 'v', 'd', 'x', 'e'].indexOf(s.slice(0, i)) < 0) return false;
+    const id = s.slice(i + 1);
+    return id.startsWith('tmdb:') ? RE_TMDB.test(id.slice(5)) : refConnue(id);
+  });
+  const cles = AMBIANCES.map((a) => a.k as string);
+  const duels = tableauTexte(r.duels, 12).filter((s) => {
+    const [a, b, c, reste] = s.split('|');
+    return (
+      reste === undefined &&
+      cles.indexOf(a ?? '') >= 0 &&
+      cles.indexOf(b ?? '') >= 0 &&
+      CHOIX_DUEL.indexOf(c ?? '') >= 0
+    );
+  });
+  const connues = plateformesConnues();
+  const o: ReponsesReprise = {
+    titres,
+    duels,
+    epoque: typeof r.epoque === 'number' && EPOQUES_VALEURS.indexOf(r.epoque) >= 0 ? r.epoque : null,
+    format: typeof r.format === 'string' && FORMATS_VALEURS.indexOf(r.format) >= 0 ? r.format : null,
+    plateformes: Array.isArray(r.plateformes)
+      ? tableauTexte(r.plateformes, 12).filter((p) => connues.indexOf(p) >= 0)
+      : null,
+    src: typeof r.src === 'string' && RE_SRC.test(r.src) ? r.src : null,
+    titre_lien: typeof r.titre_lien === 'string' && RE_TMDB.test(r.titre_lien) ? r.titre_lien : null,
+  };
+  return o;
+}
+export function decoderReprise(brut: ReponsesReprise): Decode {
+  const r = repriseSure(brut);
   const d: Decode = { picks: [], decu: null, vus: [], envies: [], duels: [], tmdb: [] };
   for (const s of r.titres ?? []) {
     const i = s.indexOf(':');
-    if (i < 1) continue;
     const code = s.slice(0, i);
     let id = s.slice(i + 1);
     if (id.startsWith('tmdb:')) {
       const c = id.slice(5);
-      const t = /^(movie|tv)-(\d+)$/.exec(c);
-      if (!t) continue;
-      const connu = parTmdb(t[1] as string, Number(t[2]));
+      const t = RE_TMDB.exec(c) as RegExpExecArray;
+      const connu = parTmdb(t[1] as string, Number(c.split('-')[1]));
       if (connu) id = connu.id;
       else {
         d.tmdb.push(c);
@@ -285,8 +367,7 @@ export function decoderReprise(r: ReponsesReprise): Decode {
   }
   for (const s of r.duels ?? []) {
     const [a, b, choix] = s.split('|');
-    if (a && b && ['a', 'b', 'deux', 'aucun', 'passe'].indexOf(choix ?? '') >= 0)
-      d.duels.push({ a, b, choix: choix as ReponseDuel['choix'] });
+    d.duels.push({ a: a as string, b: b as string, choix: choix as ReponseDuel['choix'] });
   }
   return d;
 }

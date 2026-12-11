@@ -3,7 +3,15 @@
 import { reponsesDuels } from '../../engine/duels';
 import type { Title } from '../../engine/engine';
 import { cloud, L, mesurer } from './legacy';
-import { cleTmdb, decoderReprise, docDe, encoderReprise, parTmdb, titreParId } from './logique';
+import {
+  cleTmdb,
+  decoderReprise,
+  docDe,
+  encoderReprise,
+  parTmdb,
+  repriseSure,
+  titreParId,
+} from './logique';
 import { accueil, type EtatAccueil, maj } from './store';
 
 /** Événement envoyé une seule fois par accueil (clé = nom). */
@@ -208,8 +216,9 @@ export async function creerCode(): Promise<string | null> {
 export async function appliquerReprise(code: string): Promise<boolean> {
   const c = cloud();
   if (!c) return false;
-  const r = await c.repriseLire(code);
-  if (!r) return false;
+  const brut = await c.repriseLire(code);
+  if (!brut) return false;
+  const r = repriseSure(brut);
   const d = decoderReprise(r);
   const titres: Record<string, Title> = {};
   for (const cle of d.tmdb) {

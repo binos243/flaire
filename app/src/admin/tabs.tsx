@@ -153,6 +153,49 @@ type Acq = {
   depuis: string | null;
 };
 
+type PremierContact = {
+  duree_mediane: Indic;
+  taux_revelation: Indic;
+  comptes_gardes: Indic;
+  verifies_24h: Indic;
+  visite_finie: Indic;
+  visite_passee: Indic;
+  integres: Indic;
+  ouvrir_navigateur: Indic;
+};
+
+function PremierContactBloc({ jours }: { jours: number }) {
+  return (
+    <Vue<PremierContact> nom="admin_premier_contact" args={{ p_jours: jours }}>
+      {(d) => (
+        <section data-bloc="premier-contact">
+          <h2>Premier contact</h2>
+          <Indicateur nom="Durée de l'accueil (médiane)" ind={d.duree_mediane} format="duree" />
+          <Indicateur
+            nom="Accueils allés jusqu'à la révélation"
+            ind={d.taux_revelation}
+            format="pct"
+          />
+          <Indicateur
+            nom="Comptes gardés après la révélation"
+            ind={d.comptes_gardes}
+            format="pct"
+          />
+          <Indicateur nom="Inscrits vérifiés en moins de 24 h" ind={d.verifies_24h} format="pct" />
+          <Indicateur nom="Visite guidée finie" ind={d.visite_finie} format="pct" />
+          <Indicateur nom="Visite guidée passée" ind={d.visite_passee} format="pct" />
+          <Indicateur nom="Arrivées depuis un navigateur intégré" ind={d.integres} format="pct" />
+          <Indicateur
+            nom="« Ouvrir dans ton navigateur » utilisé"
+            ind={d.ouvrir_navigateur}
+            format="pct"
+          />
+        </section>
+      )}
+    </Vue>
+  );
+}
+
 export function Acquisition() {
   const [jours, setJours] = useState(30);
   return (
@@ -208,6 +251,7 @@ export function Acquisition() {
           </>
         )}
       </Vue>
+      <PremierContactBloc jours={jours} />
     </>
   );
 }
