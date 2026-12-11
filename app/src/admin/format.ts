@@ -1,0 +1,55 @@
+// Mise en forme des chiffres de l'espace admin. Les taux arrivent en parts de 0 à 1.
+
+export type Indic = {
+  v: number | null;
+  n: number;
+  unite: string;
+  fiable: boolean;
+  indispo?: string;
+};
+
+export type Format = 'nombre' | 'pct' | 'sur10';
+
+export function enSurDix(part: number): string {
+  const k = Math.max(0, Math.min(10, Math.round(part * 10)));
+  return `${k} fois sur 10`;
+}
+
+export function pct(part: number): string {
+  return `${Math.round(part * 100)} %`;
+}
+
+export function valeur(v: number | null, format: Format): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return '–';
+  if (format === 'sur10') return enSurDix(v);
+  if (format === 'pct') return pct(v);
+  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(v);
+}
+
+export function surN(n: number, unite: string): string {
+  return `sur ${n} ${unite}`;
+}
+
+export function dateCourte(iso: string | null | undefined): string {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  return d.toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Europe/Paris',
+  });
+}
+
+export function dateHeure(iso: string | null | undefined): string {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  return d.toLocaleString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Paris',
+  });
+}

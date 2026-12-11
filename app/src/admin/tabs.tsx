@@ -1,0 +1,463 @@
+import { useState } from 'preact/hooks';
+import { rpc } from './api';
+import { dateCourte, dateHeure, type Indic, pct, valeur } from './format';
+import { Barres, Erreur, Indicateur, messageErreur, Vue } from './ui';
+
+type Serie = { semaine: string; v: number }[];
+type Feu = {
+  cle: string;
+  libelle: string;
+  v: number | null;
+  unite: string;
+  seuil?: number | string | null;
+  etat: 'vert' | 'orange' | 'rouge' | 'gris';
+  n: number;
+  fiable: boolean;
+};
+type Sante = {
+  phare: Indic & { serie?: Serie };
+  serie?: Serie;
+  feux: Feu[];
+  revenus: { jour?: Indic; mois?: Indic };
+  alertes: { code: string; libelle: string; nombre: number }[];
+  population: number;
+  depuis: string | null;
+};
+
+const ETAT: Record<Feu['etat'], string> = {
+  vert: 'vert',
+  orange: 'orange',
+  rouge: 'rouge',
+  gris: 'gris',
+};
+const ETAT_TXT: Record<Feu['etat'], string> = {
+  vert: 'tout va bien',
+  orange: 'à surveiller',
+  rouge: 'à régler',
+  gris: 'pas assez de données',
+};
+
+function GraphiqueSerie({ serie }: { serie: Serie }) {
+  const max = Math.max(1, ...serie.map((s) => s.v ?? 0));
+  const w = 300;
+  const h = 90;
+  const bw = w / Math.max(1, serie.length);
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h + 16}`}
+      width="100%"
+      role="img"
+      aria-label="Visionnages réussis sur les 8 dernières semaines"
+    >
+      {serie.map((s, i) => {
+        const bh = ((s.v ?? 0) / max) * h;
+        const derniere = i === serie.length - 1;
+        return (
+          <g key={s.semaine}>
+            <rect
+              x={i * bw + 4}
+              y={h - bh}
+              width={bw - 8}
+              height={Math.max(bh, 1)}
+              rx="3"
+              fill={derniere ? '#ff4f5e' : '#2c2c34'}
+            />
+            <text x={i * bw + bw / 2} y={h + 12} textAnchor="middle" fontSize="9" fill="#a1a1aa">
+              {dateCourte(s.semaine).replace(/\.$/, '')}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export function Sante() {
+  return (
+    <Vue<Sante> nom="admin_sante">
+      {(d) => {
+        const serie = d.phare.serie ?? d.serie ?? [];
+        return (
+          <>
+            <Indicateur nom="Visionnages réussis cette semaine" ind={d.phare} />
+            {serie.length > 0 && (
+              <div class="carte">
+                <div class="mu">Les 8 dernières semaines</div>
+                <GraphiqueSerie serie={serie} />
+              </div>
+            )}
+            <h2>Les 5 feux</h2>
+            {d.feux.map((f) => (
+              <div class="carte feu" key={f.cle} data-feu={f.cle} data-etat={f.etat}>
+                <span class={`pt ${ETAT[f.etat]}`} role="img" aria-label={ETAT_TXT[f.etat]} />
+                <div class="txt">
+                  <h3>{f.libelle}</h3>
+                  <div class="mu">
+                    {ETAT_TXT[f.etat]} · sur {f.n} {f.unite}
+                  </div>
+                  {!f.fiable && <span class="pastille">pas encore fiable</span>}
+                </div>
+                <div class="v">{valeur(f.v, 'nombre')}</div>
+              </div>
+            ))}
+            <h2>Revenus</h2>
+            <div class="grille">
+              <Indicateur nom="Aujourd'hui" ind={d.revenus?.jour} />
+              <Indicateur nom="Ce mois-ci" ind={d.revenus?.mois} />
+            </div>
+            <h2>Alertes</h2>
+            {d.alertes.length === 0 ? (
+              <div class="carte mu">Aucune alerte : les données sont propres.</div>
+            ) : (
+              d.alertes.map((a) => (
+                <div class="carte" key={a.code}>
+                  <strong>{a.nombre}</strong> {a.libelle}
+                </div>
+              ))
+            )}
+            <p class="mu">
+              {d.population} vraies personnes comptées
+              {d.depuis ? `, mesure depuis le ${dateCourte(d.depuis)}` : ''}.
+            </p>
+          </>
+        );
+      }}
+    </Vue>
+  );
+}
+
+type Acq = {
+  sources: { source: string; visiteurs: number; inscrits: number }[];
+  entonnoir: { etape: string; libelle: string; n: number }[];
+  liens: { source: string; visiteurs: number; inscrits: number }[];
+  depuis: string | null;
+};
+
+export function Acquisition() {
+  const [jours, setJours] = useState(30);
+  return (
+    <>
+      <div
+        class="onglets"
+        style={{ position: 'static', padding: '0 0 8px', border: 0 }}
+        role="group"
+      >
+        {[7, 30, 90].map((j) => (
+          <button type="button" key={j} aria-selected={jours === j} onClick={() => setJours(j)}>
+            {j} jours
+          </button>
+        ))}
+      </div>
+      <Vue<Acq> nom="admin_acquisition" args={{ p_jours: jours }}>
+        {(d) => (
+          <>
+            <h2>D'où viennent les visiteurs</h2>
+            <div class="carte">
+              <Barres lignes={d.sources.map((s) => ({ lib: s.source, n: s.visiteurs }))} />
+              {d.sources.length === 0 && <div class="mu">Pas encore de visite.</div>}
+            </div>
+            <h2>Le parcours, étape par étape</h2>
+            <div class="carte">
+              <Barres lignes={d.entonnoir.map((e) => ({ lib: e.libelle, n: e.n }))} />
+            </div>
+            <h2>Liens de vidéos</h2>
+            <div class="carte defile">
+              {d.liens.length === 0 ? (
+                <div class="mu">Aucun lien suivi pour l'instant.</div>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Lien</th>
+                      <th>Visiteurs</th>
+                      <th>Inscrits</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.liens.map((l) => (
+                      <tr key={l.source}>
+                        <td>{l.source}</td>
+                        <td>{l.visiteurs}</td>
+                        <td>{l.inscrits}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
+        )}
+      </Vue>
+    </>
+  );
+}
+
+type Retention = {
+  cohortes: {
+    semaine: string;
+    inscrits: number;
+    j1: number | null;
+    j7: number | null;
+    s2: number | null;
+    s4: number | null;
+  }[];
+  collant: Indic;
+};
+
+const part = (v: number | null) => (v === null || v === undefined ? '–' : pct(v));
+
+export function RetentionTab() {
+  return (
+    <Vue<Retention> nom="admin_retention">
+      {(d) => (
+        <>
+          <Indicateur nom="Actifs du mois revenus cette semaine" ind={d.collant} format="pct" />
+          <h2>Retour par semaine d'inscription</h2>
+          <div class="carte defile">
+            <table>
+              <thead>
+                <tr>
+                  <th>Semaine</th>
+                  <th>Inscrits</th>
+                  <th>J1</th>
+                  <th>J7</th>
+                  <th>Sem. 2</th>
+                  <th>Sem. 4</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.cohortes.map((c) => (
+                  <tr key={c.semaine}>
+                    <td>{dateCourte(c.semaine)}</td>
+                    <td>{c.inscrits}</td>
+                    <td>{part(c.j1)}</td>
+                    <td>{part(c.j7)}</td>
+                    <td>{part(c.s2)}</td>
+                    <td>{part(c.s4)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {d.cohortes.length === 0 && <div class="mu">Pas encore de cohorte.</div>}
+          </div>
+        </>
+      )}
+    </Vue>
+  );
+}
+
+type Moteur = {
+  justesse: Indic;
+  valeur_sure: Indic;
+  deception: Indic;
+  adn_claude: Indic;
+  decouvertes: Indic;
+  par_personne: { prenom: string; n: number; justesse: number | null }[];
+};
+
+export function MoteurTab() {
+  return (
+    <Vue<Moteur> nom="admin_moteur">
+      {(d) => (
+        <>
+          <Indicateur nom="Justesse : aimés sur regardés" ind={d.justesse} format="sur10" />
+          <Indicateur nom="Valeur sûre : fiabilité" ind={d.valeur_sure} format="sur10" />
+          <Indicateur nom="Déception" ind={d.deception} format="sur10" />
+          <div class="grille">
+            <Indicateur nom="ADN étiqueté par Claude" ind={d.adn_claude} format="pct" />
+            <Indicateur nom="Découvertes" ind={d.decouvertes} format="pct" />
+          </div>
+          <h2>Justesse par personne</h2>
+          <div class="carte">
+            {d.par_personne.length === 0 && <div class="mu">Pas encore de données.</div>}
+            {d.par_personne.map((p) => (
+              <div class="bar-ligne" key={p.prenom}>
+                <span class="lib">{p.prenom}</span>
+                <span class="mu" style={{ flex: 1 }}>
+                  sur {p.n} titres
+                </span>
+                <strong>{valeur(p.justesse, 'sur10')}</strong>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Vue>
+  );
+}
+
+type Usage = {
+  notes_semaine: { semaine: string; notes: number; personnes: number }[];
+  deja_vu: Indic;
+  couples: Indic;
+  invitations: Indic;
+  inscrits_invitation: Indic;
+  cartes: Indic;
+};
+
+export function UsageTab() {
+  return (
+    <Vue<Usage> nom="admin_usage">
+      {(d) => (
+        <>
+          <h2>Notes par semaine</h2>
+          <div class="carte">
+            <Barres
+              lignes={d.notes_semaine.map((s) => ({
+                lib: `${dateCourte(s.semaine)} · ${s.personnes} pers.`,
+                n: s.notes,
+              }))}
+            />
+          </div>
+          <div class="grille">
+            <Indicateur nom="Déjà vu" ind={d.deja_vu} />
+            <Indicateur nom="Couples liés" ind={d.couples} />
+            <Indicateur nom="Invitations envoyées" ind={d.invitations} />
+            <Indicateur nom="Inscrits par invitation" ind={d.inscrits_invitation} />
+            <Indicateur nom="Cartes partagées" ind={d.cartes} />
+          </div>
+        </>
+      )}
+    </Vue>
+  );
+}
+
+type Revenus = Record<
+  'pub_jour' | 'pub_rpm' | 'conversion' | 'essais_payants' | 'desabonnements' | 'mrr' | 'arpu',
+  Indic
+>;
+
+export function RevenusTab() {
+  return (
+    <Vue<Revenus> nom="admin_revenus">
+      {(d) => (
+        <div class="grille">
+          <Indicateur nom="Pub par jour" ind={d.pub_jour} />
+          <Indicateur nom="Pub pour 1 000 pages vues" ind={d.pub_rpm} />
+          <Indicateur nom="Passage vers Flair+" ind={d.conversion} format="pct" />
+          <Indicateur nom="Essais devenus payants" ind={d.essais_payants} format="pct" />
+          <Indicateur nom="Désabonnements" ind={d.desabonnements} />
+          <Indicateur nom="Revenu mensuel" ind={d.mrr} />
+          <Indicateur nom="Revenu par utilisateur actif" ind={d.arpu} />
+        </div>
+      )}
+    </Vue>
+  );
+}
+
+type Anomalie = {
+  code: string;
+  libelle: string;
+  nombre: number;
+  indispo?: string;
+  exemples: { prenom?: string | null; titre_id?: string | number | null; detail?: string | null }[];
+};
+
+export function ControleTab() {
+  return (
+    <Vue<Anomalie[]> nom="admin_controle">
+      {(liste) => (
+        <>
+          {liste.map((a) => (
+            <details key={a.code} data-anomalie={a.code}>
+              <summary>
+                <span>{a.libelle}</span>
+                <strong style={{ color: a.nombre > 0 ? 'var(--warn)' : 'var(--ok)' }}>
+                  {a.nombre}
+                </strong>
+              </summary>
+              {a.indispo && <div class="mu">{a.indispo}</div>}
+              {a.exemples.length === 0 && !a.indispo && <div class="mu">Rien à signaler.</div>}
+              {a.exemples.length > 0 && (
+                <ul>
+                  {a.exemples.map((e, i) => (
+                    <li key={`${e.prenom}-${e.titre_id}-${i}`}>
+                      {[e.prenom, e.titre_id ? `titre ${e.titre_id}` : null, e.detail]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          ))}
+        </>
+      )}
+    </Vue>
+  );
+}
+
+type Reglages = {
+  reglages: { cle: string; valeur: boolean; maj: string | null }[];
+  journal: { id: number; admin: string; action: string; cible: string | null; cree: string }[];
+  offre_100: { verifies: number; limite: number };
+};
+
+const NOMS: Record<string, string> = {
+  pub_active: 'Publicité',
+  flairplus_actif: 'Flair+ (abonnement)',
+  affiliation_active: 'Liens partenaires',
+  offre_100_premiers: 'Offre des 100 premiers',
+};
+
+export function ReglagesTab() {
+  const [erreur, setErreur] = useState('');
+  const [occupe, setOccupe] = useState('');
+  return (
+    <Vue<Reglages> nom="admin_reglages">
+      {(d, recharger) => (
+        <>
+          {erreur && <Erreur message={erreur} />}
+          <div class="carte">
+            {d.reglages.map((r) => (
+              <div class="inter" key={r.cle} style={{ padding: '8px 0' }}>
+                <div>
+                  <div>{NOMS[r.cle] ?? r.cle}</div>
+                  <div class="mu">{r.valeur ? 'Activé' : 'Désactivé'}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={r.valeur}
+                  aria-label={NOMS[r.cle] ?? r.cle}
+                  disabled={occupe === r.cle}
+                  onClick={async () => {
+                    setOccupe(r.cle);
+                    setErreur('');
+                    try {
+                      await rpc('admin_set_reglage', { p_cle: r.cle, p_valeur: !r.valeur });
+                      recharger();
+                    } catch (e) {
+                      setErreur(messageErreur(e));
+                    }
+                    setOccupe('');
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+          <h2>Offre des 100 premiers</h2>
+          <div class="carte">
+            <strong>{d.offre_100.verifies}</strong> comptes vérifiés sur {d.offre_100.limite}
+            <div class="mu">
+              {d.offre_100.verifies >= d.offre_100.limite
+                ? 'Offre épuisée.'
+                : `Il reste ${d.offre_100.limite - d.offre_100.verifies} places.`}
+            </div>
+          </div>
+          <h2>Journal des actions</h2>
+          <div class="carte">
+            {d.journal.length === 0 && <div class="mu">Aucune action pour l'instant.</div>}
+            {d.journal.map((j) => (
+              <div class="avis" key={j.id}>
+                <strong>{j.action}</strong>
+                {j.cible ? ` · ${j.cible}` : ''}
+                <div class="mu">{dateHeure(j.cree)}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Vue>
+  );
+}
