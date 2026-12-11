@@ -1,0 +1,522 @@
+/* Flair, moteur de recommandation. Aucun accès au DOM ni au réseau : fonctions pures.
+   Modèle hybride à deux étages, pensé pour un seul utilisateur et une centaine de notes :
+   1. Régression bayésienne (prior = grille du rapport de goûts, mise à jour par chaque note).
+   2. Voisins proches sur l'ADN des titres (13 traits + genres et mots-clés).
+   Le mélange des deux est choisi par validation leave-one-out sur tes propres notes.
+   Puis règles métier (plafond des enquêtes réalistes, pièges), diversité MMR et exploration (Thompson).
+
+   Port TypeScript de js/engine.js : mêmes calculs, mêmes constantes, même ordre des opérations. */
+import type {
+  CollectifMap, Contrib, DemoResult, EvalDetail, EvalOptions, EvalResult, ExportedModel, Flag, Honesty, HonestyPair,
+  Item, KnnResult, Model, PlannerEntry, Population, Prediction, Prior, PriorOverrides, Questionnaire, RankedItem,
+  RankOptions, Row, RowsOptions, Saga, CollectifInfo, Shelf, ShelfItem, Snapshot, Target, Title, Trait, TraitStat,
+  TrainOptions, Weight, Feat
+} from './types';
+
+export type * from './types';
+
+const TRAITS: Trait[] = [
+  { k: 'eni', label: 'Énigme ou jeu à règles', court: 'Énigme', kind: 'moteur', desc: "Une question centrale qui obsède (mystère, boucle temporelle, monde inexpliqué) ou un jeu à règles (jeu mortel, échecs, énigme à résoudre)." },
+  { k: 'ruse', label: 'Le plus malin de la pièce', court: 'Ruse', kind: 'moteur', desc: "Un personnage brillant qui gagne par l'intelligence, la ruse ou la manipulation (génie, escroc, mentaliste), pas par les muscles." },
+  { k: 'emp', label: "L'emprise", court: 'Emprise', kind: 'moteur', desc: "Une emprise qui se resserre sur une vie ordinaire : harceleur, intrus, obsession, manipulation, vue de l'intérieur." },
+  { k: 'com', label: 'Comédie chaleureuse', court: 'Comédie', kind: 'moteur', desc: "Comédie au premier degré, chaleureuse, sans cynisme (bande d'amis, famille, duo improbable)." },
+  { k: 'ado', label: 'Adolescence et surnaturel', court: 'Surnaturel', kind: 'moteur', desc: "Adolescentes, hystérie collective, surnaturel ambigu, pouvoirs qui se révèlent." },
+  { k: 'act', label: "Grand spectacle d'action", court: 'Action', kind: 'tueur', desc: "Le spectacle d'action (poursuites, explosions, combats, effets) est le cœur du titre." },
+  { k: 'sat', label: 'Satire ou ironie', court: 'Satire', kind: 'tueur', desc: "Satire, ironie ou cynisme sur la société ; le titre se moque ou donne une leçon." },
+  { k: 'proc', label: 'Une affaire par épisode', court: 'Procédural', kind: 'tueur', desc: "Série procédurale : une affaire bouclée par épisode, étirée sur des saisons." },
+  { k: 'lent', label: 'Ça traîne', court: 'Lenteur', kind: 'tueur', desc: "Rythme lent, énigme qui s'étire, épisodes de remplissage : « trop long »." },
+  { k: 'tot', label: 'Énigme dévoilée trop tôt', court: 'Dévoilée', kind: 'tueur', desc: "Le mystère est expliqué tôt (premier tiers, première saison), puis le titre devient autre chose." },
+  { k: 'ryt', label: 'Un retournement par épisode', court: 'Rythme', kind: 'modif', desc: "Une réponse ou un retournement à chaque épisode ou séquence : ça avance vite." },
+  { k: 'real', label: 'Enquête réaliste à retournement', court: 'Twist réaliste', kind: 'modif', desc: "Thriller ou enquête réaliste dont le sel est un retournement final (Harlan Coben, Gone Girl)." },
+  { k: 'fin', label: 'Histoire bouclée', court: 'Bouclée', kind: 'modif', desc: "L'histoire a une vraie fin (mini-série, série terminée, film). 0 si annulée sur un cliffhanger ou toujours sans fin." }
+];
+const TK: string[] = TRAITS.map(function (t) { return t.k; });
+
+/* Variables du modèle linéaire. m et s : moyenne et écart-type du prior, sur l'échelle de 1 à 10.
+   Les moyennes reprennent la régression du rapport du 9 décembre (effets x 2,3 pour passer des classes à la note sur 10). */
+const FEATS: Feat[] = [
+  { k: 'b', label: 'Base', m: 6.0, s: 1.5 },
+  { k: 'eni', label: 'Énigme ou jeu à règles', m: 0.6, s: 1 },
+  { k: 'ruse', label: 'Le plus malin de la pièce', m: 0.6, s: 1 },
+  { k: 'emp', label: "L'emprise", m: 0.8, s: 1 },
+  { k: 'empf', label: "L'emprise en film", m: -1.5, s: 1 },
+  { k: 'com', label: 'Comédie chaleureuse', m: 0.6, s: 1 },
+  { k: 'ado', label: 'Adolescence et surnaturel', m: 0.6, s: 1 },
+  { k: 'act', label: "Grand spectacle d'action", m: -2.2, s: 1 },
+  { k: 'sat', label: 'Satire ou ironie', m: -2.2, s: 1 },
+  { k: 'proc', label: 'Une affaire par épisode', m: -0.8, s: 1 },
+  { k: 'lent', label: 'Ça traîne', m: -1.5, s: 1 },
+  { k: 'tot', label: 'Énigme dévoilée trop tôt', m: -1.2, s: 1 },
+  { k: 'ryt', label: 'Un retournement par épisode', m: 1.0, s: 1 },
+  { k: 'real', label: 'Enquête réaliste à retournement', m: -0.3, s: 1 },
+  { k: 'fin', label: 'Histoire bouclée', m: 0.4, s: 1 },
+  { k: 'serie', label: 'Format série', m: -0.3, s: 0.8 },
+  { k: 'mot', label: 'Au moins un moteur', m: 1.2, s: 1 },
+  { k: 'tue', label: 'Un tueur présent', m: -1.2, s: 1 }
+];
+/* Libellé quand le trait est absent (sa contribution vient alors de son absence). */
+const ABS: Record<string, string> = {
+  eni: "Pas d'énigme au centre", ruse: 'Personne ne gagne par la ruse', emp: "Pas d'emprise", empf: "Pas d'emprise en film",
+  com: 'Pas de comédie chaleureuse', ado: 'Pas de surnaturel adolescent', act: "Pas de grand spectacle d'action", sat: 'Pas de satire',
+  proc: 'Pas une affaire par épisode', lent: 'Ne traîne pas', tot: "L'énigme tient jusqu'au bout", ryt: 'Peu de retournements',
+  real: "Pas qu'une enquête à twist", fin: 'Pas de vraie fin', serie: 'Format film', mot: 'Aucun moteur', tue: 'Aucun tueur'
+};
+const D = FEATS.length;
+const SIG2 = 1.5 * 1.5; // bruit d'une note sur 10
+const LOVE = 7.75, LIKE = 5.5, SURE = 0.95; // SURE : seuil du mode « sûr » (probabilité d'aimer) // seuils : adoré (8 et plus), aimé (bien ou mieux)
+const CLASSES = ['Rejeté', 'Bof', 'Bien', 'Adoré'];
+
+/* ---------- utilitaires ---------- */
+function clamp(x: number, a: number, b: number): number { return x < a ? a : x > b ? b : x; }
+/* Bornage doux : au-delà de 9 (ou en deçà de 2), la note s'approche de 10 (ou de 1) sans l'atteindre. */
+function soft(m: number): number { return m > 9 ? 9 + (1 - Math.exp(-(m - 9))) * 0.95 : m < 2 ? 2 - (1 - Math.exp(-(2 - m))) * 0.95 : m; }
+function tv(t: Title | null | undefined, k: string): number { const T = (t && t.t) || {}; const v = +(T[k] as number); return isFinite(v) ? clamp(Math.round(v), 0, 3) : 0; }
+function norm(s?: unknown): string { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' et ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function erf(x: number): number { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+function Phi(z: number): number { return 0.5 * (1 + erf(z / Math.SQRT2)); }
+function dot(a: number[], b: number[]): number { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+function quad(S: number[][], x: number[]): number { let s = 0; for (let i = 0; i < x.length; i++) { if (!x[i]) continue; let r = 0; for (let j = 0; j < x.length; j++) r += S[i][j] * x[j]; s += x[i] * r; } return s; }
+function inv(M: number[][]): number[][] {
+  const n = M.length, A = M.map(function (r, i) { const e: number[] = new Array(n).fill(0); e[i] = 1; return r.slice().concat(e); });
+  let r: number, k: number;
+  for (let c = 0; c < n; c++) {
+    let p = c; for (r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    const tmp = A[c]; A[c] = A[p]; A[p] = tmp;
+    const d = A[c][c] || 1e-12; for (k = 0; k < 2 * n; k++) A[c][k] /= d;
+    for (r = 0; r < n; r++) { if (r === c) continue; const f = A[r][c]; if (!f) continue; for (k = 0; k < 2 * n; k++) A[r][k] -= f * A[c][k]; }
+  }
+  return A.map(function (r) { return r.slice(n); });
+}
+function rng(seed: number): () => number { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gauss(r: () => number): number { const u = r() || 1e-9, v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function hash(s: unknown): number { let h = 2166136261; s = String(s); for (let i = 0; i < (s as string).length; i++) { h ^= (s as string).charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+/* ---------- notes ---------- */
+function noteFromStars(s: number): number | null { return ({ 4: 9, 3: 6.5, 2: 4.5, 1: 2 } as Record<number, number>)[s] || null; }
+function starsFromNote(n: number): number { return n >= LOVE ? 4 : n >= LIKE ? 3 : n >= 3.5 ? 2 : 1; }
+function classLabel(n: number): string { return CLASSES[starsFromNote(n) - 1]; }
+/* Valeur cible d'un titre pour l'apprentissage, ou null s'il n'apprend rien. */
+function target(t: Title | null | undefined): Target | null {
+  if (!t) return null;
+  if (t.statut === 'vu' || t.statut === 'abandon') {
+    if (typeof t.note === 'number' && t.note >= 1) return { y: t.note, w: 1 };
+    if ((t.etoiles as number) >= 1) return { y: noteFromStars(t.etoiles as number) as number, w: 0.7 };
+    if (t.statut === 'abandon') return { y: 4, w: 0.5 };
+    return null;
+  }
+  if (t.statut === 'refuse') return { y: 3.5, w: 0.3 }; // « pas pour moi » sans l'avoir vu : signal négatif faible
+  return null;
+}
+function isRated(t: Title | null | undefined): boolean { return !!target(t) && (t as Title).statut !== 'refuse'; }
+
+/* ---------- représentation d'un titre ---------- */
+function feats(t: Title): number[] {
+  const g = function (k: string): number { return tv(t, k) / 3; };
+  const serie = t.type === 'serie' ? 1 : 0;
+  const mot = Math.max(g('eni'), g('ruse'), serie ? g('emp') : g('emp') * 0.5, g('com'));
+  const tue = Math.max(g('act'), g('sat'), g('proc'), g('lent'), g('tot'));
+  return [1, g('eni'), g('ruse'), g('emp'), serie ? 0 : g('emp'), g('com'), g('ado'), g('act'), g('sat'), g('proc'), g('lent'), g('tot'), g('ryt'), g('real'), g('fin'), serie, mot, tue];
+}
+function vec(t: Title): number[] { return TK.map(function (k) { return tv(t, k) / 3; }); }
+function tagset(t: Title): Record<string, number> {
+  const s: Record<string, number> = {}; (t.genres || []).concat(t.tags || [], t.kw || []).forEach(function (x) { const n = norm(x); if (n) s[n] = 1; });
+  return s;
+}
+function cos(u: number[], v: number[]): number { let a = 0, b = 0, c = 0; for (let i = 0; i < u.length; i++) { a += u[i] * v[i]; b += u[i] * u[i]; c += v[i] * v[i]; } return b && c ? a / Math.sqrt(b * c) : 0; }
+function jac(A: Record<string, number>, B: Record<string, number>): number { let i = 0, u = 0, k: string; for (k in A) { u++; if (B[k]) i++; } for (k in B) if (!A[k]) u++; return u ? i / u : 0; }
+function simItems(a: Item, b: Item): number { return 0.65 * cos(a.v, b.v) + 0.25 * jac(a.g, b.g) + 0.10 * (a.type === b.type ? 1 : 0); }
+function item(t: Title): Item { return { t: t, id: t.id, type: t.type, v: vec(t), g: tagset(t) }; }
+function sim(a: Title, b: Title): number { return simItems(item(a), item(b)); }
+
+/* ---------- apprentissage ---------- */
+/* Prior de chaque personne : par défaut la grille du rapport d'Aubin ; pour un autre compte, celle tirée de son questionnaire. */
+function priorsOf(over?: PriorOverrides | null): Prior[] {
+  return FEATS.map(function (f) {
+    const ov = over ? over[f.k] : undefined;
+    const m = typeof ov === 'number' ? ov : f.m;
+    const os = over && over._s ? over._s[f.k] : undefined;
+    const s = typeof os === 'number' ? os : f.s;
+    return { m: m, s: s };
+  });
+}
+function fit(rows: Pick<Row, 'x' | 'y' | 'w'>[], P?: Prior[]): { mu: number[]; S: number[][] } {
+  P = P || priorsOf(null);
+  const A: number[][] = [], b: number[] = new Array(D).fill(0);
+  let i: number, j: number;
+  for (i = 0; i < D; i++) { A.push(new Array(D).fill(0)); A[i][i] = 1 / (P[i].s * P[i].s); b[i] = P[i].m / (P[i].s * P[i].s); }
+  rows.forEach(function (r) {
+    const w = r.w / SIG2, x = r.x;
+    for (i = 0; i < D; i++) { if (!x[i]) continue; b[i] += w * x[i] * r.y; for (j = 0; j < D; j++) A[i][j] += w * x[i] * x[j]; }
+  });
+  const S = inv(A), mu = S.map(function (row) { return dot(row, b); });
+  return { mu: mu, S: S };
+}
+function rowsOf(titles?: Title[] | null): Row[] {
+  const out: Row[] = [];
+  (titles || []).forEach(function (t) { const tg = target(t); if (tg) out.push({ t: t, x: feats(t), y: tg.y, w: tg.w, it: item(t), seen: t.statut !== 'refuse' }); });
+  return out;
+}
+function knnRaw(rows: Row[], mean: number, it: Item, skipId: string | undefined): KnnResult {
+  let c: { r: Row; s: number }[] = [];
+  rows.forEach(function (r) { if (!r.seen || r.t.id === skipId) return; c.push({ r: r, s: simItems(it, r.it) }); });
+  c.sort(function (a, b) { return b.s - a.s; });
+  c = c.slice(0, 6);
+  let num = 0, den = 0.15;
+  c.forEach(function (x) { const w = Math.pow(Math.max(0, x.s), 3); num += w * (x.r.y - mean); den += w; });
+  return { m: mean + num / den, support: den - 0.15, near: c.map(function (x) { return { id: x.r.t.id, titre: x.r.t.titre, y: x.r.y, sim: x.s }; }) };
+}
+function meanY(rows: Row[]): number { let s = 0, n = 0; rows.forEach(function (r) { if (r.seen) { s += r.y; n++; } }); return n ? s / n : 7; }
+
+/* Entraîne le modèle sur tous les titres connus. alpha (poids de la régression face aux voisins) vient de evaluate(). */
+/* Apprentissage collectif : signal calculé par le serveur à partir des notes des autres testeurs (jamais les tiennes).
+   cle -> {n : testeurs qui l'ont noté, ecart : écart moyen à leur propre moyenne, cf : prévision de tes « jumeaux de goût », poids}. */
+let COLLECTIF: CollectifMap = {};
+function setCollectif(map?: CollectifMap | null): void { COLLECTIF = map || {}; }
+function cleOf(t: Title | null | undefined): string | undefined { return t && t.tmdb && t.tmdb.id ? t.tmdb.media + ':' + t.tmdb.id : t && t.id; }
+function train(titles?: Title[] | null, alpha?: number, priors?: PriorOverrides | null, opts?: TrainOptions): Model {
+  const P = priorsOf(priors), rows = rowsOf(titles), post = fit(rows, P), mean = meanY(rows);
+  const seen = rows.filter(function (r) { return r.seen; });
+  let xbar: number[] = new Array(D).fill(0);
+  seen.forEach(function (r) { for (let i = 0; i < D; i++) xbar[i] += r.x[i] / (seen.length || 1); });
+  if (!seen.length) xbar = P.map(function (_p, i) { return i === 0 ? 1 : 0.3; }); // aucun titre noté : moyenne neutre pour les explications
+  return { mu: post.mu, S: post.S, rows: rows, mean: seen.length ? mean : 6.5, xbar: xbar, alpha: typeof alpha === 'number' ? alpha : 1, n: seen.length, priors: priors || null,
+    collectif: opts && opts.collectif ? COLLECTIF : null }; // le signal collectif ne vaut que pour la personne connectée
+}
+
+/* Validation honnête : chaque titre est prédit par un modèle entraîné sans lui. */
+function evaluate(titles?: Title[] | null, opts?: EvalOptions | null): EvalResult {
+  opts = opts || {};
+  const P = priorsOf(opts.priors), rows = rowsOf(titles), seen = rows.filter(function (r) { return r.seen; });
+  const res: EvalDetail[] = seen.map(function (r) {
+    const others = rows.filter(function (o) { return o !== r; });
+    const post = fit(others, P), mean = meanY(others);
+    const mb = soft(dot(post.mu, r.x)), kr = knnRaw(others, mean, r.it, r.t.id), kn = kr.m;
+    const epi = Math.sqrt(Math.max(0, quad(post.S, r.x))), sd = Math.sqrt(SIG2 * 0.8 + epi * epi + (kr.support < 0.3 ? 0.6 : 0));
+    return { id: r.t.id, titre: r.t.titre, y: r.y, mb: mb, mk: clamp(kn, 1, 10), base: mean, sd: sd };
+  });
+  const grid = opts.grid || [1];
+  let best = grid[0] /* régression seule : meilleure justesse en mode sûr ; les voisins servent aux explications */, bestErr = 1e9;
+  // critère : d'abord le nombre d'erreurs « aimé ou pas », puis l'erreur absolue
+  grid.forEach(function (a) { let e = 0; res.forEach(function (r) { const m = a * r.mb + (1 - a) * r.mk; e += ((m >= LIKE) !== (r.y >= LIKE) ? 100 : 0) + Math.abs(m - r.y); }); if (e < bestErr) { bestErr = e; best = a; } });
+  const n = res.length || 1;
+  let ok = 0, okBase = 0, mae = 0, maeBase = 0, cls = 0, clsBase = 0, likes = 0;
+  res.forEach(function (r) { if (r.y >= LIKE) likes++; });
+  const baseLike = likes >= n / 2;
+  res.forEach(function (r) {
+    const rm = best * r.mb + (1 - best) * r.mk;
+    r.m = rm;
+    if ((rm >= LIKE) === (r.y >= LIKE)) ok++;
+    if (baseLike === (r.y >= LIKE)) okBase++;
+    mae += Math.abs(rm - r.y); maeBase += Math.abs(r.base - r.y);
+    cls += Math.abs(starsFromNote(rm) - starsFromNote(r.y)); clsBase += Math.abs(starsFromNote(r.base) - starsFromNote(r.y));
+  });
+  // Mode sûr : titres où la probabilité d'aimer (ou de ne pas aimer) dépasse 95 %
+  let sureN = 0, sureOk = 0, sureLike = 0, sureLikeOk = 0;
+  res.forEach(function (r) {
+    const rm = r.m as number;
+    const pl = 1 - Phi((LIKE - rm) / r.sd);
+    if (pl >= SURE || pl <= 1 - SURE) { sureN++; if ((rm >= LIKE) === (r.y >= LIKE)) sureOk++; }
+    if (pl >= SURE) { sureLike++; if (r.y >= LIKE) sureLikeOk++; }
+  });
+  return { n: res.length, alpha: best, acc: ok / n, accBase: okBase / n,
+    cover: sureN / n, accSure: sureN ? sureOk / sureN : null, coverLike: sureLike / n, accSureLike: sureLike ? sureLikeOk / sureLike : null, mae: mae / n, maeBase: maeBase / n, cls: cls / n, clsBase: clsBase / n, details: res };
+}
+
+/* ---------- prédiction ---------- */
+function flagsOf(t: Title): Flag[] {
+  const f: Flag[] = [];
+  if (tv(t, 'act') >= 2) f.push({ k: 'act', txt: "Grand spectacle d'action" });
+  if (tv(t, 'sat') >= 2) f.push({ k: 'sat', txt: 'Satire ou ironie' });
+  if (tv(t, 'proc') >= 2) f.push({ k: 'proc', txt: 'Une affaire par épisode' });
+  if (tv(t, 'lent') >= 2) f.push({ k: 'lent', txt: 'Risque que ça traîne' });
+  if (tv(t, 'tot') >= 2) f.push({ k: 'tot', txt: 'Énigme expliquée tôt' });
+  if (t.type === 'serie' && tv(t, 'fin') <= 1) f.push({ k: 'fin', txt: t.statut_prod === 'annulee' ? 'Annulée sans vraie fin' : 'Pas encore de fin' });
+  if (t.type === 'film' && tv(t, 'emp') >= 2) f.push({ k: 'empf', txt: "L'emprise te prend moins en film" });
+  if (t.type === 'serie' && (t.saisons || 0) >= 5) f.push({ k: 'long', txt: t.saisons + ' saisons' });
+  return f;
+}
+function isTrap(t: Title): boolean { return tv(t, 'act') >= 2 || tv(t, 'sat') >= 2 || tv(t, 'proc') >= 2 || tv(t, 'lent') >= 2 || tv(t, 'tot') >= 2; }
+function hasMotor(t: Title): boolean { return tv(t, 'eni') >= 2 || tv(t, 'ruse') >= 2 || (tv(t, 'emp') >= 2 && t.type === 'serie') || tv(t, 'com') >= 2; }
+
+function predict(model: Model, t: Title): Prediction {
+  const x = feats(t), mb = dot(model.mu, x), epi = Math.sqrt(Math.max(0, quad(model.S, x)));
+  const kn = knnRaw(model.rows, model.mean, item(t), t.id), a = model.alpha;
+  let m = a * mb + (1 - a) * kn.m, cap = false;
+  /* ADN déduit des seuls mots-clés TMDB (titre hors catalogue) : la validation croisée sur tes 81 notes
+     montre une surestimation moyenne de 0,35 point et une erreur plus grande qu'avec l'ADN étiqueté par Claude. */
+  const inf = !!t.tInf;
+  if (inf) m -= 0.35;
+  /* Domaine de validité. Le modèle n'a été testé que sur des titres que tu as choisi de regarder :
+     tous ont une note publique TMDB d'au moins 6,2, au moins 150 votes, et aucun n'est un film d'animation.
+     Hors de ce domaine, il extrapole : on le pénalise et il ne se dit jamais « sûr ». */
+  /* Saga : si tu as noté d'autres titres de la même collection TMDB (Harry Potter, Fast & Furious…),
+     ta note de la saga pèse lourd. Constat sur tes vraies notes : 4 étoiles à tous les Harry Potter, prévus à 6,5 sans ce signal. */
+  let saga: Saga | null = null;
+  const col = t.collection && t.collection.id;
+  if (col) {
+    const same = model.rows.filter(function (r) { return r.seen && r.t.id !== t.id && r.t.collection && r.t.collection.id === col; });
+    if (same.length) {
+      const ys = same.reduce(function (acc, r) { return acc + r.y; }, 0) / same.length, w = Math.min(0.8, 0.5 + 0.1 * same.length);
+      m = (1 - w) * m + w * ys; saga = { nom: (t.collection as { name?: string }).name || '', n: same.length, y: ys };
+    }
+  }
+  /* Plus il y a de testeurs, plus ce signal pèse : jusqu'à 50 % quand des jumeaux de goût ont noté le titre. */
+  let collectif: CollectifInfo | null = null;
+  const cs = model.collectif && !isRated(t) ? model.collectif[cleOf(t) as string] : null;
+  if (cs && cs.n) {
+    let crowd: number, wc: number;
+    if (cs.cf != null && (cs.poids as number) > 0) { crowd = model.mean + cs.cf; wc = Math.min(0.5, (cs.poids as number) / ((cs.poids as number) + 1.5)); }
+    else { crowd = model.mean + (cs.ecart || 0); wc = Math.min(0.25, cs.n / (cs.n + 6)); }
+    m = (1 - wc) * m + wc * crowd;
+    collectif = { n: cs.n, jumeaux: cs.cf != null && (cs.poids as number) > 0, poids: wc, d: crowd - model.mean };
+  }
+  const gid = t.genreIds || [], hors: string[] = [];
+  if (gid.indexOf(16) >= 0 || gid.indexOf(10762) >= 0) { hors.push('Animation : tu n\'en as noté aucune'); m -= 0.8; }
+  if (typeof t.vote === 'number' && t.vote > 0 && (t.votes || 0) >= 30 && t.vote < 6.2) { hors.push('Moins bien reçu que tout ce que tu as vu (' + t.vote.toFixed(1).replace('.', ',') + ' sur TMDB)'); m -= (6.2 - t.vote) * 1.5; }
+  if (typeof t.votes === 'number' && t.votes < 150) hors.push('Peu connu : son ADN est incertain');
+  if (inf) hors.push('ADN déduit des mots-clés TMDB');
+  if (tv(t, 'real') >= 2 && tv(t, 'emp') < 3 && tv(t, 'eni') < 3 && tv(t, 'ruse') < 3 && m > 8.2) { m = 8.2; cap = true; }
+  m = soft(m);
+  const sd = Math.sqrt(SIG2 * 0.8 + epi * epi + (kn.support < 0.3 ? 0.6 : 0) + (inf ? 0.8 : 0) + (hors.length ? 0.6 : 0));
+  const dom = !hors.length;
+  const contrib: Contrib[] = [];
+  for (let i = 1; i < D; i++) { const c = a * (x[i] - model.xbar[i]) * model.mu[i]; if (Math.abs(c) >= 0.12) { const pr = x[i] >= model.xbar[i]; contrib.push({ k: FEATS[i].k, label: pr ? FEATS[i].label : ABS[FEATS[i].k], present: pr, v: c }); } }
+  contrib.sort(function (p, q) { return Math.abs(q.v) - Math.abs(p.v); });
+  const trap = isTrap(t), conf = inf ? (epi > 0.9 ? 'faible' : 'moyenne') : (epi < 0.55 && kn.support > 0.6) ? 'haute' : (epi > 0.9 || kn.support < 0.25) ? 'faible' : 'moyenne';
+  return {
+    m: m, sd: sd, epi: epi, bayes: mb, knn: kn.m, support: kn.support,
+    pLove: 1 - Phi((LOVE - m) / sd), pHate: Phi((LIKE - m) / sd), pLike: 1 - Phi((LIKE - m) / sd),
+    saga: saga, collectif: collectif, partage: partage(model, t, kn.near),
+    sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE, sureNo: dom && Phi((LIKE - m) / sd) >= SURE, domaine: dom, hors: hors,
+    stars: starsFromNote(m), classe: classLabel(m), cap: cap, trap: trap, motor: hasMotor(t),
+    contrib: contrib.slice(0, 6), near: kn.near.filter(function (n) { return n.y >= LOVE; }).slice(0, 3), nearAll: kn.near,
+    flags: flagsOf(t), conf: conf
+  };
+}
+
+/* Ce que le titre partage avec le titre noté le plus proche (pour une explication concrète, même avec très peu de notes). */
+function partage(model: Model, t: Title, near: KnnResult['near']): string[] {
+  if (!near || !near.length) return [];
+  const r = model.rows.filter(function (x) { return x.t.id === near[0].id; })[0]; if (!r) return [];
+  let keys = ['eni', 'ruse', 'emp', 'com', 'ado', 'ryt', 'real'].filter(function (k) { return tv(t, k) >= 2 && tv(r.t, k) >= 2; });
+  if (!keys.length && tv(t, 'fin') >= 2 && tv(r.t, 'fin') >= 2) keys = ['fin']; // « histoire bouclée » seulement à défaut d'un vrai point commun
+  return keys.slice(0, 2).map(function (k) { return PHR[k]; });
+}
+/* Phrase courte : pourquoi ce titre. */
+const PHR: Record<string, string> = { eni: 'une énigme au centre', ruse: 'un personnage qui gagne par la ruse', emp: 'une emprise qui se resserre', com: 'une comédie chaleureuse',
+  ado: 'du surnaturel adolescent', ryt: 'un retournement par épisode', fin: 'une histoire bouclée', real: 'une enquête à retournement' };
+function explain(p: Prediction, _t?: Title): string {
+  let pos = p.contrib.filter(function (c) { return c.v > 0 && c.present && PHR[c.k]; }).slice(0, 2).map(function (c) { return PHR[c.k]; });
+  let parPartage = false;
+  if (!pos.length && p.partage && p.partage.length) { pos = p.partage; parPartage = true; }
+  // Un point commun précis ne vaut que pour le titre qui le partage : on ne cite alors que lui.
+  const near = (parPartage && p.nearAll && p.nearAll[0] ? [p.nearAll[0]] : p.near.slice(0, 2)).map(function (n) { return n.titre; });
+  let s = pos.length ? pos.join(' et ') : (p.m >= LIKE ? 'proche de tes coups de cœur' : 'peu de points communs avec ce que tu aimes');
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  if (near.length) s += ', comme ' + near.join(' et ');
+  if (p.saga) s = 'Même saga que ' + p.saga.n + (p.saga.n > 1 ? ' titres que tu as notés (' : ' titre que tu as noté (') + (p.saga.nom || 'collection') + '). ' + s;
+  if (p.collectif && Math.abs(p.collectif.d) >= 0.8) {
+    const c = p.collectif, avis = ' (' + c.n + ' avis)';
+    s += c.jumeaux ? (c.d > 0 ? '. Les testeurs qui ont tes goûts l’ont aimé' + avis : '. Les testeurs qui ont tes goûts ont été déçus' + avis)
+                   : (c.d > 0 ? '. Plaît à la plupart des testeurs' + avis : '. Déçoit la plupart des testeurs' + avis);
+  }
+  if (p.cap) s += '. Enquête réaliste : plafond à 8';
+  return s + '.';
+}
+
+/* ---------- classement ---------- */
+interface PoolEntry { t: Title; p: Prediction; it: Item; score?: number; slot?: string }
+function rank(model: Model, titles: Title[], opts?: RankOptions | null): RankedItem[] {
+  opts = opts || {};
+  const n = opts.n || 30, lambda = opts.lambda == null ? 0.75 : opts.lambda, strict = opts.strict !== false;
+  let pool: PoolEntry[] = titles.filter(function (t) { return epoqueOk(t, opts && opts.minYear); }).map(function (t) { return { t: t, p: predict(model, t), it: item(t) }; });
+  if (strict) pool = pool.filter(function (x) { return !x.p.trap || x.p.m >= 7.5; });
+  pool.forEach(function (x) { x.score = x.p.m + 0.8 * x.p.pLove - 0.6 * x.p.pHate + 0.5 * (+(x.t.cf as number) || 0) + (opts && opts.minYear ? 0.4 * recence(x.t) : 0) - (!(opts && opts.toutAcces) && x.t.tmdb && !(x.t.plateformes || []).length ? 0.6 : 0); }); // indisponible en abonnement en France : pénalité ; cf : signal collectif TMDB (« ceux qui ont aimé X ont aimé Y »), de 0 à 1
+  const out: PoolEntry[] = [], r = rng(hash(new Date().toDateString() + (opts.seed || '')));
+  while (out.length < n && pool.length) {
+    let pick = -1;
+    if (opts.explore !== false && out.length % 5 === 4) {
+      let bestS = -1e9;
+      pool.forEach(function (x, i) { if (x.p.m < 6) return; const s = x.p.m + 1.5 * x.p.epi * gauss(r) + x.p.epi; if (s > bestS) { bestS = s; pick = i; } });
+      if (pick >= 0) { pool[pick].slot = 'pari'; }
+    }
+    if (pick < 0) {
+      let best = -1e9;
+      pool.forEach(function (x, i) {
+        let red = 0; out.forEach(function (o) { const s = simItems(x.it, o.it); if (s > red) red = s; });
+        const v = lambda * ((x.score as number) - 6) / 4 - (1 - lambda) * red;
+        if (v > best) { best = v; pick = i; }
+      });
+    }
+    const chosen = pool.splice(pick, 1)[0]; chosen.slot = chosen.slot || 'top'; out.push(chosen);
+  }
+  return out.map(function (x) { return { t: x.t, p: x.p, slot: x.slot as string }; });
+}
+
+interface RowDef { id: string; titre: string; sous: string; f?: (t: Title) => boolean }
+const ROWS: RowDef[] = [
+  { id: 'sur', titre: 'Sûr à 95 %', sous: "Le modèle est sûr à 95 % ou plus que tu vas aimer. En test, il a eu raison 97 fois sur 100 dans ce cas." },
+  { id: 'chances', titre: 'Tes meilleures chances', sous: 'Classées par le modèle, variées, un pari glissé tous les cinq titres.' },
+  { id: 'nouveau', titre: 'Nouveautés pour toi', sous: 'Sorties des cinq derniers mois, triées par ta note prévue.', f: function (t) { return isRecent(t); } },
+  { id: 'enigme', titre: "L'énigme qui avance vite", sous: 'Une question qui obsède, une réponse à chaque épisode.', f: function (t) { return tv(t, 'eni') >= 2 && tv(t, 'ryt') >= 2 && tv(t, 'lent') < 2; } },
+  { id: 'ruse', titre: 'Le plus malin de la pièce', sous: 'Ça gagne par le cerveau, pas par les muscles.', f: function (t) { return tv(t, 'ruse') >= 2 && tv(t, 'act') < 2; } },
+  { id: 'emprise', titre: "L'emprise, en série", sous: 'Une vie ordinaire, un étau qui se resserre.', f: function (t) { return tv(t, 'emp') >= 2 && t.type === 'serie'; } },
+  { id: 'comedie', titre: 'Comédie chaleureuse', sous: 'Ta deuxième case : rire sans cynisme.', f: function (t) { return tv(t, 'com') >= 2 && tv(t, 'sat') < 2; } },
+  { id: 'binge', titre: 'À binger, histoire bouclée', sous: 'Une vraie fin, trois saisons au plus.', f: function (t) { return t.type === 'serie' && tv(t, 'fin') >= 2 && (t.saisons || 1) <= 3; } },
+  { id: 'soir', titre: 'Ce soir, un film', sous: 'Moins de 2 h 15.', f: function (t) { return t.type === 'film' && (!t.duree || t.duree <= 135); } },
+  { id: 'pieges', titre: 'Pièges à éviter', sous: 'Connus, bien vus ailleurs, mais pas pour toi.' }
+];
+/* Époque : année minimale de sortie (réglage « epoque »). Un titre sans année passe. */
+function epoqueOk(t: Title | null | undefined, min?: number | null): boolean { return !min || !t || !t.annee || +t.annee >= min; }
+function recence(t: Title): number { const a = +(t.annee as number); if (!a) return 0.5; return clamp((a - 2008) / (new Date().getFullYear() - 2008), 0, 1); }
+function isRecent(t: Title): boolean { if (!t.sortie) return false; const d = Date.parse(t.sortie); return isFinite(d) && Date.now() - d < 150 * 864e5 && d <= Date.now() + 30 * 864e5; }
+function isOpen(t: Title): boolean { return t.statut === 'candidat' || t.statut === 'a_voir'; }
+function rows(model: Model, titles: Title[], opts?: RowsOptions | null): Shelf[] {
+  opts = opts || {};
+  const o = opts;
+  let pool = titles.filter(function (t) { return isOpen(t) && epoqueOk(t, o.minYear); });
+  if (o.type) pool = pool.filter(function (t) { return t.type === o.type; });
+  if (o.platforms && o.platforms.length) pool = pool.filter(function (t) { return (t.plateformes || []).some(function (p) { return (o.platforms as string[]).indexOf(p) >= 0; }); });
+  const scored = pool.map(function (t) { return { t: t, p: predict(model, t) }; });
+  return ROWS.map(function (R) {
+    let items: ShelfItem[];
+    if (R.id === 'sur') items = rank(model, scored.filter(function (x) { return x.p.sure && !x.p.trap; }).map(function (x) { return x.t; }), { n: 15, explore: false, lambda: 0.6, toutAcces: o.toutAcces, minYear: o.minYear }); // diversifié : pas dix séries du même filon
+    else if (R.id === 'chances') items = rank(model, pool.filter(function (t) { return !predict(model, t).sure; }), { n: 15, seed: o.seed, toutAcces: o.toutAcces, minYear: o.minYear });
+    else if (R.id === 'pieges') items = scored.filter(function (x) { return x.p.m < LIKE && (x.t.notoriete || 0) >= 2; }).sort(function (a, b) { return a.p.m - b.p.m; });
+    else items = scored.filter(function (x) { return (R.f as (t: Title) => boolean)(x.t) && !x.p.trap; }).sort(function (a, b) { return b.p.m - a.p.m; });
+    return { id: R.id, titre: R.titre, sous: R.sous, items: items.slice(0, 15) };
+  }).filter(function (r) { return r.items.length; });
+}
+
+/* File « Noter » : les titres connus dont ta note apprendrait le plus au modèle (apprentissage actif). */
+function infoGain(model: Model, t: Title): number { const x = feats(t); return quad(model.S, x) * (0.4 + 0.2 * (t.notoriete || 1)); }
+function queue(model: Model, titles: Title[], n?: number, minYear?: number | null): Title[] {
+  return titles.filter(function (t) { return t.statut === 'candidat' && epoqueOk(t, minYear); })
+    .map(function (t) { return { t: t, g: infoGain(model, t) }; })
+    .sort(function (a, b) { return b.g - a.g; }).slice(0, n || 12).map(function (x) { return x.t; });
+}
+
+/* Abonnement du mois : où se trouve la plus grande valeur pour toi. */
+function hours(t: Title): number { const d = t.duree || (t.type === 'film' ? 115 : 50); return t.type === 'film' ? d / 60 : ((t.episodes || (t.saisons || 1) * 8) * d) / 60; }
+function planner(model: Model, titles: Title[], mine?: string[] | null): PlannerEntry[] {
+  const mineL = mine || [];
+  const by: Record<string, PlannerEntry> = {};
+  titles.filter(isOpen).forEach(function (t) {
+    const p = predict(model, t); if (p.m < 7.5 || p.trap) return;
+    (t.plateformes || []).forEach(function (pl) {
+      const e = by[pl] || (by[pl] = { plateforme: pl, n: 0, heures: 0, valeur: 0, titres: [], abonne: mineL.indexOf(pl) >= 0 });
+      e.n++; e.heures += hours(t); e.valeur += (p.m - 6.5) * (t.statut === 'a_voir' ? 1.3 : 1); e.titres.push({ t: t, p: p });
+    });
+  });
+  return Object.keys(by).map(function (k) { const e = by[k]; e.titres.sort(function (a, b) { return b.p.m - a.p.m; }); e.heures = Math.round(e.heures); return e; })
+    .sort(function (a, b) { return b.valeur - a.valeur; });
+}
+
+/* ---------- profil ---------- */
+function weights(model: Model): Weight[] {
+  return FEATS.slice(1).map(function (f, i) {
+    const k = i + 1, sd = Math.sqrt(model.S[k][k]);
+    return { k: f.k, label: f.label, mean: model.mu[k], lo: model.mu[k] - 1.96 * sd, hi: model.mu[k] + 1.96 * sd, prior: f.m };
+  }).sort(function (a, b) { return b.mean - a.mean; });
+}
+function traitStats(titles?: Title[] | null): TraitStat[] {
+  const rs = rowsOf(titles).filter(function (r) { return r.seen; });
+  const line = function (label: string, list: Row[]): TraitStat {
+    const n = list.length;
+    let love = 0, bad = 0;
+    list.forEach(function (r) { if (r.y >= LOVE) love++; else if (r.y < LIKE) bad++; });
+    return { label: label, n: n, love: n ? love / n : 0, bad: n ? bad / n : 0 };
+  };
+  const out = TRAITS.map(function (tr) { const l = line(tr.label, rs.filter(function (r) { return tv(r.t, tr.k) >= 2; })); l.k = tr.k; l.kind = tr.kind; return l; });
+  out.push(line('Ensemble des titres notés', rs));
+  return out;
+}
+/* Le seul vrai test : ce que le modèle avait prévu avant que tu voies le titre. */
+function honesty(titles?: Title[] | null): Honesty {
+  const pairs: HonestyPair[] = (titles || []).filter(function (t) { return t.prev && typeof t.prev.m === 'number' && isRated(t); })
+    .map(function (t) { return { id: t.id, titre: t.titre, prevu: (t.prev as { m: number }).m, reel: (target(t) as Target).y }; });
+  const n = pairs.length;
+  let mae = 0, ok = 0;
+  pairs.forEach(function (p) { mae += Math.abs(p.prevu - p.reel); if ((p.prevu >= LIKE) === (p.reel >= LIKE)) ok++; });
+  return { n: n, mae: n ? mae / n : null, acc: n ? ok / n : null, pairs: pairs };
+}
+/* Les raisons données en notant corrigent l'ADN du titre : le modèle apprend de ce que tu dis, pas seulement de la note. */
+interface Reason { k: string; set?: Record<string, number>; max?: Record<string, number> }
+const REASONS: Reason[] = [
+  { k: 'trop long', set: { lent: 3 } }, { k: 'pas assez rythmé', set: { lent: 2 }, max: { ryt: 1 } },
+  { k: "trop d'action", set: { act: 2 } }, { k: 'trop ironique', set: { sat: 2 } }, { k: 'fin ratée', max: { fin: 1 } },
+  { k: 'dévoilé trop tôt', set: { tot: 2 } }, { k: 'une affaire par épisode', set: { proc: 2 } },
+  { k: 'génial retournement', set: { ryt: 3 } }, { k: 'personnage brillant', set: { ruse: 2 } }, { k: 'impossible à lâcher', set: { ryt: 3 }, max: { lent: 0 } }
+];
+function applyReasons(t: Title, raisons?: string[] | null): Record<string, number | undefined> {
+  const T: Record<string, number | undefined> = Object.assign({}, t.t || {});
+  (raisons || []).forEach(function (r) {
+    const R = REASONS.filter(function (x) { return x.k === r; })[0]; if (!R) return;
+    Object.keys(R.set || {}).forEach(function (k) { T[k] = Math.max(+(T[k] as number) || 0, (R.set as Record<string, number>)[k]); });
+    Object.keys(R.max || {}).forEach(function (k) { T[k] = Math.min(+(T[k] as number) || 0, (R.max as Record<string, number>)[k]); });
+  });
+  return T;
+}
+/* Questionnaire de première connexion -> prior du modèle. Réponses de -2 (je déteste) à +2 (j'adore).
+   Les poids restent prudents (écart-type 1) : ce sont tes notes qui décident ensuite. */
+const QW: Record<string, number> = { eni: 0.9, ruse: 0.9, emp: 0.9, com: 0.9, ado: 0.9, act: 1.1, sat: 1.1, proc: 0.8, lent: 1.0, ryt: 0.6, real: 0.7, fin: 0.4 };
+/* Point de départ d'un nouveau compte : son questionnaire, rapproché de ce que le modèle a appris chez les autres testeurs
+   (pop = {n, mu}). Avec 10 testeurs ou plus, l'expérience commune pèse autant que le questionnaire. */
+function exportModele(model: Model): ExportedModel {
+  const mu: Record<string, number> = {}; FEATS.forEach(function (f, i) { mu[f.k] = Math.round(model.mu[i] * 1000) / 1000; });
+  return { n: model.n, mu: mu, at: Date.now() };
+}
+type FullPriors = PriorOverrides & { _s: Record<string, number> };
+function priorsFromQuestionnaire(q?: Questionnaire | null, pop?: Population | null): FullPriors {
+  const base = priorsFromQuestionnaireSeul(q);
+  if (!pop || !(pop.n >= 2) || !pop.mu) return base;
+  const w = Math.min(1, pop.n / 10);
+  FEATS.forEach(function (f) {
+    const v = +pop.mu[f.k]; if (!isFinite(v)) return;
+    const bk = base[f.k];
+    const b = typeof bk === 'number' ? bk : f.m;
+    base[f.k] = (b + w * v) / (1 + w);
+  });
+  return base;
+}
+function priorsFromQuestionnaireSeul(q?: Questionnaire | null): FullPriors {
+  const r = (q && q.reponses) || {};
+  const out: FullPriors = { b: 6.3, tot: -0.4, empf: 0, mot: 0.5, tue: -0.5, _s: { b: 1.5, tot: 0.8, empf: 0.8, mot: 0.8, tue: 0.8 } };
+  Object.keys(QW).forEach(function (k) { const v = +r[k]; out[k] = isFinite(v) ? clamp(v, -2, 2) * QW[k] : 0; out._s[k] = 1; });
+  out.serie = q && q.format === 'series' ? 0.5 : q && q.format === 'films' ? -0.5 : 0; out._s.serie = 0.8;
+  return out;
+}
+/* Démo sans compte : 3 titres adorés suffisent. Tout est calculé dans le téléphone, à partir de la bibliothèque
+   et du catalogue déjà étiquetés par Claude (affiches, résumés et plateformes inclus) : aucun appel réseau.
+   Avec si peu de notes, les voisins (ressemblance d'ADN et de genres avec tes choix) pèsent autant que la régression,
+   et la moyenne de référence est celle d'un spectateur type (6,5), pas celle de tes trois coups de cœur. */
+function demo(picks: Title[], pool: Title[], opts?: { n?: number; minYear?: number | null } | null): DemoResult {
+  opts = opts || {};
+  const rated = picks.map(function (t) { return Object.assign({}, t, { statut: 'vu', etoiles: 4, note: null }); });
+  const model = train(rated, 0.5, priorsFromQuestionnaire({ reponses: {} }));
+  model.mean = 6.5;
+  const ids: Record<string, number> = {}; picks.forEach(function (t) { ids[t.id] = 1; if (t.tmdb) ids[cleOf(t) as string] = 1; });
+  const cands = pool.filter(function (t) { return !ids[t.id] && !ids[cleOf(t) as string] && (t.votes == null || t.votes >= 300); });
+  return { model: model, items: rank(model, cands, { n: opts.n || 12, explore: false, lambda: 0.7, toutAcces: true, minYear: opts.minYear == null ? EPOQUE_DEFAUT : opts.minYear }) };
+}
+const EPOQUE_DEFAUT = 2010;
+function snapshot(p: Prediction): Snapshot { return { m: Math.round(p.m * 10) / 10, sd: Math.round(p.sd * 100) / 100, sure: !!p.sure, at: Date.now() }; } // sure : pour mesurer la fiabilité réelle du mode « Sûr à 95 % »
+
+export const engine = {
+  TRAITS: TRAITS, FEATS: FEATS, CLASSES: CLASSES, LOVE: LOVE, LIKE: LIKE, SURE: SURE,
+  norm: norm, tv: tv, feats: feats, sim: sim, target: target, isRated: isRated,
+  noteFromStars: noteFromStars, starsFromNote: starsFromNote, classLabel: classLabel,
+  train: train, evaluate: evaluate, predict: predict, explain: explain, rank: rank, rows: rows,
+  queue: queue, infoGain: infoGain, planner: planner, hours: hours, weights: weights,
+  traitStats: traitStats, honesty: honesty, snapshot: snapshot, priorsFromQuestionnaire: priorsFromQuestionnaire,
+  setCollectif: setCollectif, cleOf: cleOf, exportModele: exportModele, demo: demo, epoqueOk: epoqueOk, EPOQUE_DEFAUT: EPOQUE_DEFAUT, QUESTIONS: QW, REASONS: REASONS.map(function (r) { return r.k; }), applyReasons: applyReasons, isTrap: isTrap, hasMotor: hasMotor, flagsOf: flagsOf
+};
+export type Engine = typeof engine;
+export default engine;
+
+/* Compatibilité avec l'appli actuelle (scripts classiques) : window.Flair.engine. */
+if (typeof window !== 'undefined') {
+  const w = window as unknown as { Flair?: Record<string, unknown> };
+  w.Flair = w.Flair || {};
+  w.Flair.engine = engine;
+}
