@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=390"><title>Flair, maquette : Pour toi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0e11;--s1:#18181d;--s2:#222228;--s3:#2c2c34;--tx:#f3f3f5;--mu:#a1a1aa;--line:rgba(255,255,255,.09);--ac:#ff4f5e;--ac-d:#17080a;--ok:#4cd68a;--ui:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--disp:'Big Shoulders Display','Oswald','Arial Narrow',Impact,sans-serif;--r:14px}
+*{box-sizing:border-box}
+html{background:#050506}
+body{margin:0;width:390px;background:#050506;color:var(--tx);font:400 16px/1.5 var(--ui)}
+button{font:inherit;color:inherit;cursor:pointer}
+p{margin:0}
+.lbl{padding:14px 16px 8px;font-size:12px;color:var(--mu);letter-spacing:.04em;text-transform:uppercase;font-weight:700}
+.scr{position:relative;width:390px;height:844px;overflow:hidden;background:var(--bg);background-image:radial-gradient(700px 340px at 80% -100px,rgba(255,79,94,.10),transparent 70%)}
+.scr.short{height:560px}
+.top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+.brand{font:800 30px/1 var(--disp);letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--ac);box-shadow:0 0 14px var(--ac)}
+.ttl{font:800 34px/1 var(--disp);letter-spacing:.01em;text-transform:uppercase}
+.ib{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--tx)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(18,18,22,.98);border-top:1px solid var(--line);padding:6px 4px 14px}
+.tabs a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;color:var(--mu);font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+.tabs a[aria-current]{color:var(--tx)}
+.tabs a[aria-current] svg{stroke:var(--ac)}
+.pad{padding:0 16px}
+h2{font:700 20px/1.25 var(--ui);margin:0}
+.sec{margin-top:22px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 16px;margin-bottom:10px}
+.sec-h a{font-size:14px;font-weight:700;color:var(--mu);text-decoration:none}
+.track{display:flex;gap:12px;padding:0 16px;overflow:hidden}
+.card{width:110px;flex:none}
+.pw{position:relative;width:110px;height:165px;border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.po{position:absolute;inset:0;border-radius:10px;overflow:hidden;display:flex;align-items:flex-end;padding:10px;font:800 21px/.95 var(--disp);text-transform:uppercase;letter-spacing:.01em;color:#fff;border:1px solid rgba(255,255,255,.14);word-break:break-word}
+.po::before{content:"";position:absolute;width:90px;height:90px;border-radius:50%;right:-28px;top:-24px;background:rgba(255,255,255,.14)}
+.po.sm{font-size:12px;padding:6px}.po.sm::before{display:none}.po.lg{font-size:30px;padding:14px}.po span{position:relative;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.eye{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(14,14,17,.82);display:grid;place-items:center;padding:0;color:var(--tx)}
+.eye svg{width:20px;height:20px}
+.note{display:flex;align-items:baseline;gap:3px;margin-top:8px;line-height:1}
+.note b{font:800 34px/1 var(--disp);letter-spacing:.01em}
+.note small{font-size:13px;color:var(--mu);font-weight:600}
+.badge{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(76,214,138,.14);color:var(--ok);border:1px solid rgba(76,214,138,.45);white-space:nowrap}
+button.badge{font-family:inherit}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:700;font-size:16px;width:100%}
+.btn.p{background:var(--ac);color:var(--ac-d);border-color:var(--ac)}
+.btn.eq{background:var(--s2);border-color:rgba(255,255,255,.28)}
+.btn svg{width:20px;height:20px}
+.small{font-size:13px;color:var(--mu)}
+.mu{color:var(--mu)}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--s1);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:10px 16px 28px;box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--s3);margin:0 auto 10px}
+.sheet .x{position:absolute;top:12px;right:8px}
+.sheet h3{font:700 20px/1.25 var(--ui);margin:6px 44px 8px 0}
+.sheet .ph{font-size:16px;line-height:1.45;margin-bottom:8px}
+.sheet .ph b{color:var(--ok)}
+.sheet .bs{margin-bottom:20px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.fixbtn{position:absolute;left:16px;right:16px;bottom:78px}
+.bar{display:flex;gap:4px}
+.bar i{flex:1;height:6px;border-radius:3px;background:var(--s3)}
+.bar i.on{background:var(--ac)}
+.bar i.ok{background:var(--tx)}
+.ad{height:100px;border-radius:10px;background:#3a3a40;display:grid;place-items:center;color:#7c7c86;font-size:13px;font-weight:600;letter-spacing:.1em}
+.toast{position:absolute;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--s3);border-radius:12px;padding:6px 6px 6px 14px;font-size:14px;font-weight:600;min-height:48px}
+.toast a{color:var(--ac);font-weight:800;font-size:14px;text-decoration:none;min-height:44px;display:grid;place-items:center;padding:0 12px}
+</style></head><body>
+<div class="lbl">Pour toi</div><section class="scr "><header class="top"><span class="brand"><i></i>Flair</span><button class="ib" aria-label="Chercher un titre"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></header>
+<div class="sec" style="margin-top:18px"><div class="sec-h"><h2>Tes meilleurs choix</h2></div><div class="track"><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#5b2a86,#1d1030)"><span>Nuit Blanche</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 8,5 sur 10"><b>8,5</b><small>/10</small></div><button class="badge">Valeur sûre</button></div><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#a8431f,#2b1008)"><span>Les Cendres</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 8,1 sur 10"><b>8,1</b><small>/10</small></div></div><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#1f5f7a,#0a2230)"><span>Mer du Nord</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 7,8 sur 10"><b>7,8</b><small>/10</small></div><button class="badge">Valeur sûre</button></div><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#b88a1d,#33250a)"><span>Dernier Été</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 7,6 sur 10"><b>7,6</b><small>/10</small></div></div></div></div>
+<div class="sec"><div class="sec-h"><h2>Valeur sûre</h2></div><div class="track"><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#2b7a5a,#0c2a20)"><span>Sous Verre</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 8,9 sur 10"><b>8,9</b><small>/10</small></div><button class="badge">Valeur sûre</button></div><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#8a2342,#2a0c18)"><span>Vertige</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 8,4 sur 10"><b>8,4</b><small>/10</small></div><button class="badge">Valeur sûre</button></div><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#3b4d9a,#10163a)"><span>Pôle</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 8,0 sur 10"><b>8,0</b><small>/10</small></div><button class="badge">Valeur sûre</button></div><div class="card"><div class="pw"><div class="po" style="background:linear-gradient(160deg,#6a6f78,#1c1e22)"><span>Orage</span></div><button class="eye" aria-label="Déjà vu : ne plus me le proposer"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="note" role="img" aria-label="Tu lui mettrais 7,9 sur 10"><b>7,9</b><small>/10</small></div><button class="badge">Valeur sûre</button></div></div></div>
+<div class="pad" style="margin-top:18px"><a href="#" style="display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--s1);color:var(--tx);text-decoration:none;font-weight:700;font-size:15px">Affiner ton profil : 10 titres<span class="mu">›</span></a></div>
+<nav class="tabs" aria-label="Navigation"><a href="#" aria-current="page"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Pour toi</a><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>Noter</a><a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 14c3 0 5 1.8 5 4.5"/></svg>Ensemble</a><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>Ma liste</a><a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>Profil</a></nav></section>
+</body></html>

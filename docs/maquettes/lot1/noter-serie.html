@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=390"><title>Flair, maquette : Noter, une série</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0e11;--s1:#18181d;--s2:#222228;--s3:#2c2c34;--tx:#f3f3f5;--mu:#a1a1aa;--line:rgba(255,255,255,.09);--ac:#ff4f5e;--ac-d:#17080a;--ok:#4cd68a;--ui:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--disp:'Big Shoulders Display','Oswald','Arial Narrow',Impact,sans-serif;--r:14px}
+*{box-sizing:border-box}
+html{background:#050506}
+body{margin:0;width:390px;background:#050506;color:var(--tx);font:400 16px/1.5 var(--ui)}
+button{font:inherit;color:inherit;cursor:pointer}
+p{margin:0}
+.lbl{padding:14px 16px 8px;font-size:12px;color:var(--mu);letter-spacing:.04em;text-transform:uppercase;font-weight:700}
+.scr{position:relative;width:390px;height:844px;overflow:hidden;background:var(--bg);background-image:radial-gradient(700px 340px at 80% -100px,rgba(255,79,94,.10),transparent 70%)}
+.scr.short{height:560px}
+.top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+.brand{font:800 30px/1 var(--disp);letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--ac);box-shadow:0 0 14px var(--ac)}
+.ttl{font:800 34px/1 var(--disp);letter-spacing:.01em;text-transform:uppercase}
+.ib{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--tx)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(18,18,22,.98);border-top:1px solid var(--line);padding:6px 4px 14px}
+.tabs a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;color:var(--mu);font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+.tabs a[aria-current]{color:var(--tx)}
+.tabs a[aria-current] svg{stroke:var(--ac)}
+.pad{padding:0 16px}
+h2{font:700 20px/1.25 var(--ui);margin:0}
+.sec{margin-top:22px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 16px;margin-bottom:10px}
+.sec-h a{font-size:14px;font-weight:700;color:var(--mu);text-decoration:none}
+.track{display:flex;gap:12px;padding:0 16px;overflow:hidden}
+.card{width:110px;flex:none}
+.pw{position:relative;width:110px;height:165px;border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.po{position:absolute;inset:0;border-radius:10px;overflow:hidden;display:flex;align-items:flex-end;padding:10px;font:800 21px/.95 var(--disp);text-transform:uppercase;letter-spacing:.01em;color:#fff;border:1px solid rgba(255,255,255,.14);word-break:break-word}
+.po::before{content:"";position:absolute;width:90px;height:90px;border-radius:50%;right:-28px;top:-24px;background:rgba(255,255,255,.14)}
+.po.sm{font-size:12px;padding:6px}.po.sm::before{display:none}.po.lg{font-size:30px;padding:14px}.po span{position:relative;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.eye{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(14,14,17,.82);display:grid;place-items:center;padding:0;color:var(--tx)}
+.eye svg{width:20px;height:20px}
+.note{display:flex;align-items:baseline;gap:3px;margin-top:8px;line-height:1}
+.note b{font:800 34px/1 var(--disp);letter-spacing:.01em}
+.note small{font-size:13px;color:var(--mu);font-weight:600}
+.badge{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(76,214,138,.14);color:var(--ok);border:1px solid rgba(76,214,138,.45);white-space:nowrap}
+button.badge{font-family:inherit}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:700;font-size:16px;width:100%}
+.btn.p{background:var(--ac);color:var(--ac-d);border-color:var(--ac)}
+.btn.eq{background:var(--s2);border-color:rgba(255,255,255,.28)}
+.btn svg{width:20px;height:20px}
+.small{font-size:13px;color:var(--mu)}
+.mu{color:var(--mu)}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--s1);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:10px 16px 28px;box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--s3);margin:0 auto 10px}
+.sheet .x{position:absolute;top:12px;right:8px}
+.sheet h3{font:700 20px/1.25 var(--ui);margin:6px 44px 8px 0}
+.sheet .ph{font-size:16px;line-height:1.45;margin-bottom:8px}
+.sheet .ph b{color:var(--ok)}
+.sheet .bs{margin-bottom:20px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.fixbtn{position:absolute;left:16px;right:16px;bottom:78px}
+.bar{display:flex;gap:4px}
+.bar i{flex:1;height:6px;border-radius:3px;background:var(--s3)}
+.bar i.on{background:var(--ac)}
+.bar i.ok{background:var(--tx)}
+.ad{height:100px;border-radius:10px;background:#3a3a40;display:grid;place-items:center;color:#7c7c86;font-size:13px;font-weight:600;letter-spacing:.1em}
+.toast{position:absolute;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--s3);border-radius:12px;padding:6px 6px 6px 14px;font-size:14px;font-weight:600;min-height:48px}
+.toast a{color:var(--ac);font-weight:800;font-size:14px;text-decoration:none;min-height:44px;display:grid;place-items:center;padding:0 12px}
+</style></head><body>
+<div class="lbl">Noter, titre 3 sur 10</div><section class="scr "><header class="top" style="padding-left:4px"><button class="ib" style="width:auto;border-radius:12px;padding:0 12px;gap:4px;display:flex;font-weight:700;font-size:15px" aria-label="Retour"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Retour</button><span style="font-weight:800;font-size:16px;margin-right:12px" aria-label="Titre 3 sur 10">3 / 10</span></header>
+<div class="pad" style="margin-top:12px"><div class="bar"><i class="ok"></i><i class="ok"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div style="display:flex;justify-content:center;margin-top:20px"><div style="position:relative;width:170px;height:255px;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.55)"><div class="po lg" style="background:linear-gradient(160deg,#5b2a86,#1d1030)"><span>Nuit Blanche</span></div></div></div>
+<div class="pad" style="text-align:center;margin-top:16px"><h2 style="font-size:22px">Nuit Blanche</h2><p class="small" style="font-size:14px">Film · 2023</p></div>
+<div class="pad" style="margin-top:18px"><p style="font-weight:700;margin-bottom:10px;text-align:center">Et toi, tu en penses quoi ?</p>
+<div style="display:flex;gap:8px"><button class="btn " style="flex:1;min-width:0;min-height:68px;padding:4px;border-radius:16px;font-size:16px;background:var(--s2);border-color:rgba(255,255,255,.2)">Adoré</button><button class="btn " style="flex:1;min-width:0;min-height:68px;padding:4px;border-radius:16px;font-size:16px;background:var(--s2);border-color:rgba(255,255,255,.2)">Bien</button><button class="btn " style="flex:1;min-width:0;min-height:68px;padding:4px;border-radius:16px;font-size:16px;background:var(--s2);border-color:rgba(255,255,255,.2)">Bof</button><button class="btn " style="flex:1;min-width:0;min-height:68px;padding:4px;border-radius:16px;font-size:16px;background:var(--s2);border-color:rgba(255,255,255,.2)">Rejeté</button></div>
+<div style="display:flex;gap:8px;margin-top:18px;align-items:flex-start"><div style="flex:1;min-width:0;text-align:center"><button class="btn" style="min-height:44px;padding:4px;font-size:14px;color:var(--mu);font-weight:700;white-space:nowrap">Déjà vu</button><p class="small" style="font-size:12px;line-height:1.25;margin-top:6px">Vu, sans avis à donner</p></div><div style="flex:1;min-width:0;text-align:center"><button class="btn" style="min-height:44px;padding:4px;font-size:14px;color:var(--mu);font-weight:700;white-space:nowrap">Pas vu</button><p class="small" style="font-size:12px;line-height:1.25;margin-top:6px">Je ne connais pas</p></div><div style="flex:1;min-width:0;text-align:center"><button class="btn" style="min-height:44px;padding:4px;font-size:14px;color:var(--mu);font-weight:700;white-space:nowrap">Envie de le voir</button><p class="small" style="font-size:12px;line-height:1.25;margin-top:6px">Je le garde pour plus tard</p></div></div></div>
+<div class="toast" style="bottom:24px"><span>Noté : Adoré.</span><a href="#">Annuler</a></div></section>
+</body></html>

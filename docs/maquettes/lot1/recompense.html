@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=390"><title>Flair, maquette : Récompense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0e11;--s1:#18181d;--s2:#222228;--s3:#2c2c34;--tx:#f3f3f5;--mu:#a1a1aa;--line:rgba(255,255,255,.09);--ac:#ff4f5e;--ac-d:#17080a;--ok:#4cd68a;--ui:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--disp:'Big Shoulders Display','Oswald','Arial Narrow',Impact,sans-serif;--r:14px}
+*{box-sizing:border-box}
+html{background:#050506}
+body{margin:0;width:390px;background:#050506;color:var(--tx);font:400 16px/1.5 var(--ui)}
+button{font:inherit;color:inherit;cursor:pointer}
+p{margin:0}
+.lbl{padding:14px 16px 8px;font-size:12px;color:var(--mu);letter-spacing:.04em;text-transform:uppercase;font-weight:700}
+.scr{position:relative;width:390px;height:844px;overflow:hidden;background:var(--bg);background-image:radial-gradient(700px 340px at 80% -100px,rgba(255,79,94,.10),transparent 70%)}
+.scr.short{height:560px}
+.top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+.brand{font:800 30px/1 var(--disp);letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--ac);box-shadow:0 0 14px var(--ac)}
+.ttl{font:800 34px/1 var(--disp);letter-spacing:.01em;text-transform:uppercase}
+.ib{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--tx)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(18,18,22,.98);border-top:1px solid var(--line);padding:6px 4px 14px}
+.tabs a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;color:var(--mu);font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+.tabs a[aria-current]{color:var(--tx)}
+.tabs a[aria-current] svg{stroke:var(--ac)}
+.pad{padding:0 16px}
+h2{font:700 20px/1.25 var(--ui);margin:0}
+.sec{margin-top:22px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 16px;margin-bottom:10px}
+.sec-h a{font-size:14px;font-weight:700;color:var(--mu);text-decoration:none}
+.track{display:flex;gap:12px;padding:0 16px;overflow:hidden}
+.card{width:110px;flex:none}
+.pw{position:relative;width:110px;height:165px;border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.po{position:absolute;inset:0;border-radius:10px;overflow:hidden;display:flex;align-items:flex-end;padding:10px;font:800 21px/.95 var(--disp);text-transform:uppercase;letter-spacing:.01em;color:#fff;border:1px solid rgba(255,255,255,.14);word-break:break-word}
+.po::before{content:"";position:absolute;width:90px;height:90px;border-radius:50%;right:-28px;top:-24px;background:rgba(255,255,255,.14)}
+.po.sm{font-size:12px;padding:6px}.po.sm::before{display:none}.po.lg{font-size:30px;padding:14px}.po span{position:relative;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.eye{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(14,14,17,.82);display:grid;place-items:center;padding:0;color:var(--tx)}
+.eye svg{width:20px;height:20px}
+.note{display:flex;align-items:baseline;gap:3px;margin-top:8px;line-height:1}
+.note b{font:800 34px/1 var(--disp);letter-spacing:.01em}
+.note small{font-size:13px;color:var(--mu);font-weight:600}
+.badge{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(76,214,138,.14);color:var(--ok);border:1px solid rgba(76,214,138,.45);white-space:nowrap}
+button.badge{font-family:inherit}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:700;font-size:16px;width:100%}
+.btn.p{background:var(--ac);color:var(--ac-d);border-color:var(--ac)}
+.btn.eq{background:var(--s2);border-color:rgba(255,255,255,.28)}
+.btn svg{width:20px;height:20px}
+.small{font-size:13px;color:var(--mu)}
+.mu{color:var(--mu)}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--s1);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:10px 16px 28px;box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--s3);margin:0 auto 10px}
+.sheet .x{position:absolute;top:12px;right:8px}
+.sheet h3{font:700 20px/1.25 var(--ui);margin:6px 44px 8px 0}
+.sheet .ph{font-size:16px;line-height:1.45;margin-bottom:8px}
+.sheet .ph b{color:var(--ok)}
+.sheet .bs{margin-bottom:20px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.fixbtn{position:absolute;left:16px;right:16px;bottom:78px}
+.bar{display:flex;gap:4px}
+.bar i{flex:1;height:6px;border-radius:3px;background:var(--s3)}
+.bar i.on{background:var(--ac)}
+.bar i.ok{background:var(--tx)}
+.ad{height:100px;border-radius:10px;background:#3a3a40;display:grid;place-items:center;color:#7c7c86;font-size:13px;font-weight:600;letter-spacing:.1em}
+.toast{position:absolute;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--s3);border-radius:12px;padding:6px 6px 6px 14px;font-size:14px;font-weight:600;min-height:48px}
+.toast a{color:var(--ac);font-weight:800;font-size:14px;text-decoration:none;min-height:44px;display:grid;place-items:center;padding:0 12px}
+</style></head><body>
+<div class="lbl">Récompense, sobre</div><section class="scr "><div class="pad" style="padding-top:34px">
+<h1 style="font:800 44px/1 var(--disp);text-transform:uppercase;margin:0 0 18px">Ton ADN a bougé</h1>
+<div class="panel" style="padding:14px 16px">
+<p style="font-weight:700;margin-bottom:10px">Tu aimes plus : les thrillers sombres.</p>
+<div style="height:8px;border-radius:4px;background:var(--s3);position:relative;overflow:hidden"><i style="position:absolute;left:0;top:0;bottom:0;width:48%;background:var(--mu)"></i><i style="position:absolute;left:48%;top:0;bottom:0;width:22%;background:var(--ac);border-radius:0 4px 4px 0"></i></div></div>
+<p style="margin-top:14px;font-size:15px">Fiabilité de ton profil : <b>5</b> → <b style="color:var(--ok)">6</b> fois sur 10</p>
+<div style="display:flex;gap:14px;align-items:center;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--s1)"><div style="position:relative;width:54px;height:81px;flex:none;border-radius:8px"><div class="po sm" style="background:linear-gradient(160deg,#b88a1d,#33250a)"><span>Dernier Été</span></div></div><div><p class="small" style="margin-bottom:2px">Nouveau pour toi</p><p style="font-weight:700;line-height:1.2">Dernier Été</p><div class="note" style="margin-top:4px"><b style="font-size:28px">8,2</b><small>/10</small></div></div></div>
+<div style="display:grid;gap:10px;margin-top:22px"><button class="btn p">Noter 10 titres de plus</button><button class="btn">Voir mes recommandations</button></div>
+<div style="margin-top:28px"><p class="small" style="font-size:12px;margin-bottom:4px">Publicité</p><div class="ad">PUB 320 × 100</div></div></div>
+</section><div class="lbl">Récompense, avec la fenêtre de consentement (première pub)</div><section class="scr "><div class="pad" style="padding-top:34px">
+<h1 style="font:800 44px/1 var(--disp);text-transform:uppercase;margin:0 0 18px">Ton ADN a bougé</h1>
+<div class="panel" style="padding:14px 16px">
+<p style="font-weight:700;margin-bottom:10px">Tu aimes plus : les thrillers sombres.</p>
+<div style="height:8px;border-radius:4px;background:var(--s3);position:relative;overflow:hidden"><i style="position:absolute;left:0;top:0;bottom:0;width:48%;background:var(--mu)"></i><i style="position:absolute;left:48%;top:0;bottom:0;width:22%;background:var(--ac);border-radius:0 4px 4px 0"></i></div></div>
+<p style="margin-top:14px;font-size:15px">Fiabilité de ton profil : <b>5</b> → <b style="color:var(--ok)">6</b> fois sur 10</p>
+<div style="display:flex;gap:14px;align-items:center;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--s1)"><div style="position:relative;width:54px;height:81px;flex:none;border-radius:8px"><div class="po sm" style="background:linear-gradient(160deg,#b88a1d,#33250a)"><span>Dernier Été</span></div></div><div><p class="small" style="margin-bottom:2px">Nouveau pour toi</p><p style="font-weight:700;line-height:1.2">Dernier Été</p><div class="note" style="margin-top:4px"><b style="font-size:28px">8,2</b><small>/10</small></div></div></div>
+<div style="display:grid;gap:10px;margin-top:22px"><button class="btn p">Noter 10 titres de plus</button><button class="btn">Voir mes recommandations</button></div>
+<div style="margin-top:28px"><p class="small" style="font-size:12px;margin-bottom:4px">Publicité</p><div class="ad">PUB 320 × 100</div></div></div>
+<div class="dim"></div><div class="sheet"><div class="grab"></div><h3 style="margin-right:0">Flair reste gratuit grâce à la pub.</h3><p class="ph" style="font-size:15px">Avec ton accord, les pubs peuvent s'adapter à toi. Sans accord, elles sont plus générales.</p><p class="small" style="margin-bottom:16px">Tes notes et tes goûts ne sont jamais envoyés aux annonceurs.</p><div style="display:flex;gap:10px"><button class="btn eq" style="flex:1">Accepter</button><button class="btn eq" style="flex:1">Refuser</button></div><p style="text-align:center;margin-top:10px"><a href="#" style="color:var(--mu);font-size:14px;font-weight:600">Plus d'infos</a></p></div></section>
+</body></html>
