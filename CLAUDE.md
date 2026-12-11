@@ -58,6 +58,13 @@ Aucun écran n'est codé avant d'avoir été pensé et testé sur maquette.
 6. **Rien n'est « fini » sans le vérificateur.** Tout chiffre annoncé vient d'un script.
 7. **Un sous-agent neuf par tâche**, puis une double relecture : conformité au brief, puis qualité.
 
+### Mode économe (demandé par Aubin le 11 décembre 2026, prioritaire sur la chaîne ci-dessus)
+
+1. **Lots 4 et 5** : parcours, textes et maquette faits par **un seul** agent Sonnet ; le code par 2 agents au plus ; **un seul** contrôle final (Sonnet, intensité basse) qui réunit vérificateur, testeur de parcours et analyste.
+2. **Opus** seulement pour le moteur et la revue de sécurité ; la revue ne relit que les fichiers serveur changés.
+3. Le directeur ne délègue pas ce qu'il peut faire en quelques commandes, ne relit pas les captures en image sauf la finale, et rend des rapports courts.
+4. Pas de double relecture systématique : une relecture, par le directeur.
+
 ## 3. Repères
 
 - Le moteur (`js/engine.js`, puis `app/src/engine/engine.ts`) est ce qui différencie Flair : aucun calcul ne change sans mesure par validation croisée (agent `moteur`).
