@@ -2,7 +2,7 @@
 // qui dit à l'ancien code quand montrer l'accueil.
 import type { Title } from '../../engine/engine';
 import { lireLien } from '../../premier/lien';
-import { cloud, L, mesurer } from './legacy';
+import { cloud, compteOuvert, L, mesurer } from './legacy';
 import { decoderReprise, docDe, parTmdb, titreParId } from './logique';
 import { accueil, maj, repartir } from './store';
 import { appliquerReprise, completer, synchro, titreTmdb, unefois } from './sync';
@@ -58,14 +58,6 @@ async function titreDuLien(cle: string): Promise<void> {
 
 /** Seuls ces types de lien d'e-mail sont appliqués. */
 export const TYPES_LIEN = ['email_change', 'email', 'magiclink'];
-
-/** Adresse du compte non anonyme déjà ouvert sur cet appareil, sinon null. */
-function compteOuvert(): string | null {
-  const c = L().data?.state?.compte as
-    | { etat?: string; anonyme?: boolean; email?: string | null }
-    | undefined;
-  return c?.etat === 'connecte' && c.anonyme !== true ? (c.email ?? 'un autre compte') : null;
-}
 
 /** Lien d'e-mail ouvert où que ce soit : ouvre la même personne, reprend ses résultats. */
 async function lienEmail(th: string, type: string, code: string | null): Promise<void> {

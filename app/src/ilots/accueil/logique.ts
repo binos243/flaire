@@ -297,13 +297,23 @@ export const FORMATS_VALEURS: readonly string[] = ['films', 'series', 'les deux'
 const RE_TMDB = /^(movie|tv)-\d{1,9}$/;
 const RE_SRC = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
 const CHOIX_DUEL = ['a', 'b', 'deux', 'aucun', 'passe'];
-const PLATS_DEFAUT = ['Netflix', 'Prime Video', 'Disney+', 'Apple TV+', 'Canal+', 'HBO Max', 'Paramount+'];
+const PLATS_DEFAUT = [
+  'Netflix',
+  'Prime Video',
+  'Disney+',
+  'Apple TV+',
+  'Canal+',
+  'HBO Max',
+  'Paramount+',
+];
 export function plateformesConnues(): string[] {
   const l = (window as unknown as { Flair?: { PLATFORMS?: unknown } }).Flair?.PLATFORMS;
   return Array.isArray(l) && l.every((x) => typeof x === 'string') ? (l as string[]) : PLATS_DEFAUT;
 }
 const tableauTexte = (v: unknown, max: number): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 80).slice(0, max) : [];
+  Array.isArray(v)
+    ? v.filter((x): x is string => typeof x === 'string' && x.length <= 80).slice(0, max)
+    : [];
 function refConnue(id: string): boolean {
   pool();
   return !!PAR_ID[id] || !!L().libraryTitle?.(id);
@@ -332,13 +342,16 @@ export function repriseSure(brut: unknown): ReponsesReprise {
   const o: ReponsesReprise = {
     titres,
     duels,
-    epoque: typeof r.epoque === 'number' && EPOQUES_VALEURS.indexOf(r.epoque) >= 0 ? r.epoque : null,
-    format: typeof r.format === 'string' && FORMATS_VALEURS.indexOf(r.format) >= 0 ? r.format : null,
+    epoque:
+      typeof r.epoque === 'number' && EPOQUES_VALEURS.indexOf(r.epoque) >= 0 ? r.epoque : null,
+    format:
+      typeof r.format === 'string' && FORMATS_VALEURS.indexOf(r.format) >= 0 ? r.format : null,
     plateformes: Array.isArray(r.plateformes)
       ? tableauTexte(r.plateformes, 12).filter((p) => connues.indexOf(p) >= 0)
       : null,
     src: typeof r.src === 'string' && RE_SRC.test(r.src) ? r.src : null,
-    titre_lien: typeof r.titre_lien === 'string' && RE_TMDB.test(r.titre_lien) ? r.titre_lien : null,
+    titre_lien:
+      typeof r.titre_lien === 'string' && RE_TMDB.test(r.titre_lien) ? r.titre_lien : null,
   };
   return o;
 }

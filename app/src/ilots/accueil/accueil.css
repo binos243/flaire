@@ -152,6 +152,7 @@
 
 /* recherche */
 .ac-recherche {
+  scroll-margin-top: 150px;
   display: flex;
   align-items: center;
   gap: 10px;

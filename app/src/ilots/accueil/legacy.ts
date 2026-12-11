@@ -57,11 +57,18 @@ export interface Legacy {
   cloud?: Cloud;
   data?: {
     charger?: () => Promise<unknown>;
-    state?: { compte?: { etat?: string; userId?: string | null; anonyme?: boolean } };
+    state?: {
+      compte?: { etat?: string; userId?: string | null; anonyme?: boolean; email?: string | null };
+    };
   };
 }
 export function L(): Legacy {
   return flair() as unknown as Legacy;
+}
+/** Compte non anonyme déjà ouvert sur l'appareil (son adresse, ou « un autre compte »), sinon null. */
+export function compteOuvert(): string | null {
+  const c = L().data?.state?.compte;
+  return c?.etat === 'connecte' && c.anonyme !== true ? (c.email ?? 'un autre compte') : null;
 }
 export function cloud(): Cloud | null {
   return L().cloud ?? null;

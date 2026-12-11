@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Affiche, Logo, useEtat } from './commun';
 import { type EcranCompte, Garde } from './Garde';
-import { mesurer } from './legacy';
+import { compteOuvert, mesurer } from './legacy';
 import { type Carte, fr1, phraseProfil, revelation } from './logique';
 import { maj } from './store';
 import { finir, synchro } from './sync';
@@ -77,6 +77,7 @@ export function Revelation() {
   const [ecran, setEcran] = useState<EcranCompte>('choix');
   const [annulable, setAnnulable] = useState<string | null>(null);
   const [charge, setCharge] = useState(true);
+  const [echec, setEchec] = useState(false);
   const minuteur = useRef<number>(0);
   const cle = [
     e.picks.map((p) => `${p.id}:${p.e}`).join(','),
@@ -89,7 +90,7 @@ export function Revelation() {
     e.duels.length,
   ].join('|');
   // biome-ignore lint/correctness/useExhaustiveDependencies: la clé résume l'état utile
-  const { cartes, picks } = useMemo(() => revelation(e), [cle]);
+  const { cartes, picks, aucuneSurPlats } = useMemo(() => revelation(e), [cle]);
   const visibles = cartes.filter((c) => !e.vus.includes(c.t.id)).slice(0, 3);
   const plats = e.plats ?? [];
   useEffect(() => {
@@ -179,9 +180,15 @@ export function Revelation() {
           <div class="ac-confirme" role="status">
             <p style={{ fontWeight: 700 }}>Ton compte est confirmé.</p>
           </div>
-        ) : e.garde === 'plus_tard' ? null : (
+        ) : e.garde === 'plus_tard' || compteOuvert() ? null : (
           <Garde ecran={ecran} setEcran={setEcran} />
         )}
+        {aucuneSurPlats ? (
+          <p class="ac-petit" data-info="aucune-plateforme" style={{ marginTop: '12px' }}>
+            Aucun de ces titres n’est sur tes abonnements pour l’instant. Les notes prévues restent
+            justes.
+          </p>
+        ) : null}
         {visibles.map((c) => (
           <CarteTitre
             key={c.t.id}
@@ -212,12 +219,20 @@ export function Revelation() {
             </button>
           </div>
         ) : null}
+        {echec ? (
+          <p class="ac-err" role="alert">
+            Pas pu enregistrer. Réessaie dans un instant.
+          </p>
+        ) : null}
         <button
           type="button"
-          class="ac-lien"
-          style={{ minHeight: '48px', marginTop: '8px', color: 'var(--ac-tx)', fontSize: '15px' }}
+          class="ac-btn plein"
+          style={{ marginTop: '16px' }}
           data-act="voir-toutes"
-          onClick={() => void finir()}
+          onClick={() => {
+            setEchec(false);
+            void finir().then((ok) => setEchec(!ok));
+          }}
         >
           Voir toutes mes recommandations
         </button>

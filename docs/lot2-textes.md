@@ -347,3 +347,26 @@ A arrivée (3 entrées, variante vidéo, personne déjà connue) : ok. B grille,
 | Navigateur intégré iPhone, bouton après copie | Lien copié | 14 |
 | E-mail, retour | Retour | 6 |
 | Ensemble grisé, carte | Choisir à deux : Invite quelqu'un, vous trouvez le même film. | 48 |
+
+---
+
+## Textes ajoutés par `dev-front` (F3, à valider par `marketing`)
+
+| Emplacement | Texte | Max |
+|---|---|---|
+| Ensemble, compte anonyme, titre de la carte | Garde tes résultats pour te lier à ton ou ta partenaire | 2 × 38 |
+| Ensemble, compte anonyme, phrase | Un compte gardé permet de vous retrouver tous les deux. | 2 × 38 |
+| Ensemble, compte anonyme, bouton (mène à « Garde tes résultats », dans Profil) | Garder mes résultats | 20 |
+| Ensemble, refus du serveur, mon compte non vérifié ou anonyme | Vérifie ton e-mail pour rejoindre ton ou ta partenaire. | 2 × 38 |
+| Ensemble, refus du serveur, mon compte vérifié | Cette personne doit d'abord vérifier son e-mail. | 2 × 38 |
+| Phrase de profil, temps 2, quand un duel le permet (remplace « Tu fuis X ») | Tu préfères {ambiance} à {autre ambiance}. | 38 |
+| Phrase de profil, temps 3, abonnements choisis | Tes abonnements sont pris en compte. | 38 |
+| Phrase de profil, temps 3, « Aucun » choisi | Pas d'abonnement : on te montre tout. | 38 |
+| Révélation, aucun titre sur les plateformes choisies (aucune étiquette « Hors abonnement ») | Aucun de ces titres n'est sur tes abonnements pour l'instant. Les notes prévues restent justes. | 3 × 38 |
+| Révélation, bouton (plein, sous les cartes) | Voir toutes mes recommandations | 31 |
+| Révélation, enregistrement impossible | Pas pu enregistrer. Réessaie dans un instant. | 2 × 38 |
+| E-mail, envoi pas encore ouvert | L'envoi d'e-mails n'est pas encore ouvert. Tes résultats restent gardés sur ce téléphone. | 3 × 38 |
+| E-mail, erreur inattendue (remplace « Ça n'a pas marché. Réessaie. ») | Ça n'a pas marché. Réessaie dans quelques minutes. | 2 × 38 |
+| Lien d'e-mail, un compte est déjà ouvert (confirmation) | Cet appareil est déjà connecté avec {adresse}. Ouvrir ce lien te connecte avec un autre compte. Continuer ? | confirmation |
+| Lien d'e-mail, adresse déjà connue (confirmation) | Ajouter les titres choisis sur cet appareil à ton compte ? | confirmation |
+| Grille, bouton sous les affiches | Plus de titres | 14 |

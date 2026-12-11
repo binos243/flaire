@@ -168,6 +168,22 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   const renvoyer = bandeau.getByRole('button', { name: 'Renvoyer le lien' });
   await expect(renvoyer).toBeDisabled();
 
+  // Compte anonyme : pas de saisie du code, une carte qui mène à « Garde tes résultats ».
+  await expect(page.locator('[data-ensemble="garde"]')).toContainText(
+    'Garde tes résultats pour te lier à ton ou ta partenaire',
+  );
+  await expect(page.locator('#p-code')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Garder mes résultats' })).toHaveAttribute(
+    'href',
+    '#profil',
+  );
+  // Compte non anonyme dont l'e-mail n'est pas confirmé : le formulaire revient, avec le bandeau.
+  await page.evaluate(() => {
+    const F = (window as unknown as { Flair: Record<string, any> }).Flair;
+    F.data.state.compte.anonyme = false;
+    F.actions.rendre();
+  });
+
   await page.route('**/rest/v1/rpc/lier_partenaire', (route) =>
     route.fulfill({ status: 403, json: { code: '42501', message: 'email_non_verifie' } }),
   );
@@ -185,11 +201,17 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   verifie = true;
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByTestId('bandeau-verif')).toHaveCount(0, { timeout: 15000 });
+  // Mon compte est vérifié : le refus parle de l'autre personne.
+  await page.getByRole('button', { name: 'Lier nos comptes' }).click();
+  await expect(page.locator('#p-err')).toContainText(
+    'Cette personne doit d’abord vérifier son e-mail.',
+  );
   await page.goto('/#pour-toi');
   await page.reload();
   await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('bandeau-verif')).toHaveCount(0);
 
   await supprimerCompte(page);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   expect(erreurs).toEqual([]);
 });

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { type ChoixDuel, choisirDuels, modeleAccueil, nombreDuels } from '../../engine/duels';
 import type { Title } from '../../engine/engine';
 import { Affiche, COCHE, COEUR, defiler, Jauge, Logo, OEIL, useEtat } from './commun';
-import { mesurer } from './legacy';
+import { L, mesurer } from './legacy';
 import {
   coeurs,
   duelsFinis,
@@ -348,13 +348,15 @@ export function Grille({ redo }: { redo: boolean }) {
   const r = useRecherche(q);
   const n = coeurs(e).length;
   const lienTitre = e.lien?.id ? titreParId(e.lien.id, e) : null;
+  const [max, setMax] = useState(18);
   const grille = useMemo(() => {
-    const base = titresGrille(18);
+    const base = titresGrille(max);
     return (lienTitre ? [lienTitre, ...base.filter((t) => t.id !== lienTitre.id)] : base).slice(
       0,
-      18,
+      max,
     );
-  }, [lienTitre]);
+  }, [lienTitre, max]);
+  const encore = (L().ONBOARD?.length ?? 0) > max;
   const court = (lienTitre?.titre ?? '').length <= 18;
   const titreH1 = lienTitre
     ? `Tu viens pour ${court ? lienTitre.titre : 'ce titre'} ? On part de là.`
@@ -424,6 +426,21 @@ export function Grille({ redo }: { redo: boolean }) {
           <Tuile key={t.id} t={t} etiquette={!!lienTitre && t.id === lienTitre.id} />
         ))}
       </div>
+      {encore ? (
+        <div class="ac-pad" style={{ marginTop: '14px' }}>
+          <button
+            type="button"
+            class="ac-btn petit"
+            data-act="plus-de-titres"
+            onClick={() => {
+              setMax(max + 18);
+              mesurer('reponse_accueil', { bloc: 'plus_de_titres', choix: String(max + 18) });
+            }}
+          >
+            Plus de titres
+          </button>
+        </div>
+      ) : null}
       {suite ? <Reglages /> : null}
       {suite ? <Duels /> : null}
       {suite ? <Decu /> : null}

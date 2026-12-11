@@ -203,7 +203,10 @@ export function Garde({ profil, ecran, setEcran }: Props) {
 }
 
 /* ---------- e-mail ---------- */
-async function envoyer(adresse: string, connu: boolean): Promise<'ok' | 'reseau' | 'ferme' | 'erreur'> {
+async function envoyer(
+  adresse: string,
+  connu: boolean,
+): Promise<'ok' | 'reseau' | 'ferme' | 'erreur'> {
   const c = cloud();
   if (!c) return 'erreur';
   try {
@@ -224,7 +227,8 @@ async function envoyer(adresse: string, connu: boolean): Promise<'ok' | 'reseau'
 }
 const MSG: Record<string, string> = {
   reseau: 'Pas de connexion. Réessaie dans un instant.',
-  ferme: 'L’envoi d’e-mails n’est pas encore ouvert. Tes résultats restent gardés sur ce téléphone.',
+  ferme:
+    'L’envoi d’e-mails n’est pas encore ouvert. Tes résultats restent gardés sur ce téléphone.',
   erreur: 'Ça n’a pas marché. Réessaie dans quelques minutes.',
 };
 

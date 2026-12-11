@@ -113,6 +113,16 @@ function base(): Rpcs {
       liens: [{ source: 'video1', visiteurs: 50, inscrits: 5 }],
       depuis: '2026-10-01T08:00:00Z',
     },
+    admin_premier_contact: {
+      duree_mediane: ind(95, 40, 'accueils'),
+      taux_revelation: ind(0.7, 40, 'accueils'),
+      comptes_gardes: ind(0.3, 28, 'révélations'),
+      verifies_24h: ind(0.5, 10, 'inscrits'),
+      visite_finie: ind(0.6, 20, 'visites'),
+      visite_passee: ind(0.2, 20, 'visites'),
+      integres: ind(0.4, 40, 'accueils'),
+      ouvrir_navigateur: ind(0.1, 16, 'accueils'),
+    },
     admin_retention: {
       cohortes: [
         { semaine: '2026-11-23', inscrits: 9, j1: 0.6, j7: 0.4, s2: 0.3, s4: null },

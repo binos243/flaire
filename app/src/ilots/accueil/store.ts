@@ -101,7 +101,11 @@ export function etatValide(e: unknown): e is EtatAccueil {
     listeTextes(x.envies) &&
     Array.isArray(x.duels) &&
     x.duels.every(
-      (d) => !!d && typeof d === 'object' && texte((d as { a: unknown }).a) && texte((d as { b: unknown }).b),
+      (d) =>
+        !!d &&
+        typeof d === 'object' &&
+        texte((d as { a: unknown }).a) &&
+        texte((d as { b: unknown }).b),
     ) &&
     (x.reponses == null ||
       (typeof x.reponses === 'object' &&

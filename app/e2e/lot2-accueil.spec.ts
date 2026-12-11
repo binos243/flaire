@@ -240,6 +240,80 @@ test.describe('code de reprise', () => {
   });
 });
 
+test.describe('F3 : défauts des 4 profils', () => {
+  test.afterEach(async ({ page }) => {
+    await supprimerAnonyme(page);
+  });
+
+  test('Canal+ : pas trois « Hors abonnement », et la phrase ne redemande pas les abonnements', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const tuiles = page.locator('.ac-tuile');
+    await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+    for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
+    await page.getByRole('button', { name: /Canal\+/ }).click();
+    await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
+    await expect(page.locator('.ac-titre')).toHaveCount(3);
+    const hors = await page.locator('.ac-titre .ac-tag').count();
+    const info = await page.locator('[data-info="aucune-plateforme"]').count();
+    expect(hors < 3 || info === 1).toBe(true);
+    if (info === 1) expect(hors).toBe(0);
+    await expect(page.locator('.ac-profil')).not.toContainText('Dis-nous tes abonnements');
+    await expect(page.locator('.ac-profil')).not.toContainText('Tu fuis');
+  });
+
+  test('la révélation a une sortie : le bouton mène à Pour toi, barre d’onglets visible', async ({
+    page,
+  }) => {
+    await jusquaRevelation(page);
+    await page.getByRole('button', { name: 'Voir toutes mes recommandations' }).click();
+    await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 40000 });
+    await expect(page.locator('nav.tabs')).toBeVisible();
+  });
+
+  test('un état abîmé sur l’appareil repart d’un accueil vide, sans planter', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.ac-tuile').first()).toBeVisible({ timeout: 20000 });
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'flair2_accueil',
+        JSON.stringify({
+          v: 1,
+          etape: 'revelation',
+          plats: {},
+          picks: [{ id: 'dark-2017', e: 'coeur' }],
+        }),
+      ),
+    );
+    await page.reload();
+    await expect(page.locator('.ac-tuile').first()).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.ac-tuile[data-etat="coeur"]')).toHaveCount(0);
+    const gardé = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('flair2_accueil') ?? '{}'),
+    );
+    expect(gardé.plats).toBeNull();
+  });
+
+  test('« Plus de titres » ajoute des affiches, et la recherche reste sous la jauge', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const tuiles = page.locator('.ac-tuile');
+    await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+    await expect(tuiles).toHaveCount(18);
+    await page.getByRole('button', { name: 'Plus de titres' }).click();
+    await expect.poll(() => tuiles.count()).toBeGreaterThan(18);
+    const champ = page.getByLabel('Cherche un titre');
+    await champ.click();
+    await champ.fill('Dark');
+    await page.waitForTimeout(600);
+    const jauge = await page.locator('.ac-jauge').boundingBox();
+    const boite = await page.locator('.ac-recherche').boundingBox();
+    expect((boite?.y ?? 0) + 1).toBeGreaterThanOrEqual((jauge?.y ?? 0) + (jauge?.height ?? 0));
+  });
+});
+
 test.describe('réseau et e-mail', () => {
   test.afterEach(async ({ page }, info) => {
     await supprimerAnonyme(page, !info.title.includes('bloqué par le réseau'));
@@ -305,5 +379,28 @@ test.describe('réseau et e-mail', () => {
     // un rechargement ramène sur le même écran
     await page.reload();
     await expect(page.getByLabel('Code à 6 chiffres')).toBeVisible();
+  });
+
+  test('envoi d’e-mails pas encore ouvert : message clair, résultats gardés', async ({ page }) => {
+    await jusquaRevelation(page);
+    await page.route('**/auth/v1/user**', (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 400,
+          msg: 'Email address "lea@example.com" is not authorized',
+        }),
+      });
+    });
+    await page.getByRole('button', { name: 'Continuer par e-mail' }).click();
+    await page.getByLabel('Ton adresse e-mail').fill('lea@example.com');
+    await page.getByRole('button', { name: 'Envoyer le lien' }).click();
+    await expect(
+      page.getByText(
+        'L’envoi d’e-mails n’est pas encore ouvert. Tes résultats restent gardés sur ce téléphone.',
+      ),
+    ).toBeVisible({ timeout: 30000 });
   });
 });
