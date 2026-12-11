@@ -6,7 +6,7 @@
 
 - **Population** : `public.population_reelle()`. Les comptes dont l'e-mail finit par `@example.com`, les admins (table `admins`) et les comptes anonymes sont exclus de tous les chiffres.
 - **Jours** à l'heure de Paris (`at time zone 'Europe/Paris'`), semaines ISO du lundi au dimanche (`date_trunc('week', …)`).
-- **Format** `{ v, n, unite, fiable }` : `unite` décrit `n` (la taille d'échantillon). `fiable` est faux si `v` est nul ou si `n` est sous le seuil indiqué ci-dessous.
+- **Format** `{ v, n, unite, fiable, personnes }` : `unite` décrit `n` (la taille d'échantillon). `fiable` est faux si `v` est nul, si `n` est sous le seuil indiqué ci-dessous, ou, pour un indicateur fondé sur des titres, si ces titres viennent de moins de 20 personnes (`personnes`, brief section 7 ; migration 20261211180000).
 - **Indisponible** : `{ v: null, n: 0, fiable: false, indispo: "…" }` quand la source n'existe pas encore.
 - Toutes les RPC `admin_*` exigent un admin en double authentification (`exiger_admin_fort()` : `admin_requis`, puis `mfa_requise` si le jeton n'est pas `aal2`). Le code tourne dans le schéma `prive` (non exposé). Les fonctions `public.admin_*` ne font que le relayer.
 
@@ -29,7 +29,7 @@
 | Indicateur | En clair | Calcul | Seuil |
 |---|---|---|---|
 | Phare : visionnages réussis | Titres que Flair a recommandés, regardés et aimés cette semaine | `v` = recommandés aimés dont « quand » tombe dans la semaine en cours ; `n` = recommandés notés de la semaine ; `personnes` en plus ; `serie` = les 8 dernières semaines `{semaine, v, n}` | 30 titres |
-| Feux App Store | Les 5 feux de l'ancien écran, sur les vraies personnes seulement | `public.flair_feux()`, même logique que `metriques_appstore()` : justesse (note réelle ≥ 5,5 parmi les prévus ≥ 7,5 hors file Noter, questionnaire, seed, bibliothèque, import ; seuil 75 %, min. 20), Valeur sûre (90 %, min. 20), activation (questionnaire fait et 10 notes ou profil de départ ; 70 %, min. 5), rétention S2 / S4 (40 % / 25 %, min. 5), satisfaction (moyenne des avis ≥ 4/5 et NPS ≥ +30, min. 5). État : gris sous le minimum, vert au seuil, orange à moins de 10 points, rouge sinon (pire des deux pour rétention et satisfaction). `v` est en pourcentage (note sur 5 pour la satisfaction). | min. de chaque feu ; `fiable` = pas gris |
+| Feux App Store | Les 5 feux de l'ancien écran, sur les vraies personnes seulement | `public.flair_feux()` : justesse et Valeur sûre = **mêmes définitions que l'onglet Moteur** (recommandés notés, aimés ; seuil 75 %, min. 20 titres ; fiable à 30 titres et 20 personnes), Valeur sûre (90 %, min. 20), activation (questionnaire fait et 10 notes ou profil de départ ; 70 %, min. 5), rétention S2 / S4 (40 % / 25 %, min. 5), satisfaction (moyenne des avis ≥ 4/5, orange dès 3,5, et NPS ≥ +30, min. 5). État : gris sous le minimum, vert au seuil, orange à moins de 10 points, rouge sinon (pire des deux pour rétention et satisfaction). `v` est en pourcentage (note sur 5 pour la satisfaction). | min. de chaque feu ; `fiable` = pas gris et au moins 20 personnes (30 titres pour les deux feux du moteur) |
 | Revenus jour / mois | Pas encore de paiement ni de pub | indisponible | |
 | Alertes | Anomalies non nulles du contrôle des données | `flair_controle()`, `nombre > 0` | |
 | Population | Nombre de vraies personnes | `count(population_reelle())` | |
@@ -108,3 +108,9 @@ Tous indisponibles (pas de régie pub ni de Flair+) ; renvoie aussi les `reglage
 ## Mesure (`evenement()`)
 
 Liste blanche du contrat (réservés compris). Ignorés sans erreur : nom hors liste, `p_props` qui n'est pas un objet JSON ou dépasse 2 000 octets, `p_source` ou `p_appareil` de plus de 64 caractères, au-delà de 600 événements par heure pour un même appareil, une même personne, ou (sans les deux) pour l'ensemble des appels anonymes sans appareil.
+
+## Acquisition : précisions (migration 20261211181500)
+
+- Les événements de source `test` (appli servie en local par les tests automatiques, voir `js/mesure.js`) sont exclus.
+- Les étapes « Première note » et « 10 notes » ne comptent que les personnes inscrites depuis le début de la mesure, pour que toutes les étapes de l'entonnoir couvrent la même période.
+- Sans compte, seuls `visite`, `demo_debut`, `demo_resultats`, `inscription_ouverte`, `installation`, `fiche_ouverte`, `bande_annonce`, `pub_consentement`, `pub_affichee` et `flairplus_page` sont acceptés : les inscrits par source ne peuvent pas être forgés (migration 20261211183000).

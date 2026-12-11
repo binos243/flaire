@@ -6,9 +6,15 @@
   var KA = 'flair_appareil', KS = 'flair_source';
   function lire(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function ecrire(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* navigation privée */ } }
+  function uuid() { // identifiant d'appareil au format UUID (exigé par le serveur)
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var h = '', i, r;
+    for (i = 0; i < 32; i++) { r = Math.floor(Math.random() * 16); h += (i === 12 ? 4 : (i === 16 ? (r & 3) | 8 : r)).toString(16); }
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
   function appareil() {
     var a = lire(KA);
-    if (!a) { a = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); ecrire(KA, a); }
+    if (!a || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(a)) { a = uuid(); ecrire(KA, a); }
     return a;
   }
   function referent() {
@@ -38,7 +44,9 @@
     ecrire(KS, s);
     return s;
   }
-  var src = source();
+  // Appli servie en local (tests automatiques, développement) : source « test », exclue de toutes les statistiques.
+  var local = /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname);
+  var src = local ? 'test' : source();
   function installee() { return !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone); }
   function ev(nom, props) {
     try {

@@ -12,9 +12,17 @@ const RULES = [
   ['clé Stripe', /\b[sr]k_(?:live|test)_[A-Za-z0-9]+/g],
   ['secret webhook', /\bwhsec_[A-Za-z0-9]+/g],
   ['clé secrète Supabase', /\bsb_secret_[A-Za-z0-9_-]+/g],
+  ['clé secrète (sk_)', /\bsk_[A-Za-z0-9]{20,}/g],
+  ['clé Google', /\bAIza[0-9A-Za-z_-]{30,}/g],
+  ['jeton GitHub', /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{30,}/g],
   [
     'adresse e-mail personnelle',
     new RegExp(`[A-Za-z0-9._%+-]+@(?:${MAIL_HOSTS})\\.[A-Za-z.]{2,}`, 'gi'),
+  ],
+  // Toute autre adresse e-mail, sauf les domaines de test et techniques autorisés ci-dessous.
+  [
+    'adresse e-mail',
+    /[A-Za-z0-9._%+-]+@(?!(?:[a-z0-9-]+\.)*(?:example\.com|example\.org|exemple-test\.invalid|anthropic\.com|users\.noreply\.github\.com)\b)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g,
   ],
 ];
 

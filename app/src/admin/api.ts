@@ -4,8 +4,11 @@ import '../../../js/config.js';
 type Config = { supabaseUrl: string; supabaseKey: string };
 const cfg = (window as unknown as { Flair: { CONFIG: Config } }).Flair.CONFIG;
 
-// Stockage par défaut (localStorage) : la session de l'appli, même origine, est reprise.
-export const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey);
+// Session admin propre à l'onglet (sessionStorage) : l'origine binos243.github.io est partagée avec d'autres pages,
+// une session en double authentification ne doit pas y rester après la fermeture de l'onglet (revue de sécurité du lot 0).
+export const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+  auth: { storage: window.sessionStorage, storageKey: 'flair-admin', persistSession: true },
+});
 
 export class ErreurAdmin extends Error {
   code: string;

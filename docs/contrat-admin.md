@@ -18,7 +18,8 @@ Table `evenements` : `id bigserial`, `user_id uuid null` (références `auth.use
 RPC `evenement(p_nom text, p_props jsonb default '{}', p_source text default null, p_appareil text default null) returns void`, exécutable par `anon` et `authenticated` :
 - `user_id = auth.uid()` (null si pas connecté) ;
 - `p_nom` dans la liste blanche ci-dessous, sinon ignoré sans erreur ;
-- `p_props` de 2 000 octets au plus, `p_source` et `p_appareil` de 64 caractères au plus ;
+- `p_props` : objet de 512 octets au plus, clés en liste blanche, valeurs simples ; `p_source` en `[a-z0-9_-]`, 40 caractères ; `p_appareil` au format UUID ;
+- sans compte : seuls les événements d'avant inscription, appareil obligatoire, plafond global de 5 000 par heure ;
 - limite : 600 événements par heure et par appareil (ou par personne), au-delà ignorés.
 
 Liste blanche (le client actuel `js/mesure.js` envoie déjà `visite`) :
@@ -71,6 +72,6 @@ Liste blanche (le client actuel `js/mesure.js` envoie déjà `visite`) :
 
 ## Interface
 
-- Nouvelle appli `app/`, page séparée `app/admin.html` (en prévisualisation : `/flaire/preview/admin.html`), en Preact, qui ne charge pas l'ancienne appli. Elle reprend la session de l'appli (même origine, même stockage Supabase) ; sans session, elle affiche une connexion e-mail et mot de passe. Si l'appelant n'est pas admin : message et lien vers l'appli. S'il est admin sans double authentification : écran d'activation (QR code TOTP de Supabase `auth.mfa.enroll`, puis code à 6 chiffres), ou écran de saisie du code s'il a déjà un facteur.
+- Nouvelle appli `app/`, page séparée `app/admin.html` (en prévisualisation : `/flaire/preview/admin.html`), en Preact, qui ne charge pas l'ancienne appli. Elle a sa propre session, gardée dans l'onglet seulement (`sessionStorage`, clé `flair-admin`) : connexion e-mail et mot de passe, puis double authentification. Si l'appelant n'est pas admin : message et lien vers l'appli. S'il est admin sans double authentification : écran d'activation (QR code TOTP de Supabase `auth.mfa.enroll`, puis code à 6 chiffres), ou écran de saisie du code s'il a déjà un facteur.
 - Onglets : Santé (par défaut), Acquisition, Rétention, Moteur, Usage, Revenus, Utilisateurs, Contrôle, Réglages. Mobile d'abord (390 × 844).
 - Chaque chiffre affiche sa taille d'échantillon (« sur 8 personnes ») et, si `fiable` est faux, le voyant « pas encore fiable ». Un indicateur indisponible affiche sa phrase `indispo`.

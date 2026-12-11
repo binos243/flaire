@@ -5,15 +5,18 @@
 // Les deux actions admin refusent toute cible admin et sont écrites dans journal_admin.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+// Origines autorisées : le site en ligne et les serveurs locaux de développement. À compléter au passage sur le nom de domaine.
+const ORIGINES = ['https://binos243.github.io', 'http://localhost:5173', 'http://localhost:4173'];
+function cors(req: Request): Record<string, string> {
+  const o = req.headers.get('Origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ORIGINES.includes(o) ? o : ORIGINES[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
 }
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 function provisoire(): string {
   const a = 'abcdefghjkmnpqrstuvwxyz23456789';
   const r = crypto.getRandomValues(new Uint32Array(10));
@@ -34,6 +37,14 @@ async function estAdmin(id: string): Promise<boolean> {
 }
 
 Deno.serve(async (req) => {
+  const CORS = cors(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  // Le détail d'une erreur reste dans les journaux du serveur, jamais renvoyé au navigateur.
+  const echec = (code: string, e: unknown, status = 500) => {
+    console.error('compte', code, String((e as Error)?.message || e));
+    return json({ error: code }, status);
+  };
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'methode' }, 405);
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
@@ -45,7 +56,7 @@ Deno.serve(async (req) => {
 
   if (b.action === 'supprimer') {
     const { error } = await admin.auth.admin.deleteUser(moi); // profil, titres et avis partent en cascade
-    if (error) return json({ error: 'serveur', detail: error.message }, 500);
+    if (error) return echec('serveur', error);
     return json({ ok: true });
   }
 
@@ -60,24 +71,27 @@ Deno.serve(async (req) => {
         admin.from('journal_admin').insert({ admin: moi, action: b.action, cible, details });
 
       if (b.action === 'reinitialiser') {
+        const { error: ej } = await journal({ etape: 'demande' }); // écrit avant : l'action ne passe pas sans trace
+        if (ej) return echec('journal', ej);
         const mdp = provisoire();
         const { error } = await admin.auth.admin.updateUserById(cible, { password: mdp });
-        if (error) return json({ error: 'serveur', detail: error.message }, 500);
-        const { error: ej } = await journal({ ok: true });
-        if (ej) return json({ error: 'journal', detail: ej.message, mot_de_passe: mdp }, 500);
+        if (error) {
+          await journal({ echec: true });
+          return echec('serveur', error);
+        }
         return json({ ok: true, mot_de_passe: mdp });
       }
 
       const { error: ej } = await journal({ etape: 'demande' }); // écrit avant : l'action ne passe pas sans trace
-      if (ej) return json({ error: 'journal', detail: ej.message }, 500);
+      if (ej) return echec('journal', ej);
       const { error } = await admin.auth.admin.deleteUser(cible); // profil, titres, visites, événements et avis en cascade
       if (error) {
-        await journal({ echec: error.message });
-        return json({ error: 'serveur', detail: error.message }, 500);
+        await journal({ echec: true });
+        return echec('serveur', error);
       }
       return json({ ok: true });
     } catch (e) {
-      return json({ error: 'serveur', detail: String((e as Error)?.message || e) }, 500);
+      return echec('serveur', e);
     }
   }
 

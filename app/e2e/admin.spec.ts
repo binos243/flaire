@@ -147,7 +147,7 @@ function base(): Rpcs {
       {
         user_id: UID,
         prenom: 'Camille',
-        email: 'camille@exemple.test',
+        email: 'camille@example.com',
         inscrit: '2026-11-02T10:00:00Z',
         derniere_activite: '2026-12-10T10:00:00Z',
         notes: 42,
@@ -160,7 +160,7 @@ function base(): Rpcs {
       {
         user_id: 'aaaaaaaa-2222-4333-8444-555555555555',
         prenom: 'Admin',
-        email: 'admin@exemple.test',
+        email: 'admin@example.com',
         inscrit: '2026-10-01T10:00:00Z',
         derniere_activite: '2026-12-10T10:00:00Z',
         notes: 300,
@@ -175,7 +175,7 @@ function base(): Rpcs {
     admin_fiche: {
       user_id: UID,
       prenom: 'Camille',
-      email: 'camille@exemple.test',
+      email: 'camille@example.com',
       inscrit: '2026-11-02T10:00:00Z',
       derniere_activite: '2026-12-10T10:00:00Z',
       notes: 42,
@@ -247,7 +247,7 @@ async function installer(
     id: UID,
     aud: 'authenticated',
     role: 'authenticated',
-    email: 'admin@exemple.test',
+    email: 'admin@example.com',
     app_metadata: {},
     user_metadata: {},
     created_at: '2026-10-01T00:00:00Z',
@@ -276,8 +276,8 @@ async function installer(
       user,
     };
     await page.addInitScript(
-      ([k, v]) => localStorage.setItem(k as string, v as string),
-      ['sb-asiqgjhrxjzstkvlntsq-auth-token', JSON.stringify(session)],
+      ([k, v]) => sessionStorage.setItem(k as string, v as string),
+      ['flair-admin', JSON.stringify(session)],
     );
   }
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) =>
