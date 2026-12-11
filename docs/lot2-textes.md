@@ -333,3 +333,17 @@ La bulle 2 reste ouverte tant qu'aucun titre n'est noté, sans bloquer le reste 
 ## Couverture des emplacements de `lot2-parcours.md`
 
 A arrivée (3 entrées, variante vidéo, personne déjà connue) : ok. B grille, recherche, jauge, bouton minimum 3, époque, format, plateformes, duels, déçu : ok. C phrase de profil, 3 cartes, Déjà vu, Envie, liens, hors abonnement : ok. D carte de compte, e-mail, code, reprise, navigateur intégré, erreurs : ok. E bandeau : ok. F visite guidée et relance : ok. Chargements et échecs : ok.
+
+---
+
+## Textes ajoutés par `ui-designer` (à valider par `marketing`)
+
+| Emplacement | Texte | Max |
+|---|---|---|
+| Duels, consigne sous le titre | Touche celui qui te ressemble | 48 |
+| Grille, aide (remplace « Un titre vu et pas aimé ? Touche encore. ») | Vu sans plus ? Touche encore : on l'écarte. | 48 |
+| Bandeau, adresse rappelée | On a écrit à {adresse} | 48 |
+| Bandeau, action (remplace « Renvoyer ») | Renvoyer le lien | 16 |
+| Navigateur intégré iPhone, bouton après copie | Lien copié | 14 |
+| E-mail, retour | Retour | 6 |
+| Ensemble grisé, carte | Choisir à deux : Invite quelqu'un, vous trouvez le même film. | 48 |

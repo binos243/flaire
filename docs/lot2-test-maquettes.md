@@ -1,5 +1,25 @@
 # Lot 2 : test des maquettes du premier contact
 
+## Corrections (agent `ui-designer`, 11 décembre 2026)
+
+Captures (390 × 844, échelle 2, toutes regardées, aucun texte coupé ni recouvert, aucun bouton < 44 px) : `/tmp/claude-0/s/564602802141/scratchpad/lot2-maquettes/`. Maquettes dans `docs/maquettes/lot2/`.
+
+| Blocage | Ce qui a changé | Maquette (capture) |
+|---|---|---|
+| G-1 | Deux variantes : Android (bouton rouge « Ouvre dans ton navigateur ») et iPhone (bouton rouge « Copier le lien », puis état « Lien copié » avec « Touche ··· puis « Ouvrir dans le navigateur » » et « Si le lien ne s'ouvre pas : colle-le dans ton navigateur »). Phrase grise retirée. E-mail passé en bouton plein (G-15). | `compte.html` : `compte-3` (Android), `compte-4` (iPhone), `compte-5` (après copie) |
+| G-2 | Écrans « Ton adresse e-mail » avec clavier ouvert (bouton « Envoyer le lien » visible au-dessus) et état d'erreur « Cette adresse n'a pas l'air bonne. ». | `compte-6`, `compte-7` |
+| G-3 | Écran « Te revoilà » (3 titres avec notes, « Voir mes résultats ») et écran « Ton compte est confirmé. » sur le premier navigateur. | `compte-8`, `compte-9` |
+| G-4 | Encadré « code de reprise » retiré de l'écran du navigateur intégré ; il devient l'écran « Te revoilà » (lien d'e-mail ou code de reprise). | `compte-8` |
+| G-5 | Carte « Garde tes résultats » placée dans la révélation, entre la phrase de profil et les 3 titres ; « Plus tard » à environ 470 px, visible sans défiler. | `revelation-1` |
+| G-6 | Révélation, Pour toi et bandeau n'utilisent plus de titres de la grille (Les Veilleurs, Fausse Piste, Quartier Nord, Sel Amer, Dernière Vague, Les Invités) ; raison « Comme Nuit Blanche, que tu as aimé. ». | `revelation-1`, `visite-1` à `3`, `bandeau-verif-1` |
+| G-7 | Phrase « Tu lui mettrais 8,5 sur 10 » sous chaque note. | `revelation-1` |
+| G-8 | Cartes à contour net, consigne « Touche celui qui te ressemble », écran avec une carte touchée (rouge, coche), « Je ne connais pas » en vrai bouton à contour. | `duels-1`, `duels-2` |
+| G-9 | Aide « Vu sans plus ? Touche encore : on l'écarte. » ; icône d'œil barré sur l'état « Vu, sans plus ». | `grille-2`, `grille-3` |
+| G-11 | Plus de voile sur la bulle 2 : seul l'onglet Noter est cerné, la liste reste lisible. Voile gardé sur les bulles 1 et 3. | `visite-2` |
+| G-12 | Bandeau neutre (bordure grise, icône e-mail), adresse rappelée « On a écrit à lea@exemple.fr », « Renvoyer le lien ». G-13 aussi : carte « Choisir à deux » grisée sous le bandeau dans Ensemble. | `bandeau-verif-1`, `bandeau-verif-2` |
+
+Textes nouveaux, à valider par `marketing` (ajoutés à `lot2-textes.md`) : « Touche celui qui te ressemble », « Vu sans plus ? Touche encore : on l'écarte. », « Renvoyer le lien », « On a écrit à {adresse} », « Lien copié » (bouton), « Invite quelqu'un, vous trouvez le même film. », et le bouton « Retour » de l'écran de saisie. Non traités : G-10, G-14, G-16 (mineurs).
+
 Agent `testeur-parcours`, 11 décembre 2026. Sources : `CLAUDE.md`, `brief-refonte.md` (section 8), `lot2-parcours.md` (avec « Décisions du directeur »), `lot2-textes.md`. Maquettes : `docs/maquettes/lot2/` (8 fichiers, 20 écrans), ouvertes avec Playwright (Chromium, 390 × 844, échelle 1). Captures : `/tmp/claude-0/s/564602802141/scratchpad/lot2-test-maquettes/` (`arrivee-1/2`, `grille-1` à `4`, `reglages-accueil-1`, `duels-1/2`, `revelation-1`, `compte-1` à `4`, `bandeau-verif-1/2`, `visite-1` à `3`), toutes regardées une à une.
 
 Les maquettes sont statiques : le chrono est une estimation par comptage de gestes et de lecture, pas une mesure. Gravité : **bloquant** = le profil n'atteint pas sa mission ; **gênant** = il hésite ou se trompe ; **mineur** = détail.
