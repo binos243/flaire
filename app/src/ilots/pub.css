@@ -1,0 +1,27 @@
+/* Emplacement publicitaire discret (écran de récompense seulement). */
+.flair-pub {
+  margin-top: 28px;
+}
+.flair-pub[hidden] {
+  display: none;
+}
+.flair-pub__etiquette {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--mu, #9a9aa5);
+}
+.flair-pub__bloc {
+  min-height: 100px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.flair-pub__essai {
+  height: 100px;
+  display: grid;
+  place-items: center;
+  background: #3a3a40;
+  color: #7c7c86;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}

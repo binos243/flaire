@@ -9,7 +9,7 @@
   var CL = function () { return F.cloud; };
 
   var LS_T = 'flair:v1:titres', LS_R = 'flair:v1:reglages';   // ancienne version (import seulement)
-  var STATUTS = ['vu', 'abandon', 'a_voir', 'refuse', 'passe', 'candidat', 'retire'];
+  var STATUTS = ['vu', 'abandon', 'a_voir', 'refuse', 'passe', 'deja_vu', 'candidat', 'retire'];
   var DAY = 86400000;
   var DEFAULTS = { plateformes: [], strict: true, toutAcces: true, epoque: 2010 };
 

@@ -10,15 +10,16 @@
   var $toasts = document.getElementById('toasts');
   // Mesure : jamais bloquante, jamais de donnée personnelle dans les propriétés.
   function ev(n, p) { if (F.mesure) F.mesure.ev(n, p); }
-  var ORIG = { 'pour-toi': 'pour_toi', noter: 'noter', chercher: 'chercher', liste: 'ma_liste', profil: 'profil' };
+  var ORIG = { 'pour-toi': 'pour_toi', noter: 'noter', ensemble: 'ensemble', chercher: 'chercher', liste: 'ma_liste', profil: 'profil' };
   function origine(el) {
+    if (typeof el === 'string') return el; // appel par window.Flair.actions : l'origine est déjà connue
     if (el && $sheet.contains(el)) return S.ficheOrig || 'fiche'; // une action dans la fiche garde l'origine de son ouverture
     if (demoOn()) return 'demo';
     var r = el && el.closest ? el.closest('[data-row]') : null;
     if (r && r.getAttribute('data-row') === 'ensemble') return 'ensemble';
     return ORIG[S.route] || 'pour_toi';
   }
-  var ROUTES = ['pour-toi', 'noter', 'chercher', 'liste', 'profil', 'admin'];
+  var ROUTES = ['pour-toi', 'noter', 'ensemble', 'chercher', 'liste', 'profil', 'admin'];
   var FALLBACK = { titles: (F.SEED || []).slice(), settings: { plateformes: [], strict: true }, dbState: 'off', sampleState: 'off', busy: null };
 
   var S = {
@@ -163,7 +164,18 @@
     var size = 100, r = 44, C = 2 * Math.PI * r, f = clamp(frac, 0, 1);
     return '<span class="ring ' + (cls || '') + '" role="img" aria-label="' + esc(label) + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rk" cx="50" cy="50" r="' + r + '" stroke-width="8"/><circle class="rf" cx="50" cy="50" r="' + r + '" stroke-width="8" stroke-dasharray="' + (f * C).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + esc(val) + '</b></span>';
   }
-  function predRing(p, cls) { return ring(fr1(p.m), p.pLove, cls, 'Note prévue ' + fr1(p.m) + ' sur 10, ' + pct(p.pLove) + " de chances d'adorer"); }
+  /* Un seul chiffre partout : la note prévue (« 8,5 » en grand, « /10 » en petit). Jamais de pourcentage. */
+  function noteNb(m, cls, label) {
+    return '<span class="nb' + (cls ? ' ' + cls : '') + '" role="img" aria-label="' + esc(label || 'Tu lui mettrais ' + fr1(m) + ' sur 10') + '"><b aria-hidden="true">' + fr1(m) + '</b><small aria-hidden="true">/10</small></span>';
+  }
+  var EYE_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function eyeBtn(t) { return '<button class="eyeb" type="button" data-act="dejavu" data-id="' + esc(t.id) + '" aria-label="Déjà vu : ne plus me le proposer"><span>' + EYE_I + '</span></button>'; }
+  /* Badge « Valeur sûre » : jamais pour un titre hors des abonnements de la personne ; un toucher ouvre l'explication. */
+  function inAbos(t) { var pl = settings().plateformes; return !pl.length || (t.plateformes || []).some(function (x) { return pl.indexOf(x) >= 0; }); }
+  function sureBtn(t) {
+    var ecran = ORIG[S.route] || 'pour_toi';
+    return '<button class="bdg" type="button" data-act="sure" data-id="' + esc(t.id) + '" data-ecran="' + esc(ecran) + '" aria-label="Valeur sûre : comprendre ce badge"><span class="tag tag-sur">Valeur sûre <i aria-hidden="true">i</i></span></button>';
+  }
   function dbar(v, scale, lo, hi) {
     var w = Math.min(50, Math.abs(v) / scale * 50), left = v >= 0 ? 50 : 50 - w;
     var h = '<span class="dbar"><i class="dz"></i><i class="db ' + (v >= 0 ? 'pos' : 'neg') + '" style="left:' + left.toFixed(1) + '%;width:' + w.toFixed(1) + '%"></i>';
@@ -172,26 +184,24 @@
   }
   function sgn(v) { return (v >= 0 ? '+' : '−') + fr1(Math.abs(v)); }
   function meta(t) { return esc(t.annee) + ' · ' + kind(t) + (t.pays ? ' · ' + esc(t.pays) : ''); }
-  function tagsFor(t, slot, x) {
-    var h = '';
-    if (slot === 'duo') { if (x && x.p.sure && x.q && x.q.sure) h += '<span class="tag tag-sur">Sûr pour vous deux</span>'; }
-    else if (slot === 'pari') h += '<span class="tag tag-pari">Pari</span>';
-    else if (M() && t.statut !== 'vu' && E.predict(M(), t).sure) h += '<span class="tag tag-sur">Sûr à 95 %</span>';
-    if (t.statut === 'a_voir') h += '<span class="tag">À voir</span>';
-    return h ? '<span class="tags">' + h + '</span>' : '';
+  function badgeFor(t, slot, x) {
+    if (!inAbos(t)) return '';
+    if (slot === 'duo') return x && x.p.sure && x.q && x.q.sure ? sureBtn(t) : '';
+    return M() && t.statut !== 'vu' && E.predict(M(), t).sure ? sureBtn(t) : '';
   }
   /* Résumé court, coupé à quelques lignes ; le texte complet est dans la fiche. */
   function resumeP(t, cls) { return t.resume ? '<p class="' + cls + '">' + esc(t.resume) + '</p>' : ''; }
   /* Où le voir : les plateformes en France, ou « hors abonnement » quand TMDB n'en connaît aucune. */
   function platLine(t) {
     var pl = t.plateformes || [];
-    if (pl.length) return '<div class="cm cp">' + pl.slice(0, 3).map(esc).join(' · ') + '</div>';
+    if (pl.length) return '<div class="cm cp">' + pl.slice(0, 2).map(esc).join(' · ') + '</div>';
     return t.tmdb && t.poster ? '<div class="cm cp muted">Hors abonnement en France</div>' : '';
   }
   function card(t, p, slot, x) {
-    return '<article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + tagsFor(t, slot, x) +
-      predRing(p) + '</div><div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) + (x && x.q ? '<div class="cm cp">Toi ' + fr1(p.m) + ' · ' + esc(partnerName()) + ' ' + fr1(x.q.m) + '</div>' : '') +
-      '<div class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '">' + pct(p.pLove) + " de chances d'adorer</div>" + resumeP(t, 'cr') + '</div></article>';
+    var duo = slot === 'duo' && x && x.q, m = duo ? Math.min(p.m, x.q.m) : p.m;
+    return '<article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + eyeBtn(t) + '</div>' +
+      '<div class="cb">' + noteNb(m, '', duo ? 'Vous deux, au moins ' + fr1(m) + ' sur 10' : null) + badgeFor(t, slot, x) +
+      '<button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) + '</div></article>';
   }
   function rail(id, label, items) {
     var chev = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>'; };

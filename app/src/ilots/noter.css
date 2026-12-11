@@ -1,0 +1,316 @@
+/* Parcours Noter : maquettes docs/maquettes/lot1/noter-*.html et recompense.html (390 px, thème sombre). */
+[data-ilot="noter"] {
+  --nt-s1: #18181d;
+  --nt-s2: #222228;
+  --nt-s3: #2c2c34;
+  --nt-tx: #f3f3f5;
+  --nt-mu: #a1a1aa;
+  --nt-line: rgba(255, 255, 255, 0.09);
+  --nt-ac: #ff4f5e;
+  --nt-ac-d: #17080a;
+  --nt-disp: "Big Shoulders Display", "Oswald", "Arial Narrow", Impact, sans-serif;
+  color: var(--nt-tx);
+}
+.nt-accueil,
+.nt-serie,
+.nt-recompense {
+  padding: 8px 16px 160px;
+  position: relative;
+}
+.nt-h1 {
+  font: 800 34px / 1 var(--nt-disp);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  margin: 12px 0 16px;
+}
+.nt-compteur {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.nt-compteur b {
+  font: 800 72px / 1 var(--nt-disp);
+}
+.nt-compteur span {
+  font-size: 18px;
+  color: var(--nt-mu);
+  font-weight: 600;
+}
+.nt-compteur-zero {
+  margin: 0;
+  font: 800 30px / 1.1 var(--nt-disp);
+}
+.nt-aide,
+.nt-petit,
+.nt-vide {
+  color: var(--nt-mu);
+  font-size: 14px;
+  margin: 6px 0 0;
+}
+.nt-fiab {
+  margin-top: 20px;
+  background: var(--nt-s1);
+  border: 1px solid var(--nt-line);
+  border-radius: 14px;
+  padding: 16px;
+}
+.nt-fiab p {
+  margin: 0;
+}
+.nt-fiab b {
+  color: var(--nt-tx);
+}
+.nt-jauge {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--nt-s3);
+  margin-top: 12px;
+  overflow: hidden;
+}
+.nt-jauge i {
+  display: block;
+  height: 100%;
+  background: var(--nt-ac);
+  border-radius: 4px;
+}
+.nt-fixe {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+}
+.nt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--nt-line);
+  background: var(--nt-s2);
+  color: var(--nt-tx);
+  font: 700 16px / 1.2 inherit;
+  cursor: pointer;
+}
+.nt-btn-p {
+  background: var(--nt-ac);
+  border-color: var(--nt-ac);
+  color: var(--nt-ac-d);
+}
+.nt-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin: 0 -8px;
+}
+.nt-retour {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--nt-tx);
+  font: 700 15px / 1 inherit;
+  cursor: pointer;
+}
+.nt-retour:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.nt-retour svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nt-prog {
+  font-weight: 800;
+  font-size: 16px;
+  margin-right: 12px;
+}
+.nt-barre {
+  display: flex;
+  gap: 4px;
+}
+.nt-barre i {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--nt-s3);
+}
+.nt-barre i.on {
+  background: var(--nt-ac);
+}
+.nt-barre i.ok {
+  background: var(--nt-tx);
+}
+.nt-bandeau {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: #d4d4d8;
+}
+.nt-affiche {
+  position: relative;
+  width: 170px;
+  height: 255px;
+  margin: 20px auto 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #3b2a56, #1d1030);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+.nt-affiche img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.nt-affiche-texte {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px;
+  font: 800 28px / 0.95 var(--nt-disp);
+  text-transform: uppercase;
+  word-break: break-word;
+}
+.nt-titre {
+  text-align: center;
+  margin-top: 16px;
+}
+.nt-titre h2 {
+  font: 700 22px / 1.25 inherit;
+  margin: 0;
+}
+.nt-question {
+  margin: 18px 0 10px;
+  text-align: center;
+  font-weight: 700;
+}
+.nt-notes {
+  display: flex;
+  gap: 8px;
+}
+.nt-note {
+  flex: 1;
+  min-width: 0;
+  min-height: 68px;
+  padding: 4px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--nt-s2);
+  color: var(--nt-tx);
+  font: 700 16px / 1.2 inherit;
+  cursor: pointer;
+}
+.nt-autres {
+  display: flex;
+  gap: 8px;
+  margin-top: 22px;
+  align-items: flex-start;
+}
+.nt-autre {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.nt-autre button {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: var(--nt-tx);
+  font: 600 14px / 1.1 inherit;
+  cursor: pointer;
+}
+.nt-aide-bouton {
+  font-size: 13px;
+  line-height: 1.25;
+  color: #d4d4d8;
+  margin: 6px 0 0;
+}
+.nt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.nt-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--nt-s3);
+  border-radius: 12px;
+  padding: 6px 6px 6px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 48px;
+}
+.nt-toast button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--nt-ac);
+  font: 800 14px / 1 inherit;
+  cursor: pointer;
+}
+.nt-panneau {
+  background: var(--nt-s1);
+  border: 1px solid var(--nt-line);
+  border-radius: 14px;
+  padding: 16px;
+  animation: nt-glisse 0.6s ease-out;
+}
+.nt-panneau p {
+  margin: 0 0 8px;
+}
+.nt-ligne-trait {
+  font-size: 18px;
+  font-weight: 700;
+}
+.nt-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+.nt-pub {
+  margin-top: 28px;
+}
+@keyframes nt-glisse {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-panneau {
+    animation: none;
+  }
+}
