@@ -1,0 +1,309 @@
+/* Types du moteur Flair. Les titres viennent de js/seed.js, js/library.js, js/catalog.js et du cloud :
+   tous les champs sauf l'id sont optionnels, le moteur sait s'en passer. */
+
+export type TraitKey =
+  | 'eni'
+  | 'ruse'
+  | 'emp'
+  | 'com'
+  | 'ado'
+  | 'act'
+  | 'sat'
+  | 'proc'
+  | 'lent'
+  | 'tot'
+  | 'ryt'
+  | 'real'
+  | 'fin';
+export type TraitKind = 'moteur' | 'tueur' | 'modif';
+
+export interface Trait {
+  k: TraitKey;
+  label: string;
+  court: string;
+  kind: TraitKind;
+  desc: string;
+}
+export interface Feat {
+  k: string;
+  label: string;
+  m: number;
+  s: number;
+}
+
+export type Traits = Partial<Record<string, number>>;
+
+export interface Title {
+  id: string;
+  titre?: string;
+  original?: string;
+  annee?: number | null;
+  type?: string;
+  statut?: string;
+  statut_prod?: string;
+  note?: number | null;
+  etoiles?: number | null;
+  t?: Traits;
+  genres?: string[];
+  tags?: string[];
+  kw?: string[];
+  genreIds?: number[];
+  tInf?: boolean;
+  collection?: { id?: number | string; name?: string } | null;
+  tmdb?: { id: number; media: string } | null;
+  vote?: number;
+  votes?: number | null;
+  cf?: number;
+  notoriete?: number;
+  plateformes?: string[];
+  saisons?: number | null;
+  episodes?: number | null;
+  duree?: number | null;
+  sortie?: string;
+  prev?: { m?: number } | null;
+  raisons?: string[];
+  [extra: string]: unknown;
+}
+
+export interface Target {
+  y: number;
+  w: number;
+}
+
+export interface PriorOverrides {
+  _s?: Record<string, number>;
+  [k: string]: number | Record<string, number> | undefined;
+}
+export interface Prior {
+  m: number;
+  s: number;
+}
+
+export interface Item {
+  t: Title;
+  id: string;
+  type: string | undefined;
+  v: number[];
+  g: Record<string, number>;
+}
+
+export interface Row {
+  t: Title;
+  x: number[];
+  y: number;
+  w: number;
+  it: Item;
+  seen: boolean;
+}
+
+export interface Near {
+  id: string;
+  titre: string | undefined;
+  y: number;
+  sim: number;
+}
+export interface KnnResult {
+  m: number;
+  support: number;
+  near: Near[];
+}
+
+export interface CollectifEntry {
+  n: number;
+  ecart?: number;
+  cf?: number | null;
+  poids?: number;
+}
+export type CollectifMap = Record<string, CollectifEntry>;
+
+export interface Model {
+  mu: number[];
+  S: number[][];
+  rows: Row[];
+  mean: number;
+  xbar: number[];
+  alpha: number;
+  n: number;
+  priors: PriorOverrides | null;
+  collectif: CollectifMap | null;
+}
+
+export interface TrainOptions {
+  collectif?: boolean;
+}
+export interface EvalOptions {
+  priors?: PriorOverrides | null;
+  grid?: number[];
+}
+
+export interface EvalDetail {
+  id: string;
+  titre: string | undefined;
+  y: number;
+  mb: number;
+  mk: number;
+  base: number;
+  sd: number;
+  m?: number;
+}
+export interface EvalResult {
+  n: number;
+  alpha: number;
+  acc: number;
+  accBase: number;
+  cover: number;
+  accSure: number | null;
+  coverLike: number;
+  accSureLike: number | null;
+  mae: number;
+  maeBase: number;
+  cls: number;
+  clsBase: number;
+  details: EvalDetail[];
+}
+
+export interface Flag {
+  k: string;
+  txt: string;
+}
+export interface Contrib {
+  k: string;
+  label: string;
+  present: boolean;
+  v: number;
+}
+export interface Saga {
+  nom: string;
+  n: number;
+  y: number;
+}
+export interface CollectifInfo {
+  n: number;
+  jumeaux: boolean;
+  poids: number;
+  d: number;
+}
+
+export interface Prediction {
+  m: number;
+  sd: number;
+  epi: number;
+  bayes: number;
+  knn: number;
+  support: number;
+  pLove: number;
+  pHate: number;
+  pLike: number;
+  saga: Saga | null;
+  collectif: CollectifInfo | null;
+  partage: string[];
+  sure: boolean;
+  sureNo: boolean;
+  domaine: boolean;
+  hors: string[];
+  stars: number;
+  classe: string;
+  cap: boolean;
+  trap: boolean;
+  motor: boolean;
+  contrib: Contrib[];
+  near: Near[];
+  nearAll: Near[];
+  flags: Flag[];
+  conf: string;
+}
+
+export interface RankOptions {
+  n?: number;
+  lambda?: number | null;
+  strict?: boolean;
+  explore?: boolean;
+  seed?: string;
+  minYear?: number | null;
+  toutAcces?: boolean;
+}
+export interface RankedItem {
+  t: Title;
+  p: Prediction;
+  slot: string;
+}
+
+export interface RowsOptions {
+  minYear?: number | null;
+  type?: string;
+  platforms?: string[];
+  seed?: string;
+  toutAcces?: boolean;
+}
+export interface ShelfItem {
+  t: Title;
+  p: Prediction;
+  slot?: string;
+}
+export interface Shelf {
+  id: string;
+  titre: string;
+  sous: string;
+  items: ShelfItem[];
+}
+
+export interface PlannerEntry {
+  plateforme: string;
+  n: number;
+  heures: number;
+  valeur: number;
+  titres: { t: Title; p: Prediction }[];
+  abonne: boolean;
+}
+export interface Weight {
+  k: string;
+  label: string;
+  mean: number;
+  lo: number;
+  hi: number;
+  prior: number;
+}
+export interface TraitStat {
+  label: string;
+  n: number;
+  love: number;
+  bad: number;
+  k?: string;
+  kind?: TraitKind;
+}
+export interface HonestyPair {
+  id: string;
+  titre: string | undefined;
+  prevu: number;
+  reel: number;
+}
+export interface Honesty {
+  n: number;
+  mae: number | null;
+  acc: number | null;
+  pairs: HonestyPair[];
+}
+
+export interface Questionnaire {
+  reponses?: Record<string, number | string>;
+  format?: string;
+}
+export interface Population {
+  n: number;
+  mu: Record<string, number>;
+}
+export interface ExportedModel {
+  n: number;
+  mu: Record<string, number>;
+  at: number;
+}
+export interface DemoResult {
+  model: Model;
+  items: RankedItem[];
+}
+export interface Snapshot {
+  m: number;
+  sd: number;
+  sure: boolean;
+  at: number;
+}
