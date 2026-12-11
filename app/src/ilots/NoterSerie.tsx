@@ -364,7 +364,7 @@ function Recompense({ s, apres }: { s: Serie; apres: Resume | null }) {
         <p class="nt-ligne-trait">{ligneTrait(c.bouge)}</p>
         {c.bouge.sorte !== 'merci' && (
           <p class="nt-petit">
-            Plus la barre est pleine, plus ce goût compte dans tes recommandations.
+            Plus un goût est marqué, plus il compte dans tes recommandations.
           </p>
         )}
         {c.bouge.sorte !== 'merci' && <p class="nt-fiab-ligne">{ligneFiabilite(c)}</p>}
