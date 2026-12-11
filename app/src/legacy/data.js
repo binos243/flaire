@@ -753,6 +753,7 @@
     importerLocal: importerLocal, refuserImport: refuserImport, profilDepart: profilDepart, terminerQuestionnaire: terminerQuestionnaire,
     recommencerQuestionnaire: recommencerQuestionnaire, modele: modele, lier: lier, delier: delier,
     saveTitle: saveTitle, patchTitle: patchTitle, removeTitle: removeTitle,
+    toutEnvoye: function () { return CL().toutEnvoye(); }, geste: function () { return CL().geste(); },
     saveSettings: saveSettings, findKnown: findKnown, searchLocal: searchLocal,
     claude: { discover: discover, search: search, identify: identify, toRate: toRate, cancel: cancel },
     exportJSON: exportJSON, importJSON: importJSON, download: download
