@@ -84,3 +84,12 @@ test('paramètres Checkout : client Stripe connu réutilisé, sinon e-mail pré-
   assert.equal(nouveau.has('customer'), false);
   assert.equal(nouveau.get('customer_email'), 'fp1-lot3@example.com');
 });
+
+test('essai sans carte : aucun moyen de paiement demandé, annulation sans carte à la fin', () => {
+  const f = parametresCheckout({ moi: 'u1', base: 'https://exemple.invalid/', prix: 'price_M', essai: true });
+  assert.equal(f.get('subscription_data[trial_period_days]'), '7');
+  assert.equal(f.get('payment_method_collection'), 'if_required');
+  assert.equal(f.get('subscription_data[trial_settings][end_behavior][missing_payment_method]'), 'cancel');
+  const g = parametresCheckout({ moi: 'u1', base: 'https://exemple.invalid/', prix: 'price_M', essai: false });
+  assert.equal(g.get('payment_method_collection'), null);
+});

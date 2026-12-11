@@ -53,9 +53,13 @@ export function parametresCheckout(s: Session): URLSearchParams {
     cancel_url: `${s.base}?flairplus=annule`,
     locale: 'fr',
   });
-  // La carte est demandée dès l'essai (réglage par défaut de Checkout en mode abonnement) : le prélèvement commence
-  // à la fin des 7 jours, sauf annulation avant.
-  if (s.essai) f.set('subscription_data[trial_period_days]', String(JOURS_ESSAI));
+  // Décision du directeur (lot 3, décision 17) : essai SANS carte. Checkout ne demande pas de moyen de paiement ;
+  // à la fin des 7 jours, sans carte ajoutée entre-temps, Stripe annule l'abonnement (aucun prélèvement surprise).
+  if (s.essai) {
+    f.set('subscription_data[trial_period_days]', String(JOURS_ESSAI));
+    f.set('payment_method_collection', 'if_required');
+    f.set('subscription_data[trial_settings][end_behavior][missing_payment_method]', 'cancel');
+  }
   if (s.client && /^cus_[A-Za-z0-9]{1,200}$/.test(s.client))
     f.set('customer', s.client); // même client Stripe qu'avant
   else if (s.email) f.set('customer_email', s.email); // pré-rempli dans la page de paiement
