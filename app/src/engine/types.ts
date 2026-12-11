@@ -128,12 +128,16 @@ export interface Model {
   collectif: CollectifMap | null;
 }
 
+/* dejaVuPoids : poids du signal « Déjà vu » dans l'apprentissage (par défaut DEJA_VU_POIDS, choisi par validation croisée).
+   Réglable pour la mesure seulement ; un titre Déjà vu n'est jamais compté comme une note. */
 export interface TrainOptions {
   collectif?: boolean;
+  dejaVuPoids?: number;
 }
 export interface EvalOptions {
   priors?: PriorOverrides | null;
   grid?: number[];
+  dejaVuPoids?: number;
 }
 
 export interface EvalDetail {

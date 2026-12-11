@@ -316,10 +316,32 @@ function target(t: Title | null | undefined): Target | null {
     return null;
   }
   if (t.statut === 'refuse') return { y: 3.5, w: 0.3 }; // « pas pour moi » sans l'avoir vu : signal négatif faible
+  if (t.statut === 'deja_vu')
+    return DEJA_VU_POIDS > 0 ? { y: 6.5 + DEJA_VU_BONUS, w: DEJA_VU_POIDS } : null; // y définitif : moyenne de la personne + bonus (rowsOf)
   return null;
 }
 function isRated(t: Title | null | undefined): boolean {
-  return !!target(t) && (t as Title).statut !== 'refuse';
+  return !!target(t) && (t as Title).statut !== 'refuse' && (t as Title).statut !== 'deja_vu';
+}
+
+/* ---------- Déjà vu ---------- */
+/* Un titre « Déjà vu » (vu, sans note) n'est jamais compté comme une note : ni compteur, ni justesse, ni Valeur sûre.
+   Il peut apporter un léger signal positif à la régression (la personne l'a choisi et regardé) :
+   pseudo-note = sa moyenne + DEJA_VU_BONUS, de poids DEJA_VU_POIDS (une vraie note pèse 1). Jamais un voisin, jamais
+   dans la moyenne. Poids choisi par validation croisée parmi DEJA_VU_GRILLE (docs/moteur-deja-vu.md) :
+   aucun poids n'améliore la prédiction des autres titres, donc 0 (le titre n'apprend rien). */
+export const DEJA_VU_GRILLE: readonly number[] = [0, 0.1, 0.2, 0.3];
+export const DEJA_VU_POIDS = 0;
+export const DEJA_VU_BONUS = 0.5;
+function isDejaVu(t: Title | null | undefined): boolean {
+  return !!t && t.statut === 'deja_vu';
+}
+/* Recale la pseudo-note des titres Déjà vu sur la moyenne des seuls titres notés présents dans rows
+   (recalculée dans chaque pli de evaluate : le titre prédit n'y entre pas). */
+function dejaVuRecale(rows: Row[]): Row[] {
+  if (!rows.some((r) => isDejaVu(r.t))) return rows;
+  const y = (rows.some((r) => r.seen) ? meanY(rows) : 6.5) + DEJA_VU_BONUS;
+  return rows.map((r) => (isDejaVu(r.t) ? Object.assign({}, r, { y: y }) : r));
 }
 
 /* ---------- représentation d'un titre ---------- */
@@ -426,14 +448,23 @@ function fit(rows: Pick<Row, 'x' | 'y' | 'w'>[], P?: Prior[]): { mu: number[]; S
     mu = S.map((row) => dot(row, b));
   return { mu: mu, S: S };
 }
-function rowsOf(titles?: Title[] | null): Row[] {
-  const out: Row[] = [];
+function rowsOf(titles?: Title[] | null, dejaVuPoids?: number): Row[] {
+  const out: Row[] = [],
+    dv: Title[] = [];
+  const wdv = typeof dejaVuPoids === 'number' ? dejaVuPoids : DEJA_VU_POIDS;
   (titles || []).forEach((t) => {
+    if (isDejaVu(t)) {
+      if (wdv > 0) dv.push(t);
+      return;
+    }
     const tg = target(t);
     if (tg)
       out.push({ t: t, x: feats(t), y: tg.y, w: tg.w, it: item(t), seen: t.statut !== 'refuse' });
   });
-  return out;
+  dv.forEach((t) => {
+    out.push({ t: t, x: feats(t), y: 0, w: wdv, it: item(t), seen: false });
+  });
+  return dejaVuRecale(out);
 }
 function knnRaw(rows: Row[], mean: number, it: Item, skipId: string | undefined): KnnResult {
   let c: { r: Row; s: number }[] = [];
@@ -485,7 +516,7 @@ function train(
   opts?: TrainOptions,
 ): Model {
   const P = priorsOf(priors),
-    rows = rowsOf(titles),
+    rows = rowsOf(titles, opts && opts.dejaVuPoids),
     post = fit(rows, P),
     mean = meanY(rows);
   const seen = rows.filter((r) => r.seen);
@@ -511,10 +542,10 @@ function train(
 function evaluate(titles?: Title[] | null, opts?: EvalOptions | null): EvalResult {
   opts = opts || {};
   const P = priorsOf(opts.priors),
-    rows = rowsOf(titles),
+    rows = rowsOf(titles, opts.dejaVuPoids),
     seen = rows.filter((r) => r.seen);
   const res: EvalDetail[] = seen.map((r) => {
-    const others = rows.filter((o) => o !== r);
+    const others = dejaVuRecale(rows.filter((o) => o !== r));
     const post = fit(others, P),
       mean = meanY(others);
     const mb = soft(dot(post.mu, r.x)),

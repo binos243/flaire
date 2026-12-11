@@ -27,7 +27,8 @@
     "includes": [
       "**",
       "!**/tests/fixtures",
-      "!**/e2e/captures"
+      "!**/e2e/captures",
+      "!**/src/legacy"
     ]
   }
 }
