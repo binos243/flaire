@@ -3,19 +3,28 @@
 // - Îlots en place : l'ancien code laisse <div data-ilot="nom" data-...> dans son HTML, puis appelle
 //   window.Flair.ilots.monter(racine) après chaque rendu ; chaque emplacement reçoit son composant.
 import { type ComponentType, render } from 'preact';
+import { Accueil } from './accueil/Accueil';
+import { initialiser as initialiserAccueil, voulu as accueilVoulu } from './accueil/entree';
+import { GardeProfil } from './accueil/Garde';
+import { repartir as repartirAccueil } from './accueil/store';
 import { BandeAnnonce } from './BandeAnnonce';
 import { BandeauInstall } from './BandeauInstall';
+import { BandeauVerification, moiNonVerifie, relireVerification } from './BandeauVerification';
 import { BulleValeurSure } from './BulleValeurSure';
 import { EmplacementPub } from './EmplacementPub';
 import { NoterSerie } from './NoterSerie';
 import { reinitialiserNoter } from './noter/etat';
-import { bulleValeurSure } from './store';
+import { bulleValeurSure, utilisateurAuth, visite } from './store';
+import { VisiteGuidee, visiteApresNote, visiteRelancer } from './VisiteGuidee';
 
 type Props = Record<string, string>;
 const EN_PLACE: Record<string, ComponentType<Props>> = {
   ba: BandeAnnonce as ComponentType<Props>,
   noter: NoterSerie as ComponentType<Props>,
   pub: EmplacementPub as ComponentType<Props>,
+  'bandeau-verif': BandeauVerification as ComponentType<Props>,
+  accueil: Accueil as ComponentType<Props>,
+  garde: GardeProfil as ComponentType<Props>,
 };
 
 function Fixes() {
@@ -23,6 +32,7 @@ function Fixes() {
     <>
       <BulleValeurSure />
       <BandeauInstall />
+      <VisiteGuidee />
     </>
   );
 }
@@ -47,6 +57,15 @@ export function monterIlots(): void {
   w.Flair = w.Flair || {};
   w.Flair.ilots = {
     monter,
+    /** Premier titre noté : ferme la bulle Noter de la visite guidée. */
+    apresNote: visiteApresNote,
+    /** « Revoir la visite » (Profil). */
+    relancerVisite: visiteRelancer,
+    /** Vrai si l'e-mail du compte n'est pas confirmé (message de liaison de partenaire). */
+    moiNonVerifie,
+    relireVerification,
+    /** Règle de l'accueil sans compte (accountGate) : vrai si l'îlot « accueil » doit remplacer l'écran. */
+    accueilVoulu,
     /** Ouvre la bulle d'explication « Valeur sûre » pour un titre. */
     ouvrirValeurSure: (titreId: string, ecran = 'pour_toi') =>
       bulleValeurSure.set({ titreId, ecran }),
@@ -54,7 +73,11 @@ export function monterIlots(): void {
     reinitialiser: () => {
       reinitialiserNoter();
       bulleValeurSure.set(null);
+      visite.set(null);
+      utilisateurAuth.set(null);
+      repartirAccueil();
     },
   };
+  initialiserAccueil();
   monter(document);
 }

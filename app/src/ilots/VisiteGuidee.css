@@ -1,0 +1,72 @@
+.vg {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+}
+.vg-halo {
+  position: fixed;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+}
+.vg-halo.sans-voile {
+  box-shadow: none;
+  border-radius: 12px;
+}
+.vg-bulle {
+  position: fixed;
+  background: var(--tx, #f3f3f5);
+  color: #111;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+.vg-texte {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.4;
+  font-size: 16px;
+}
+.vg-fleche {
+  position: absolute;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  background: var(--tx, #f3f3f5);
+  transform: rotate(45deg);
+}
+.vg-fleche.bas {
+  top: auto;
+  bottom: -8px;
+}
+.vg-pied {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.vg-prog {
+  flex: 1;
+  font-size: 13px;
+  color: #555;
+}
+.vg-passer,
+.vg-ok {
+  min-height: 44px;
+  border-radius: 999px;
+  border: 0;
+  font: 700 15px var(--ui, system-ui, sans-serif);
+  cursor: pointer;
+  padding: 0 18px;
+}
+.vg-passer {
+  background: none;
+  color: #555;
+}
+.vg-ok {
+  background: var(--ac, #ff4f5e);
+  color: var(--ac-d, #17080a);
+}

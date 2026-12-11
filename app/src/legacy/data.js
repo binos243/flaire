@@ -302,7 +302,7 @@
   }
   function loadAccount(session) {
     var seq = ++loadSeq, user = session.user || {};
-    state.compte = { etat: 'chargement', email: user.email || null, prenom: (user.user_metadata && user.user_metadata.prenom) || null, userId: user.id };
+    state.compte = { etat: 'chargement', email: user.email || null, prenom: (user.user_metadata && user.user_metadata.prenom) || null, userId: user.id, anonyme: user.is_anonymous === true };
     dbDocs = lsGet(cacheKey('titres')) || {};
     var cp = lsGet(cacheKey('profil'));
     if (cp) { state.profil = cp; state.compte.prenom = cp.prenom || state.compte.prenom; state.compte.etat = 'connecte'; state.sampleState = 'on'; }
@@ -754,6 +754,8 @@
     recommencerQuestionnaire: recommencerQuestionnaire, modele: modele, lier: lier, delier: delier,
     saveTitle: saveTitle, patchTitle: patchTitle, removeTitle: removeTitle,
     toutEnvoye: function () { return CL().toutEnvoye(); }, geste: function () { return CL().geste(); },
+    /* Lot 2 : recharge le compte de la session en cours (compte anonyme ouvert par l'accueil, e-mail confirmé). */
+    charger: function () { return CL().session().then(function (s) { return s ? loadAccount(s) : null; }); },
     saveSettings: saveSettings, findKnown: findKnown, searchLocal: searchLocal,
     claude: { discover: discover, search: search, identify: identify, toRate: toRate, cancel: cancel },
     exportJSON: exportJSON, importJSON: importJSON, download: download

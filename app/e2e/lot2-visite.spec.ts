@@ -1,0 +1,141 @@
+// Visite guidée et bandeau de vérification (lot 2, F2). Compte @example.com créé par l'interface puis supprimé par Profil.
+// L'état de l'utilisateur (e-mail confirmé ou non) est simulé en interceptant GET /auth/v1/user.
+import { expect, type Page, test } from '@playwright/test';
+import { creerCompte, motDePasseTest, supprimerCompte } from './compte';
+
+const bulle = (page: Page) => page.getByTestId('visite-bulle');
+
+async function etatVisite(page: Page) {
+  return page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:'));
+    return k ? JSON.parse(localStorage.getItem(k) as string) : null;
+  });
+}
+
+test('visite guidée : reprise, bulle Noter fermée à la première note, Passer, Revoir ; bandeau de vérification', async ({
+  page,
+}) => {
+  test.setTimeout(300000);
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+
+  // Utilisateur Auth simulé : non confirmé tant que `verifie` est faux.
+  let verifie = false;
+  await page.route('**/auth/v1/user', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const r = await route.fetch();
+    const j = await r.json();
+    await route.fulfill({
+      response: r,
+      json: { ...j, email_confirmed_at: verifie ? new Date().toISOString() : null },
+    });
+  });
+  let renvois = 0;
+  await page.route('**/auth/v1/resend', async (route) => {
+    renvois++;
+    await route.fulfill({ status: 200, json: {} });
+  });
+
+  await creerCompte(page, `visite.${Date.now()}@example.com`, motDePasseTest());
+  await page.goto('/#pour-toi');
+
+  // Première entrée dans Pour toi : bulle 1 sur le chiffre, avec Passer.
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'chiffre', { timeout: 30000 });
+  await expect(bulle(page)).toContainText("C'est la note que tu lui mettrais.");
+  await expect(bulle(page).getByRole('button', { name: 'Passer' })).toBeVisible();
+  await expect(bulle(page)).toContainText('1 sur 3');
+
+  // Bandeau : un seul dans Pour toi, présent tant que l'e-mail n'est pas confirmé.
+  await expect(page.getByTestId('bandeau-verif')).toHaveCount(1);
+  await expect(page.getByTestId('bandeau-verif')).toContainText(
+    'Vérifie ton e-mail pour débloquer Ensemble',
+  );
+
+  // Reprise après rechargement : même bulle.
+  await page.reload();
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'chiffre', { timeout: 30000 });
+
+  await bulle(page).getByRole('button', { name: 'Suivant' }).click();
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
+  expect((await etatVisite(page)).etape).toBe(1);
+  await page.reload();
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter', { timeout: 30000 });
+
+  // La bulle Noter reste ouverte jusqu'à la première note.
+  await bulle(page).getByRole('button', { name: 'Suivant' }).click();
+  await expect(page).toHaveURL(/#noter$/);
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
+  const lancer = page.getByRole('button', { name: /^Noter \d+ titres? de plus$/ });
+  await expect(lancer).toBeVisible({ timeout: 90000 });
+  await lancer.click();
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
+  await page.getByRole('button', { name: 'Adoré', exact: true }).click();
+  await expect(bulle(page).and(page.locator('[data-etape="noter"]'))).toHaveCount(0);
+  expect((await etatVisite(page)).etape).toBe(2);
+
+  // Bulle 3 : valeur sûre (seulement s'il y a un badge) ; sinon elle attend. « Passer » la ferme pour de bon.
+  await page.goto('/#pour-toi');
+  await page.reload();
+  if (await page.locator('[data-visite="sure"]').count()) {
+    await expect(bulle(page)).toHaveAttribute('data-etape', 'sure', { timeout: 15000 });
+    await expect(bulle(page).getByRole('button', { name: "C'est parti" })).toBeVisible();
+  }
+  const passer = bulle(page).getByRole('button', { name: 'Passer' });
+  if (await passer.count()) await passer.click();
+  else {
+    await page.evaluate(() => {
+      const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:')) as string;
+      localStorage.setItem(k, JSON.stringify({ etape: 2, finie: true }));
+    });
+  }
+  await expect(bulle(page)).toHaveCount(0);
+  await page.reload();
+  await page.waitForTimeout(1500);
+  await expect(bulle(page)).toHaveCount(0);
+
+  // Revoir la visite (Profil).
+  await page.goto('/#profil');
+  await page.getByRole('button', { name: 'Revoir la visite' }).click();
+  await expect(page.getByText('La visite recommence.')).toBeVisible();
+  await expect(page).toHaveURL(/#pour-toi$/);
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'chiffre', { timeout: 15000 });
+  await bulle(page).getByRole('button', { name: 'Passer' }).click();
+  await expect(bulle(page)).toHaveCount(0);
+  expect((await etatVisite(page)).finie).toBe(true);
+
+  // Bandeau dans Ensemble : « Renvoyer » inactif avant 30 s, actif ensuite ; refus serveur de la liaison.
+  await page.goto('/#ensemble');
+  const bandeau = page.getByTestId('bandeau-verif');
+  await expect(bandeau).toBeVisible({ timeout: 20000 });
+  await expect(
+    page.getByText("Ensemble sert à choisir à deux. On vérifie que c'est bien toi."),
+  ).toBeVisible();
+  await expect(bandeau.getByRole('button', { name: "Changer d'adresse" })).toBeVisible();
+  const renvoyer = bandeau.getByRole('button', { name: 'Renvoyer le lien' });
+  await expect(renvoyer).toBeDisabled();
+
+  await page.route('**/rest/v1/rpc/lier_partenaire', (route) =>
+    route.fulfill({ status: 403, json: { code: '42501', message: 'email_non_verifie' } }),
+  );
+  await page.fill('#p-code', 'ABCDEF');
+  await page.getByRole('button', { name: 'Lier nos comptes' }).click();
+  await expect(page.locator('#p-err')).toContainText('Vérifie ton e-mail pour rejoindre');
+
+  await expect(renvoyer).toBeEnabled({ timeout: 40000 });
+  await renvoyer.click();
+  await expect(bandeau).toContainText('Lien envoyé.');
+  expect(renvois).toBe(1);
+  await expect(renvoyer).toBeDisabled();
+
+  // Après la vérification : le bandeau disparaît au retour au premier plan.
+  verifie = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByTestId('bandeau-verif')).toHaveCount(0, { timeout: 15000 });
+  await page.goto('/#pour-toi');
+  await page.reload();
+  await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('bandeau-verif')).toHaveCount(0);
+
+  await supprimerCompte(page);
+  expect(erreurs).toEqual([]);
+});

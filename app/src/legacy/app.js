@@ -374,10 +374,20 @@
       render(); discover();
     }, function () { S.qBusy = false; S.qErr = 'Enregistrement impossible pour le moment. Réessaie.'; render(); });
   }
+  /* Lot 2 : l'accueil sans compte (îlot « accueil ») remplace la démo, le questionnaire et l'inscription. */
+  function accueilGate() {
+    var c = cp(), I = window.Flair && window.Flair.ilots;
+    if (!I || !I.accueilVoulu) return null;
+    try {
+      var d = ds(), voulu = I.accueilVoulu({ etat: c.etat, anonyme: c.anonyme === true, userId: c.userId, besoin: !!d.besoinQuestionnaire && !d.importLocal, ecranAuth: S.dScreen === 'auth' });
+      return voulu ? '<div data-ilot="accueil"' + (S.redo ? ' data-redo="1"' : '') + '></div>' : null;
+    } catch (e) { if (window.console) console.error(e); return null; }
+  }
   function accountGate() {
     var c = cp(), d = ds();
     if (!D) return null;
     if (c.etat === 'chargement') return viewLoading();
+    var ac = accueilGate(); if (ac) return ac;
     if (c.etat !== 'connecte') return (c.etat === 'deconnecte' && S.dScreen === 'demo') ? viewDemo() : viewAuth();
     if (d.importLocal) return viewImport();
     if (d.besoinQuestionnaire) return viewQuestionnaire();
@@ -541,6 +551,7 @@
     var st = settings(), h = head('Pour toi', 'Le chiffre sous chaque titre, c’est la note que Flair te voit lui mettre, sur 10.');
     if (S.err.discover) h += banner(S.err.discover, 'discover');
     h += loader('link');
+    h += '<div data-ilot="bandeau-verif" data-ou="pourtoi"></div>';
     h += '<div class="chips" role="group" aria-label="Type de titre">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="type" data-v="' + x[0] + '" aria-pressed="' + (S.type === x[0]) + '">' + x[1] + '</button>'; }).join('') +
       '<button class="chip" type="button" data-act="mine" aria-pressed="' + S.mine + '">Sur mes abonnements</button></div>';
     if (S.mine && !st.plateformes.length) h += '<p class="muted small" style="margin-top:10px">Tu n’as choisi aucune plateforme : <a href="#profil">choisis-les dans ton profil</a>.</p>';
@@ -568,7 +579,7 @@
     return 'Viens voir ce qu’on aimerait regarder à deux sur Flair. Mon code : ' + code + '. Adresse : ' + adr;
   }
   function viewEnsemble() {
-    var pt = partner(), h = '';
+    var pt = partner(), h = '<div data-ilot="bandeau-verif" data-ou="ensemble"></div>';
     if (pt) {
       var st = settings(), items = togetherItems({ minYear: st.epoque });
       h += '<h1>Toi et ' + esc(pt.prenom || 'ton ou ta partenaire') + '</h1>';
@@ -702,6 +713,7 @@
       '<div class="status" role="status"><div><span class="dot ' + (d.sampleState === 'on' ? 'on' : d.sampleState === 'off' ? 'off' : '') + '"></span>' + esc(d.sampleState === 'on' ? 'TMDB : disponible.' : d.sampleState === 'off' ? UNAVAILABLE : d.sampleState === 'error' ? 'TMDB : erreur de connexion.' : 'TMDB : connexion en cours…') + '</div>' +
       '<div><span class="dot on"></span>Tes notes sont enregistrées dans ton compte.</div></div>' +
       '<div><h3>Questionnaire</h3><p class="muted small">Refais le questionnaire de départ. Tes notes ne sont pas effacées.</p><button class="btn" type="button" data-act="redo">Refaire le questionnaire</button></div>' +
+      '<div><h3>Visite guidée</h3><button class="btn" type="button" data-act="revisite">Revoir la visite</button></div>' +
       '<div>' + ATTR + '</div></section>';
     h += dangerSection();
     return h;
@@ -711,6 +723,7 @@
   function isSeed() { var p = ds().profil; return !!(p && p.reglages && p.reglages.seed); }
   function accountSection() {
     var c = cp(), pr = ds().profil || {};
+    if (c.anonyme) return '<section class="sec" aria-labelledby="acc-h"><div class="sec-h"><h2 id="acc-h">Compte</h2></div><div data-ilot="garde"></div></section>'; // compte anonyme : pas de mot de passe ni de déconnexion
     var h = '<section class="sec" aria-labelledby="acc-h"><div class="sec-h"><h2 id="acc-h">Compte</h2></div><div class="panel" style="display:grid;gap:14px"><div><p style="margin:0 0 4px"><b>' + esc(c.prenom || pr.prenom || '') + '</b></p><p class="muted" style="overflow-wrap:anywhere;margin:0">' + esc(c.email || '') + '</p></div>';
     h += '<form class="form" data-form="pw" novalidate><h3 style="margin:0">Changer mon mot de passe</h3><input type="email" name="email" value="' + esc(c.email || '') + '" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="ghost">' +
       '<div class="field"><label for="pw-new">Nouveau mot de passe (8 caractères ou plus)</label><input type="password" id="pw-new" name="new-password" data-bind="pwNew" value="' + esc(S.pwNew) + '" autocomplete="new-password"></div>' +
@@ -988,7 +1001,7 @@
     var code = (S.pCode || '').trim().toUpperCase(); if (!code || !D || S.pBusy) return;
     S.pBusy = true; S.pErr = null; render();
     Promise.resolve().then(function () { return D.lier(code); }).then(function (n) { S.pBusy = false; S.pCode = ''; ev('partenaire_lie'); toast('Comptes liés' + (typeof n === 'string' && n ? ' avec ' + n : '') + '.'); onChange(); },
-      function (e) { S.pBusy = false; S.pErr = e && e.code === 'reseau' ? 'Pas de connexion. Réessaie dans un instant.' : 'Ce code ne marche pas. Vérifie-le.'; render(); });
+      function (e) { S.pBusy = false; S.pErr = e && e.code === 'reseau' ? 'Pas de connexion. Réessaie dans un instant.' : e && e.code === 'email_non_verifie' ? (F.ilots && F.ilots.moiNonVerifie && F.ilots.moiNonVerifie() ? 'Vérifie ton e-mail pour rejoindre ton ou ta partenaire.' : 'Cette personne doit d’abord vérifier son e-mail.') : 'Ce code ne marche pas. Vérifie-le.'; render(); });
   }
   function doUnlink() {
     if (!D || S.pBusy) return;
@@ -1008,7 +1021,7 @@
   function doLogout() {
     if (!D) return;
     // Les clés locales de la nouvelle appli (flair2_*) partent avec la session : rien ne reste pour le compte suivant.
-    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('flair2_') === 0 && k !== 'flair2_visites') localStorage.removeItem(k); }); } catch (e) { }
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('flair2_') === 0 && k !== 'flair2_visites' && k.indexOf('flair2_visite:') !== 0) localStorage.removeItem(k); }); } catch (e) { }
     if (F.ilots && F.ilots.reinitialiser) F.ilots.reinitialiser();
     Promise.resolve().then(function () { return D.deconnecter(); }).catch(function () { }).then(function () {
       S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.aStep = 1; S.aErr = null; S.aWrong = false; S.aForgot = false; S.aPass = ''; S.aPass2 = ''; S.isAdmin = false; S.adminFor = null; S.adm = null; S.admPw = null; S.admConfirm = null; S.fDone = false; S.fNote = 0; S.fReco = null; S.visiteFor = null; S.fText = ''; S.delText = ''; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
@@ -1126,6 +1139,13 @@
   }
 
   /* ---------- rendu ---------- */
+  /* Ancres de la visite guidée : le premier chiffre et le premier badge « Valeur sûre » de Pour toi ([data-visite], docs/lot2-textes.md). */
+  function marquerVisite() {
+    if (S.route !== 'pour-toi') return;
+    var a = $view.querySelector('.track .nb'), b = $view.querySelector('.track .bdg');
+    if (a) a.setAttribute('data-visite', 'chiffre');
+    if (b) b.setAttribute('data-visite', 'sure');
+  }
   function monterIlots() { try { if (window.Flair && window.Flair.ilots && window.Flair.ilots.monter) { window.Flair.ilots.monter($view); window.Flair.ilots.monter($sbody); } } catch (e) { if (window.console) console.error(e); } }
   function focusKey(el) {
     if (!el || !el.getAttribute || el === document.body) return null;
@@ -1143,6 +1163,7 @@
       var html, gate = accountGate();
       document.body.classList.toggle('bare', gate != null);
       var aux = document.getElementById('top-aux'); if (aux) aux.innerHTML = (gate != null && cp().etat === 'deconnecte' && S.dScreen === 'demo') ? '<button class="linkbtn" type="button" data-act="dlogin">Déjà un compte ? Me connecter</button>' : '';
+      if (gate != null && gate.indexOf('data-ilot="accueil"') === 0 && $view.querySelector('[data-ilot="accueil"][data-ilot-monte="1"]')) return afterRender(fk, sy, rails); // l'accueil est déjà monté : on ne le détruit pas à chaque rendu
       if (gate != null) { $view.innerHTML = gate; if (!$root.hidden && !(demoOn() && S.dScreen === 'demo')) closeSheet(); return afterRender(fk, sy, rails); }
       checkAdmin(); visite();
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
@@ -1166,6 +1187,7 @@
     }
     if (S.focusAvis && S.route === 'profil') { S.focusAvis = false; var av = document.getElementById('avis'); if (av) av.scrollIntoView(); }
     updateTick();
+    marquerVisite();
     monterIlots();
     if (S.route === 'admin') initCharts();
   }
@@ -1254,7 +1276,7 @@
     S.ratedPending = true;
     var o = origine(el);
     if (!E.isRated(t)) extra.origine = o; // gardé dans le titre : sert à mesurer la justesse des vraies recommandations (docs/indicateurs.md)
-    if (typeof patch.etoiles === 'number') ev('note', { origine: o, etoiles: patch.etoiles, recommande: fige && !queue, sur: !!(prev && prev.sure) });
+    if (typeof patch.etoiles === 'number') { ev('note', { origine: o, etoiles: patch.etoiles, recommande: fige && !queue, sur: !!(prev && prev.sure) }); if (F.ilots && F.ilots.apresNote) F.ilots.apresNote(); }
     return persist(t, Object.assign(extra, patch));
   }
   function act(a, el) {
@@ -1324,6 +1346,7 @@
       case 'qfinish': qFinish(); break;
       case 'aubin': S.qBusy = true; render(); Promise.resolve().then(function () { return D.profilDepart(); }).then(function () { S.qBusy = false; S.sig = null; resetQ(); ds().besoinQuestionnaire = false; onChange(); }, function () { S.qBusy = false; S.qErr = 'Impossible de charger le profil de départ.'; render(); }); break;
       case 'redo': S.redo = true; resetQ(); if (D.recommencerQuestionnaire) D.recommencerQuestionnaire(); else ds().besoinQuestionnaire = true; window.scrollTo(0, 0); render(); break;
+      case 'revisite': if (F.ilots && F.ilots.relancerVisite) F.ilots.relancerVisite(); toast('La visite recommence.'); location.hash = '#pour-toi'; break;
       case 'logout': doLogout(); break;
       case 'avisagain': S.fDone = false; render(); break;
       case 'copycode': copyCode(); break;
@@ -1493,6 +1516,14 @@
     ouvrir: function (id) { ouvrirFiche(id, ORIG[S.route] || 'pour_toi'); },
     rendre: function () { render(); }
   };
+
+  /* Fin de l'accueil (îlot) : le compte est rechargé, on passe à Pour toi. */
+  window.addEventListener('flair:accueil-fini', function () {
+    ds().besoinQuestionnaire = false; S.redo = false; S.sig = null; S.type = 'tout'; S.mine = false;
+    try { refreshModel(); } catch (e) { if (window.console) console.error(e); }
+    if (location.hash !== '#pour-toi') location.hash = '#pour-toi'; else route();
+    render(); discover();
+  });
 
   /* ---------- démarrage ---------- */
   function start() {

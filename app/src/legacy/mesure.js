@@ -56,5 +56,18 @@
     } catch (e) { /* la mesure ne casse jamais l'appli */ }
   }
   F.mesure = { ev: ev, source: function () { return src; }, appareil: appareil, installee: installee };
-  ev('visite', { ref: referent(), installee: installee() });
+  // Lot 2 : navigateur intégré (applis sociales) et titre du lien de vidéo, valeurs fermées (jamais de texte libre).
+  function integre() {
+    var u = String(navigator.userAgent || '').slice(0, 1000);
+    if (/musical_ly|BytedanceWebview|TikTok|trill_/i.test(u)) return 'tiktok';
+    if (/Instagram/i.test(u)) return 'instagram';
+    if (/FBAN|FBAV|FB_IAB|FBIOS|Messenger/.test(u)) return 'facebook';
+    if (/Snapchat|LinkedInApp|;\s*wv\)/i.test(u)) return 'autre';
+    return 'non';
+  }
+  function titreLien() {
+    var t = new URLSearchParams(location.search).get('titre') || '';
+    return /^(movie|tv)-\d{1,9}$/.test(t) ? t : undefined;
+  }
+  ev('visite', { ref: referent(), installee: installee(), integre: integre(), titre_lien: titreLien() });
 })();

@@ -1,0 +1,221 @@
+// Accueil : la révélation (phrase de profil, « Garde tes résultats », 3 titres avec leur note prévue).
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Affiche, Logo, useEtat } from './commun';
+import { Garde, type EcranCompte } from './Garde';
+import { mesurer } from './legacy';
+import { type Carte, fr1, phraseProfil, revelation } from './logique';
+import { maj } from './store';
+import { finir, synchro } from './sync';
+
+function platDe(c: Carte, plats: string[]): string | null {
+  const l = c.t.plateformes ?? [];
+  return l.find((p) => plats.includes(p)) ?? l[0] ?? null;
+}
+
+function CarteTitre({
+  c,
+  plats,
+  envie,
+  onVu,
+  onEnvie,
+}: {
+  c: Carte;
+  plats: string[];
+  envie: boolean;
+  onVu: () => void;
+  onEnvie: () => void;
+}) {
+  const plat = platDe(c, plats);
+  return (
+    <article class="ac-titre" data-titre={c.t.id}>
+      <div class="aff">
+        <Affiche t={c.t} />
+      </div>
+      <div class="corps">
+        <h2>{c.t.titre}</h2>
+        <div class="ac-note">
+          <b aria-hidden="true">{fr1(c.m)}</b>
+          <span aria-hidden="true">/10</span>
+        </div>
+        <p class="ac-petit" style={{ marginTop: '2px' }}>
+          Tu lui mettrais {fr1(c.m)} sur 10
+        </p>
+        {c.raison ? (
+          <p class="ac-petit" style={{ marginTop: '6px', color: 'var(--ac-tx)' }}>
+            {c.raison}
+          </p>
+        ) : null}
+        <div>
+          {plat ? (
+            <div style={{ marginTop: '8px' }}>
+              <Logo nom={plat} />
+            </div>
+          ) : null}
+          {c.hors ? <span class="ac-tag">Hors abonnement</span> : null}
+        </div>
+        <div class="ac-actions">
+          <button type="button" class="ac-puce" data-act="deja-vu" onClick={onVu}>
+            Déjà vu
+          </button>
+          <button type="button" class="ac-puce" data-act="envie" aria-pressed={envie} onClick={onEnvie}>
+            Envie
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function Revelation() {
+  const e = useEtat();
+  const [ecran, setEcran] = useState<EcranCompte>('choix');
+  const [annulable, setAnnulable] = useState<string | null>(null);
+  const [charge, setCharge] = useState(true);
+  const minuteur = useRef<number>(0);
+  const cle = [
+    e.picks.map((p) => `${p.id}:${p.e}`).join(','),
+    e.decu,
+    e.epoque,
+    e.format,
+    e.plats?.join(','),
+    Object.keys(e.titres).length,
+    JSON.stringify(e.reponses),
+    e.duels.length,
+  ].join('|');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: la clé résume l'état utile
+  const { cartes, picks } = useMemo(() => revelation(e), [cle]);
+  const visibles = cartes.filter((c) => !e.vus.includes(c.t.id)).slice(0, 3);
+  const plats = e.plats ?? [];
+  useEffect(() => {
+    const t = setTimeout(() => setCharge(false), 0);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => () => clearTimeout(minuteur.current), []);
+  if (charge)
+    return (
+      <div class="ac ac-charge" data-ecran="chargement" role="status">
+        <p>On cherche ce qui te plaira.</p>
+      </div>
+    );
+
+  const enCompte = ecran !== 'choix' || !!e.email;
+  if (enCompte)
+    return (
+      <div class="ac" data-ecran="compte">
+        <Garde ecran={ecran} setEcran={setEcran} />
+      </div>
+    );
+
+  const deja = (c: Carte) => {
+    maj({ vus: [...e.vus, c.t.id] });
+    mesurer('deja_vu', { origine: 'demo' });
+    setAnnulable(c.t.id);
+    clearTimeout(minuteur.current);
+    minuteur.current = window.setTimeout(() => setAnnulable(null), 3000);
+    void synchro();
+  };
+  const envie = (c: Carte) => {
+    const on = e.envies.includes(c.t.id);
+    maj({ envies: on ? e.envies.filter((x) => x !== c.t.id) : [...e.envies, c.t.id] });
+    if (!on) mesurer('envie', { origine: 'demo' });
+    void synchro();
+  };
+  const phrase = phraseProfil(e, picks);
+
+  if (e.revoila)
+    return (
+      <div class="ac" data-ecran="revoila">
+        <div class="ac-pad" style={{ paddingTop: '22px' }}>
+          <h1>Te revoilà</h1>
+          <p class="ac-mu" style={{ marginTop: '8px' }}>
+            Tes résultats sont là. Rien à refaire.
+          </p>
+          {visibles.map((c) => (
+            <div key={c.t.id} class="ac-titre" style={{ marginTop: '10px', padding: '12px' }}>
+              <div class="aff" style={{ width: '72px' }}>
+                <Affiche t={c.t} />
+              </div>
+              <div class="corps">
+                <h2 style={{ fontSize: '18px' }}>{c.t.titre}</h2>
+                <div class="ac-note">
+                  <b style={{ fontSize: '34px' }}>{fr1(c.m)}</b>
+                  <span>/10</span>
+                </div>
+                {c.raison ? (
+                  <p class="ac-petit" style={{ marginTop: '4px', color: 'var(--ac-tx)' }}>
+                    {c.raison}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div class="ac-colle">
+          <button type="button" class="ac-btn plein" onClick={() => void finir()}>
+            Voir mes résultats
+          </button>
+        </div>
+      </div>
+    );
+
+  return (
+    <div class="ac" data-ecran="revelation">
+      <div class="ac-pad" style={{ paddingTop: '18px' }}>
+        <h1>Voilà ce qu’on a pour toi</h1>
+        <div class="ac-profil">
+          {phrase.map((l) => (
+            <p key={l}>{l}</p>
+          ))}
+        </div>
+      </div>
+      <div class="ac-pad">
+        {e.confirme ? (
+          <div class="ac-confirme" role="status">
+            <p style={{ fontWeight: 700 }}>Ton compte est confirmé.</p>
+          </div>
+        ) : e.garde === 'plus_tard' ? null : (
+          <Garde ecran={ecran} setEcran={setEcran} />
+        )}
+        {visibles.map((c) => (
+          <CarteTitre
+            key={c.t.id}
+            c={c}
+            plats={plats}
+            envie={e.envies.includes(c.t.id)}
+            onVu={() => deja(c)}
+            onEnvie={() => envie(c)}
+          />
+        ))}
+        {visibles.length === 0 ? (
+          <p class="ac-petit" style={{ marginTop: '16px' }}>
+            Rien pour l’instant. Reviens vite.
+          </p>
+        ) : null}
+        {annulable ? (
+          <div class="ac-annuler" role="status">
+            <span>Remplacé.</span>
+            <button
+              type="button"
+              onClick={() => {
+                maj({ vus: e.vus.filter((x) => x !== annulable) });
+                setAnnulable(null);
+                void synchro();
+              }}
+            >
+              Annuler
+            </button>
+          </div>
+        ) : null}
+        <button
+          type="button"
+          class="ac-lien"
+          style={{ minHeight: '48px', marginTop: '8px', color: 'var(--ac-tx)', fontSize: '15px' }}
+          data-act="voir-toutes"
+          onClick={() => void finir()}
+        >
+          Voir toutes mes recommandations
+        </button>
+      </div>
+    </div>
+  );
+}

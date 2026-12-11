@@ -45,3 +45,33 @@ export function boite<T>(initial: T) {
 export const bulleValeurSure = boite<{ titreId: string; ecran: string } | null>(null);
 /** Série Noter en cours : survit aux re-rendus de l'ancien code. */
 export const serieNoter = boite<{ ids: string[]; index: number; debut: number } | null>(null);
+
+// ---- Visite guidée et bandeau de vérification (lot 2, F2) ----
+import { DEBUT, type EtatVisite, lireEtat, type UtilisateurAuth } from './visite/logique';
+
+/** Identifiant du compte connecté (ou anonyme), pour les clés propres à chaque compte ; null tant qu'il est inconnu. */
+export function idCompte(): string | null {
+  const w = window as unknown as {
+    Flair?: { data?: { state?: { compte?: { userId?: string | null } } } };
+  };
+  return w.Flair?.data?.state?.compte?.userId || null;
+}
+
+const cleVisite = (uid: string): string => `visite:${uid}`;
+
+/** État de la visite du compte courant, relu depuis l'appareil. */
+export function chargerVisite(uid: string | null): EtatVisite {
+  return uid ? lireEtat(lire<unknown>(cleVisite(uid), null)) : { ...DEBUT };
+}
+export function gardeVisite(uid: string, e: EtatVisite): void {
+  ecrire(cleVisite(uid), e);
+}
+/** Vrai si une visite a déjà été commencée ou finie pour ce compte (une clé existe). */
+export function visiteConnue(uid: string): boolean {
+  return lire<unknown>(cleVisite(uid), null) !== null;
+}
+
+/** Visite en cours : `uid` du compte et état. null tant qu'elle n'a pas démarré. */
+export const visite = boite<{ uid: string; etat: EtatVisite } | null>(null);
+/** Dernier utilisateur Auth lu (bandeau de vérification) ; null = pas de compte ou lecture impossible. */
+export const utilisateurAuth = boite<UtilisateurAuth | null>(null);

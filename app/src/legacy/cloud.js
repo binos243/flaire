@@ -40,6 +40,7 @@
     return Promise.resolve(p).then(function (r) {
       if (r && r.error) {
         var e = r.error, m = String(e.message || '');
+        if (/email_non_verifie/.test(m)) throw err('email_non_verifie', m);
         if (/code inconnu|inconnu/i.test(m)) throw err('code_inconnu', m);
         if (e.status === 401 || /JWT|not authenticated/i.test(m)) throw err('non_connecte', m);
         throw err(e.status === 0 || /fetch/i.test(m) ? 'reseau' : 'erreur', m);

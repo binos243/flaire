@@ -1,0 +1,90 @@
+.bv {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--s1, #18181d);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.bv-haut {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.bv-i {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  color: #e7b94a;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bv-titre {
+  margin: 0;
+  font-weight: 700;
+}
+.bv-adr {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--mu, #a1a1aa);
+  overflow-wrap: anywhere;
+}
+.bv-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.bv-lien {
+  min-height: 44px;
+  padding: 0 12px;
+  background: none;
+  border: 0;
+  color: var(--tx, #f3f3f5);
+  font: 700 14px var(--ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.bv-lien.fort {
+  padding-left: 0;
+  text-decoration: underline;
+}
+.bv-lien:disabled {
+  color: var(--mu, #a1a1aa);
+  text-decoration: none;
+  cursor: default;
+}
+.bv-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.bv-lbl {
+  font-size: 13px;
+  color: var(--mu, #a1a1aa);
+}
+.bv-form input {
+  height: 48px;
+  border-radius: 12px;
+  background: var(--s2, #232329);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0 14px;
+  color: inherit;
+  font-size: 16px;
+}
+.bv-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ok, #4cd68a);
+}
+.bv-note.err {
+  color: var(--ac, #ff4f5e);
+}
+.bv-aide {
+  margin: 0;
+  padding: 10px 2px;
+  font-size: 13px;
+  color: var(--mu, #a1a1aa);
+}
