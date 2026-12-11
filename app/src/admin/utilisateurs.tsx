@@ -38,7 +38,7 @@ type Avis = {
 function FicheVue({ ligne, retour }: { ligne: Ligne; retour: () => void }) {
   return (
     <Vue<Fiche> nom="admin_fiche" args={{ p_user: ligne.user_id }}>
-      {(f) => <FicheContenu f={f} retour={retour} />}
+      {(f) => <FicheContenu f={{ ...ligne, ...f }} retour={retour} />}
     </Vue>
   );
 }

@@ -44,7 +44,7 @@ function GraphiqueSerie({ serie }: { serie: Serie }) {
   const bw = w / Math.max(1, serie.length);
   return (
     <svg
-      viewBox={`0 0 ${w} ${h + 16}`}
+      viewBox={`0 -6 ${w} ${h + 22}`}
       width="100%"
       role="img"
       aria-label="Visionnages réussis sur les 8 dernières semaines"
@@ -62,8 +62,25 @@ function GraphiqueSerie({ serie }: { serie: Serie }) {
               rx="3"
               fill={derniere ? '#ff4f5e' : '#2c2c34'}
             />
-            <text x={i * bw + bw / 2} y={h + 12} textAnchor="middle" fontSize="9" fill="#a1a1aa">
-              {dateCourte(s.semaine).replace(/\.$/, '')}
+            {derniere && (
+              <text
+                x={i * bw + bw / 2}
+                y={Math.max(h - bh - 4, 9)}
+                textAnchor="middle"
+                fill="#f4f4f5"
+                style={{ fontSize: '10px', fontWeight: 700 }}
+              >
+                {s.v ?? 0}
+              </text>
+            )}
+            <text
+              x={i * bw + bw / 2}
+              y={h + 12}
+              textAnchor="middle"
+              fill="#a1a1aa"
+              style={{ fontSize: '8px', letterSpacing: 0 }}
+            >
+              {s.semaine.slice(8, 10)}/{s.semaine.slice(5, 7)}
             </text>
           </g>
         );
@@ -117,7 +134,7 @@ export function Sante() {
             )}
             <p class="mu">
               {d.population} vraies personnes comptées
-              {d.depuis ? `, mesure depuis le ${dateCourte(d.depuis)}` : ''}.
+              {d.depuis ? `, mesure depuis le ${dateCourte(d.depuis)}` : ''}
             </p>
           </>
         );
@@ -137,10 +154,9 @@ export function Acquisition() {
   const [jours, setJours] = useState(30);
   return (
     <>
-      <div
+      <fieldset
         class="onglets"
-        style={{ position: 'static', padding: '0 0 8px', border: 0 }}
-        role="group"
+        style={{ position: 'static', padding: '0 0 8px', border: 0, margin: 0, minWidth: 0 }}
         aria-label="Période"
       >
         {[7, 30, 90].map((j) => (
@@ -148,7 +164,7 @@ export function Acquisition() {
             {j} jours
           </button>
         ))}
-      </div>
+      </fieldset>
       <Vue<Acq> nom="admin_acquisition" args={{ p_jours: jours }}>
         {(d) => (
           <>

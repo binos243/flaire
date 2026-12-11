@@ -1048,6 +1048,7 @@ function planner(model: Model, titles: Title[], mine?: string[] | null): Planner
     (t.plateformes || []).forEach((pl) => {
       const e =
         by[pl] ||
+        // biome-ignore lint/suspicious/noAssignInExpressions: forme d'origine du moteur, conservée pour garder les calculs identiques
         (by[pl] = {
           plateforme: pl,
           n: 0,

@@ -647,7 +647,7 @@ function exportMu(E, m) {
 function encode(key, v) {
   if (v === undefined) return '__undefined__';
   if (typeof v === 'number') {
-    if (v !== v) return '__NaN__';
+    if (Number.isNaN(v)) return '__NaN__';
     if (v === Infinity) return '__+Inf__';
     if (v === -Infinity) return '__-Inf__';
     if (Object.is(v, -0)) return '__-0__';

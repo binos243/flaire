@@ -12,7 +12,7 @@
   function ev(n, p) { if (F.mesure) F.mesure.ev(n, p); }
   var ORIG = { 'pour-toi': 'pour_toi', noter: 'noter', chercher: 'chercher', liste: 'ma_liste', profil: 'profil' };
   function origine(el) {
-    if (el && $sheet.contains(el)) return 'fiche';
+    if (el && $sheet.contains(el)) return S.ficheOrig || 'fiche'; // une action dans la fiche garde l'origine de son ouverture
     if (demoOn()) return 'demo';
     var r = el && el.closest ? el.closest('[data-row]') : null;
     if (r && r.getAttribute('data-row') === 'ensemble') return 'ensemble';
@@ -1197,13 +1197,15 @@
     var extra = { aNoter: false }, prev = t.prev, fige = !!prev, queue = !!t.aNoter;
     if (!E.isRated(t) && !t.prev && S.model) { extra.prev = E.snapshot(E.predict(S.model, t)); prev = extra.prev; fige = true; }
     S.ratedPending = true;
-    if (typeof patch.etoiles === 'number') ev('note', { origine: origine(el), etoiles: patch.etoiles, recommande: fige && !queue, sur: !!(prev && prev.sure) });
+    var o = origine(el);
+    if (!E.isRated(t)) extra.origine = o; // gardé dans le titre : sert à mesurer la justesse des vraies recommandations (docs/indicateurs.md)
+    if (typeof patch.etoiles === 'number') ev('note', { origine: o, etoiles: patch.etoiles, recommande: fige && !queue, sur: !!(prev && prev.sure) });
     return persist(t, Object.assign(extra, patch));
   }
   function act(a, el) {
     var id = el.getAttribute('data-id'), v = el.getAttribute('data-v'), t = id ? find(id) : null;
     switch (a) {
-      case 'open': if (find(id)) ev('fiche_ouverte', { origine: origine(el) }); openSheet(id); break;
+      case 'open': if (find(id)) { var oo = origine(el); ev('fiche_ouverte', { origine: oo }); S.ficheOrig = oo; } openSheet(id); break;
       case 'close': closeSheet(); break;
       case 'type': S.type = v; render(); break;
       case 'mine': S.mine = !S.mine; render(); break;

@@ -73,7 +73,6 @@ export function useRpc<T>(nom: string, args?: Record<string, unknown>) {
   const [etat, setEtat] = useState<{ data?: T; erreur?: string }>({});
   const [n, setN] = useState(0);
   const cle = JSON.stringify(args ?? {});
-  // biome-ignore lint/correctness/useExhaustiveDependencies: args est suivi via cle
   useEffect(() => {
     let vivant = true;
     setEtat({});
