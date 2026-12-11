@@ -77,3 +77,25 @@ Les maquettes sont statiques : le chrono est une estimation par comptage de gest
 ## Verdict
 
 **Retour aux maquettes**, ciblé : 3 blocages sur `compte.html` (G-1, G-2, G-3), à refaire par `ui-designer` ; 6 points gênants (G-4 à G-9, G-11, G-12) à corriger dans les mêmes fichiers (`revelation`, `duels`, `grille`, `visite`, `bandeau-verif`). Les textes et les autres écrans sont conformes, aucune touche < 44 px, aucun texte coupé, aucun mot interdit. Dès les écrans corrigés, relancer ce test sur `compte`, `revelation`, `duels` seulement ; si G-1 à G-3 sont réglés et qu'aucun nouveau blocage grave n'apparaît, on peut coder.
+
+## Second passage
+
+Agent `testeur-parcours`, 11 décembre 2026. Maquettes corrigées ouvertes avec Playwright (Chromium, 390 × 844, échelle 1), chaque écran capturé et regardé. Captures : `/tmp/claude-0/s/564602802141/scratchpad/lot2-retest/` (`<fichier>-<n>.png`, n = rang de l'écran dans le fichier). Contrôles automatiques sur les 20 écrans : aucun bouton ou zone tactile < 44 px, aucun texte coupé ou débordant, aucun mot interdit (« soir », « % », score, modèle, TMDB, ADN, « ! »), aucun jargon technique nouveau.
+
+| Blocage | Levé | Preuve (capture) | Nouveau blocage éventuel |
+|---|---|---|---|
+| G-1 Inès, iPhone et Android, navigateur intégré | Oui | `compte-3` (Android : bouton rouge « Ouvre dans ton navigateur »), `compte-4` (iPhone : « Copier le lien »), `compte-5` (« Lien copié », « Touche ··· puis « Ouvrir dans le navigateur » », repli « colle-le dans ton navigateur ») | Aucun. Détail : dans `revelation-1` la carte montre Apple et Google (navigateur normal) ; la variante navigateur intégré est séparée, à brancher au code par détection. |
+| G-2 Inès, Léa, saisie de l'e-mail | Oui | `compte-6` (clavier ouvert, « Envoyer le lien » à y = 240), `compte-7` (« Cette adresse n'a pas l'air bonne. ») | Aucun |
+| G-3 Inès, retour dans l'autre navigateur | Oui | `compte-8` (« Te revoilà », 3 titres avec notes, « Voir mes résultats »), `compte-9` (« Ton compte est confirmé. ») | Aucun |
+| G-4 encadré « code de reprise » | Oui | `compte-3` (encadré absent) ; le code est dans `compte-8` et `compte-10` | Aucun |
+| G-5 Inès, Marc, Léa, carte dans la révélation | Oui | `revelation-1` : « Plus tard » à y = 490 à 534 (44 px de haut) sur 844, visible sans défiler | Aucun |
+| G-6 Sarah, titres déjà touchés | Oui | `revelation-1`, `visite-1` à `3`, `bandeau-verif-1` : Les Veilleurs, Fausse Piste, Quartier Nord, Sel Amer absents de la grille (`grille-1` à `3`) ; raison « Comme Nuit Blanche, que tu as aimé. » | Aucun |
+| G-7 Marc, la note | Oui | `revelation-1` : « Tu lui mettrais 8,5 sur 10 » (puis 8,1 et 7,9) sous chaque note | Aucun |
+| G-8 Marc, duels | Oui | `duels-1` (cartes à contour, « Touche celui qui te ressemble »), `duels-2` (carte touchée en rouge avec coche, « Je ne connais pas » en bouton à contour) | Aucun |
+| G-9 Sarah, « Vu, sans plus » | Oui | `grille-2` et `grille-3` : « Vu sans plus ? Touche encore : on l'écarte. », œil barré et « Vu, sans plus » sur Sous Verre | Aucun |
+| G-11 Marc, visite, bulle 2 | Oui | `visite-2` : pas de voile, liste lisible, seul l'onglet Noter est cerné | Aucun |
+| G-12 Léa, bandeau | Oui | `bandeau-verif-1`, `bandeau-verif-2` : bandeau neutre, icône e-mail, « On a écrit à lea@exemple.fr », « Renvoyer le lien », « Changer d'adresse » | Aucun |
+
+Remarques mineures, non bloquantes : G-10, G-14, G-16 restent non traités (annoncés mineurs) ; l'accroche « L'IA qui prédit ta note… » de `arrivee-1` vient des textes validés, pas des maquettes ; la visite montre trois « 8,5 » identiques, c'est une donnée d'exemple.
+
+**Verdict : on peut coder.** Les 11 blocages traités sont levés, aucun nouveau blocage. G-10, G-14, G-16 à suivre dans le plan technique.
