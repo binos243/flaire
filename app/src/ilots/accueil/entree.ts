@@ -178,7 +178,7 @@ export function initialiser(): void {
   const type = q.get('type');
   const reprise = (q.get('reprise') ?? '').toUpperCase();
   if (th && type) {
-    nettoyerUrl(['token_hash', 'type', 'reprise']);
+    nettoyerUrl(['token_hash', 'type', 'reprise', 'lien']);
     void lienEmail(th, type, /^[A-Z0-9]{10}$/.test(reprise) ? reprise : null);
     return;
   }

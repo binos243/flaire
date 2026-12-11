@@ -211,11 +211,12 @@ async function envoyer(
   if (!c) return 'erreur';
   try {
     if (!connu) {
-      await c.convertirEmail(adresse, redirection());
+      // Toujours un paramètre : le modèle d'e-mail ajoute « &token_hash=…&type=… » (docs/lot2-gabarits-email.md).
+      await c.convertirEmail(adresse, `${redirection()}?lien=1`);
       return 'ok';
     }
     const code = await creerCode();
-    await c.connexionParLien(adresse, code ? `${redirection()}?reprise=${code}` : redirection());
+    await c.connexionParLien(adresse, `${redirection()}?lien=1${code ? `&reprise=${code}` : ''}`);
     return 'ok';
   } catch (x) {
     const m = String((x as Error).message ?? '');
