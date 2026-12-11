@@ -39,7 +39,8 @@ const flair = (): Flair => (window as unknown as { Flair?: Flair }).Flair ?? {};
 const SCRIPT_CMP = 'https://fundingchoicesmessages.google.com/i/';
 const SCRIPT_ADSENSE = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=';
 
-export const estLocal = (h = location.hostname): boolean => /^(localhost|127\.|\[::1\])/.test(h);
+export const estLocal = (h = location.hostname): boolean =>
+  /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/.test(h);
 
 /** Identifiant d'éditeur : constante, sauf en local où `?pubclient=` permet d'essayer la séquence. */
 export function identifiantEditeur(): string {

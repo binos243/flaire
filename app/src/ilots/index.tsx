@@ -8,6 +8,7 @@ import { BandeauInstall } from './BandeauInstall';
 import { BulleValeurSure } from './BulleValeurSure';
 import { EmplacementPub } from './EmplacementPub';
 import { NoterSerie } from './NoterSerie';
+import { reinitialiserNoter } from './noter/etat';
 import { bulleValeurSure } from './store';
 
 type Props = Record<string, string>;
@@ -49,6 +50,11 @@ export function monterIlots(): void {
     /** Ouvre la bulle d'explication « Valeur sûre » pour un titre. */
     ouvrirValeurSure: (titreId: string, ecran = 'pour_toi') =>
       bulleValeurSure.set({ titreId, ecran }),
+    /** Déconnexion : vide l'état en mémoire des îlots (les clés locales sont effacées par l'ancien code). */
+    reinitialiser: () => {
+      reinitialiserNoter();
+      bulleValeurSure.set(null);
+    },
   };
   monter(document);
 }

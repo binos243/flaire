@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { actions, type Etoiles, mesure, type Resume, type Titre } from './actions';
 import { EmplacementPub } from './EmplacementPub';
-import { compterSerieFaite, etat, maj, seriesFaites } from './noter/etat';
+import { assurerCompte, compterSerieFaite, etat, maj, seriesFaites } from './noter/etat';
 import {
   annuler,
   comparer,
@@ -396,6 +396,7 @@ function Recompense({ s, apres }: { s: Serie; apres: Resume | null }) {
 }
 
 export function NoterSerie(_props: Record<string, string> = {}) {
+  assurerCompte();
   const e = useEtat();
   if (e.phase === 'serie' && e.serie && !terminee(e.serie))
     return <EcranSerie s={e.serie} restaure={e.restaure} />;

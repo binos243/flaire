@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
+  // Une relance : les parcours avec compte dépendent du vrai serveur et de l'ancien accueil (réécrit au lot 2).
+  retries: 1,
   testDir: 'e2e',
   timeout: 90000,
   use: {

@@ -1007,6 +1007,9 @@
   }
   function doLogout() {
     if (!D) return;
+    // Les clés locales de la nouvelle appli (flair2_*) partent avec la session : rien ne reste pour le compte suivant.
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('flair2_') === 0 && k !== 'flair2_visites') localStorage.removeItem(k); }); } catch (e) { }
+    if (F.ilots && F.ilots.reinitialiser) F.ilots.reinitialiser();
     Promise.resolve().then(function () { return D.deconnecter(); }).catch(function () { }).then(function () {
       S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.aStep = 1; S.aErr = null; S.aWrong = false; S.aForgot = false; S.aPass = ''; S.aPass2 = ''; S.isAdmin = false; S.adminFor = null; S.adm = null; S.admPw = null; S.admConfirm = null; S.fDone = false; S.fNote = 0; S.fReco = null; S.visiteFor = null; S.fText = ''; S.delText = ''; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
     });

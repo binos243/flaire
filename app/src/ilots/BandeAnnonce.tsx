@@ -78,6 +78,7 @@ export function BandeAnnonce(props: Record<string, string> = {}) {
               title={`Bande-annonce : ${titre}`}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
+              sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
               referrerPolicy="strict-origin-when-cross-origin"
               onError={() => setBloque(true)}
             />

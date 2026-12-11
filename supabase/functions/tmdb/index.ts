@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
   if (!(await connecte(req))) return json({ error: 'non_connecte' }, 401);
   const u = new URL(req.url);
   const path = u.searchParams.get('path') || '';
-  if (!ALLOWED.test(path)) return json({ error: 'chemin_refuse', path }, 400);
+  if (!ALLOWED.test(path)) return json({ error: 'chemin_refuse' }, 403);
   const q = new URLSearchParams(u.searchParams);
   q.delete('path'); q.delete('api_key');
   let key: string;

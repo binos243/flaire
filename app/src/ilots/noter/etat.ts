@@ -16,11 +16,18 @@ export interface Etat {
   restaure: boolean;
 }
 
-const CLE = 'noter_etat';
-const CLE_SERIES = 'noter_series_faites';
+// Clés liées au compte (revue de sécurité du lot 1) : sur un appareil partagé, un compte ne voit jamais la série d'un autre.
+function uid(): string {
+  const w = window as unknown as {
+    Flair?: { data?: { state?: { compte?: { userId?: string | null } } } };
+  };
+  return w.Flair?.data?.state?.compte?.userId || 'anonyme';
+}
+const CLE = (): string => `noter_etat:${uid()}`;
+const CLE_SERIES = (): string => `noter_series_faites:${uid()}`;
 
 function charger(): Etat {
-  const s = lire<Partial<Etat> | null>(CLE, null);
+  const s = lire<Partial<Etat> | null>(CLE(), null);
   const base: Etat = { phase: 'accueil', serie: null, apres: null, mesuree: null, restaure: false };
   // Une récompense déjà vue n'est pas rejouée après un rechargement : retour à l'accueil.
   if (!s?.serie || !Array.isArray(s.serie.titres) || s.phase !== 'serie') return base;
@@ -34,11 +41,27 @@ function charger(): Etat {
 }
 
 export const etat = boite<Etat>(charger());
+let chargePour = uid();
+
+/** Relit l'état si le compte connecté a changé depuis le dernier chargement (appelé au montage de l'îlot Noter). */
+export function assurerCompte(): void {
+  const u = uid();
+  if (u === chargePour) return;
+  chargePour = u;
+  etat.set(charger());
+}
+
+/** Déconnexion : l'état en mémoire est vidé (les clés locales sont effacées par l'ancien code). */
+export function reinitialiserNoter(): void {
+  etat.set({ phase: 'accueil', serie: null, apres: null, mesuree: null, restaure: false });
+  serieNoter.set(null);
+  chargePour = uid();
+}
 
 export function maj(partiel: Partial<Etat>): void {
   const n = { ...etat.get(), ...partiel };
   etat.set(n);
-  ecrire(CLE, { phase: n.phase, serie: n.serie, apres: n.apres, mesuree: n.mesuree });
+  ecrire(CLE(), { phase: n.phase, serie: n.serie, apres: n.apres, mesuree: n.mesuree });
   serieNoter.set(
     n.serie && n.phase === 'serie'
       ? { ids: n.serie.titres.map((t) => t.id), index: n.serie.index, debut: n.serie.debut }
@@ -47,11 +70,11 @@ export function maj(partiel: Partial<Etat>): void {
 }
 
 export function seriesFaites(): number {
-  return lire<number>(CLE_SERIES, 0);
+  return lire<number>(CLE_SERIES(), 0);
 }
 
 export function compterSerieFaite(): void {
-  ecrire(CLE_SERIES, seriesFaites() + 1);
+  ecrire(CLE_SERIES(), seriesFaites() + 1);
 }
 
 serieNoter.set(
