@@ -53,6 +53,7 @@
   function M() { return demoOn() ? S.dm : S.model; }
   function P(t) { var k = t.id + '|' + (t.maj || 0); if (!memoP[k]) memoP[k] = E.predict(M(), t); return memoP[k]; }
   function ownNote(t) {
+    if (t.statut === 'deja_vu') return null; // Déjà vu n'est jamais une note
     if (!E.isRated(t)) return null;
     var g = E.target(t); return g ? g.y : null;
   }
@@ -172,8 +173,8 @@
   function eyeBtn(t) { return '<button class="eyeb" type="button" data-act="dejavu" data-id="' + esc(t.id) + '" aria-label="Déjà vu : ne plus me le proposer"><span>' + EYE_I + '</span></button>'; }
   /* Badge « Valeur sûre » : jamais pour un titre hors des abonnements de la personne ; un toucher ouvre l'explication. */
   function inAbos(t) { var pl = settings().plateformes; return !pl.length || (t.plateformes || []).some(function (x) { return pl.indexOf(x) >= 0; }); }
-  function sureBtn(t) {
-    var ecran = ORIG[S.route] || 'pour_toi';
+  function sureBtn(t, ecr) {
+    var ecran = ecr || ORIG[S.route] || 'pour_toi';
     return '<button class="bdg" type="button" data-act="sure" data-id="' + esc(t.id) + '" data-ecran="' + esc(ecran) + '" aria-label="Valeur sûre : comprendre ce badge"><span class="tag tag-sur">Valeur sûre <i aria-hidden="true">i</i></span></button>';
   }
   function dbar(v, scale, lo, hi) {
@@ -419,9 +420,9 @@
   }
   function dCard(x) {
     var t = x.t, p = x.p, voir = demoLoad().aVoir.indexOf(t.id) >= 0;
-    return '<div role="listitem"><article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + (voir ? '<span class="tags"><span class="tag">À voir</span></span>' : '') + predRing(p) + '</div>' +
-      '<div class="cb"><button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) +
-      '<div class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '">' + pct(p.pLove) + " de chances d'adorer</div><p class=\"cr dx\">" + esc(E.explain(p, t)) + '</p></div></article></div>';
+    return '<div role="listitem"><article class="card"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + esc(t.id) + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button>' + (voir ? '<span class="tags"><span class="tag">À voir</span></span>' : '') + '</div>' +
+      '<div class="cb">' + noteNb(p.m) + '<button class="ct" type="button" data-act="open" data-id="' + esc(t.id) + '">' + esc(t.titre) + '</button><div class="cm">' + esc(t.annee) + ' · ' + kind(t) + '</div>' + platLine(t) +
+      '<p class="cr dx">' + esc(E.explain(p, t)) + '</p></div></article></div>';
   }
   function dResultsH() {
     if (demoLoad().picks.length < 3 || !S.dItems.length) return '';
@@ -485,11 +486,8 @@
     return '<div class="blk dact"><h3>Ce titre te tente ?</h3><button class="btn btn-p" type="button" data-act="dsignup">Crée ton compte pour noter ce titre et le garder</button>' +
       '<div class="acts3" style="margin-top:10px"><button class="chip" type="button" data-act="dvoir" data-id="' + esc(t.id) + '" aria-pressed="' + voir + '">À voir</button></div><p class="fnote" style="margin-top:8px">Sans compte, ton choix reste sur cet appareil.</p></div>';
   }
-  function affineCard() {
-    var q = ds().profil && ds().profil.questionnaire;
-    if (!q || q.type !== 'demo' || S.affineOff) return '';
-    try { if (localStorage.getItem('flair:demo:affine:ferme') === '1') return ''; } catch (e) { }
-    return '<section class="panel daffine" aria-labelledby="af-h"><div class="grow"><h2 id="af-h">Affine ton profil en 1 minute</h2><p class="muted small" style="margin:0">Quelques questions de plus, et tes recommandations deviennent encore plus justes.</p></div><div class="dac"><button class="btn btn-p btn-s" type="button" data-act="redo">Affiner</button><button class="dx2" type="button" data-act="noaffine" aria-label="Fermer ce message">✕</button></div></section>';
+  function affineLink() {
+    return '<a class="affine" href="#noter" data-act="affine">Affiner ton profil : 10 titres<span aria-hidden="true">›</span></a>';
   }
   function afterAuth() {
     var d = ds();
@@ -524,16 +522,23 @@
       if (opts.platforms && opts.platforms.length) pool = pool.filter(function (t) { return (t.plateformes || []).some(function (p) { return opts.platforms.indexOf(p) >= 0; }); });
       var items = E.rank(S.model, pool, { n: 15, strict: false, toutAcces: st.toutAcces !== false, minYear: st.epoque });
       rows = rows.filter(function (r) { return r.id !== 'chances'; });
-      if (items.length) rows.unshift({ id: 'chances', titre: 'Tes meilleures chances', sous: 'Grille souple : les pièges connus ne sont pas écartés.', items: items });
+      if (items.length) rows.unshift({ id: 'chances', titre: 'Tes meilleurs choix', sous: 'Ta note prévue, titre par titre.', items: items });
     }
-    if (S.ev && S.ev.n < 10) rows.forEach(function (r) { if (r.id === 'sur') r.sous = 'Le modèle est sûr à 95 % ou plus que tu vas aimer.'; });
+    var pls = st.plateformes;
+    rows.forEach(function (r) {
+      if (r.id === 'sur') {
+        r.titre = 'Valeur sûre'; r.sous = 'Ta note prévue. Flair est très confiant pour ces titres.';
+        if (pls.length) r.items = r.items.filter(function (x) { return inAbos(x.t); }); // jamais un titre hors abonnement
+      } else if (r.id === 'chances') { r.titre = 'Tes meilleurs choix'; r.sous = 'Ta note prévue, titre par titre.'; }
+      else if (!/note prévue/.test(r.sous)) r.sous = 'Ta note prévue · ' + r.sous;
+    });
+    rows = rows.filter(function (r) { return r.items.length; });
     var tg = togetherItems(opts);
-    if (tg.length) { var at = 0; rows.forEach(function (r, i) { if (r.id === 'sur') at = i + 1; }); rows.splice(at, 0, { id: 'ensemble', titre: 'À regarder ensemble', sous: 'Choisis pour vous deux, avec ' + partnerName() + ' : la note la plus basse des deux décide.', items: tg }); }
+    if (tg.length) { var at = 0; rows.forEach(function (r, i) { if (r.id === 'sur') at = i + 1; }); rows.splice(at, 0, { id: 'ensemble', titre: 'À regarder ensemble', sous: 'Le chiffre, c’est la note la plus basse des deux.', items: tg }); }
     return rows;
   }
   function viewPourToi() {
-    var st = settings(), h = head('Pour toi', 'Chaque titre porte la note que Flair prévoit. Le badge « Sûr à 95 % » marque ceux où il ne se trompe presque jamais.');
-    h += installBanner() + affineCard();
+    var st = settings(), h = head('Pour toi', 'Le chiffre sous chaque titre, c’est la note que Flair te voit lui mettre, sur 10.');
     if (S.err.discover) h += banner(S.err.discover, 'discover');
     h += loader('link');
     h += '<div class="chips" role="group" aria-label="Type de titre">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="type" data-v="' + x[0] + '" aria-pressed="' + (S.type === x[0]) + '">' + x[1] + '</button>'; }).join('') +
@@ -546,53 +551,64 @@
       '<button class="btn btn-p" type="submit"' + (b || !sampleOn() ? ' disabled' : '') + '>Trouver de nouveaux titres</button></form>' + loader('discover');
     if (!sampleOn()) form += '<div style="margin-top:8px">' + (ds().sampleState === 'loading' && D ? '<p class="muted small">Connexion à TMDB…</p>' : claudeNote()) + '</div>';
     var plan = settings().toutAcces !== false ? '' : '<div class="sec">' + planCard() + '</div>'; // accès à tout : pas besoin de choisir un abonnement
-    if (rows.length) h += secRow(rows[0]) + form + plan;
+    if (rows.length) h += secRow(rows[0]) + '<div class="affw">' + affineLink() + '</div>' + form + plan;
     else h += form + plan;
-    if (!rows.length) h += '<div class="empty"><h3>Aucune recommandation pour l’instant</h3><p>Il n’y a pas de titre à proposer' + (S.mine || S.type !== 'tout' ? ' avec ces filtres' : ' : tu as tout noté ou écarté') + '. Cherche de nouveaux titres sur TMDB, ils apparaîtront ici avec leur note prévue.</p></div>';
+    if (!rows.length) h += '<div class="empty"><h3>Aucune recommandation pour l’instant</h3><p>Il n’y a pas de titre à proposer' + (S.mine || S.type !== 'tout' ? ' avec ces filtres' : ' : tu as tout noté ou écarté') + '. Cherche de nouveaux titres, ils apparaîtront ici avec leur note prévue.</p></div>';
     rows.slice(1).forEach(function (r) { h += secRow(r); });
     h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Flair ?</button></p>';
     return h;
   }
 
   /* ---------- Noter ---------- */
-  function viewNoter() {
-    var ev = S.ev, all = titles(), cand = all.filter(function (t) { return t.statut === 'candidat'; });
-    var ep = settings().epoque, first = cand.filter(function (t) { return t.aNoter && E.epoqueOk(t, ep); }), q = E.queue(S.model, all, 12, ep), seen = {}, list = [];
-    first.concat(q).forEach(function (t) { if (!seen[t.id] && list.length < 12) { seen[t.id] = 1; list.push(t); } });
-    var b = busy();
-    var h = head('Noter', 'Note ce que tu as déjà vu : ce sont les titres dont ta note apprend le plus au modèle.');
-    h += '<div class="counter"><div><b>' + ev.n + '</b><span> notes</span></div>' + (ev.n < 10 ? '<div><span>' + NOACC + '</span></div>' : '<div><b>' + Math.round(ev.acc * 100) + ' %</b><span> de justesse sur tous les titres</span></div>' + (ev.accSure != null ? '<div><b>' + Math.round(ev.accSure * 100) + ' %</b><span> quand Flair est sûr</span></div>' : '')) + '</div>';
-    if (S.err.toRate) h += banner(S.err.toRate, 'toRate');
-    h += loader('toRate');
-    if (!list.length) h += '<div class="empty"><h3>Plus rien à noter pour l’instant</h3><p>Aucun candidat n’attend ta note. Cherche d’autres titres très connus que tu as sans doute vus.</p></div>';
-    else h += '<div class="grid">' + list.map(function (t) { return tile(t); }).join('') + '</div>';
-    h += '<div style="margin-top:20px"><button class="btn btn-p" type="button" data-act="toRate"' + (b || !sampleOn() ? ' disabled' : '') + '>D’autres titres à noter</button>' + (sampleOn() ? '' : '<div style="margin-top:8px">' + claudeNote() + '</div>') + '</div>';
+  function viewNoter() { return '<div data-ilot="noter"></div>'; }
+
+  /* ---------- Ensemble ---------- */
+  function inviteMsg() {
+    var code = (ds().profil || {}).code_partage || '', adr = location.origin + location.pathname;
+    return 'Viens voir ce qu’on aimerait regarder à deux sur Flair. Mon code : ' + code + '. Adresse : ' + adr;
+  }
+  function viewEnsemble() {
+    var pt = partner(), h = '';
+    if (pt) {
+      var st = settings(), items = togetherItems({ minYear: st.epoque });
+      h += '<h1>Toi et ' + esc(pt.prenom || 'ton ou ta partenaire') + '</h1>';
+      if (items.length >= 5) h += '<section class="sec" aria-label="À regarder ensemble"><div class="sec-h"><h2>À regarder ensemble</h2><p>Le chiffre, c’est la note la plus basse des deux.</p></div>' + rail('ensemble', 'À regarder ensemble', items) + '</section>';
+      else h += '<div class="panel emptyc"><p><b>Pas encore assez de titres en commun.</b></p><p class="muted">Plus vous notez, plus on trouve.</p><a class="btn btn-p" href="#noter">Noter 10 titres de plus</a></div>';
+      return h;
+    }
+    var code = (ds().profil || {}).code_partage || '';
+    h += '<h1>Ensemble</h1><section class="panel inv" aria-labelledby="inv-h"><h2 id="inv-h">Regarder à deux</h2><p class="muted">Invite quelqu’un. Flair te montre les titres que vous aimerez tous les deux.</p><button class="btn btn-p btn-w" type="button" data-act="invite">Inviter</button>';
+    if (S.invited) h += '<div class="invc"><span>Ton code : <b class="code" id="my-code">' + esc(code || '…') + '</b></span><button class="btn btn-s" type="button" data-act="copycode"' + (code ? '' : ' disabled') + '>Copier</button></div>' + (S.canShare ? '' : '<button class="btn btn-w" type="button" data-act="copymsg">Copier le message</button>');
+    h += '<div class="sep"><span>ou</span></div><form data-form="link"><div class="field"><label for="p-code">J’ai un code</label><input type="text" id="p-code" data-bind="pCode" value="' + esc(S.pCode) + '" placeholder="Le code de ton ou ta partenaire" autocomplete="off" autocapitalize="characters" spellcheck="false"' + (S.pErr ? ' aria-describedby="p-err" aria-invalid="true"' : '') + '></div>' +
+      (S.pErr ? '<p class="perr" id="p-err" role="alert">' + esc(S.pErr) + '</p>' : '') + '<button class="btn btn-w" type="submit"' + (S.pBusy ? ' disabled' : '') + '>Lier nos comptes</button></form></section>';
     return h;
   }
-  function tile(t) {
-    var p = P(t), id = esc(t.id);
-    var cls = [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('');
-    return '<article class="tile"><div class="pw"><button class="pbtn" type="button" data-act="open" data-id="' + id + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button></div><div><button class="tt" type="button" data-act="open" data-id="' + id + '">' + esc(t.titre) + '</button><div class="cm" style="color:var(--mu);font-size:13px">' + meta(t) + '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-top:8px">' + predRing(p) + '<span class="cl' + (p.pLove >= 0.5 ? ' hi' : '') + '" style="margin:0">Prévu ' + fr1(p.m) + '<br>' + pct(p.pLove) + '</span></div>' + resumeP(t, 'cr cr4') + '</div>' +
-      '<div class="acts" role="group" aria-label="Ta note pour ' + esc(t.titre) + '">' + cls + '</div><div class="acts2"><button class="cls" type="button" data-act="status" data-id="' + id + '" data-v="passe">Pas vu</button><button class="cls" type="button" data-act="status" data-id="' + id + '" data-v="a_voir">À voir</button></div></article>';
+  function doInvite() {
+    var msg = inviteMsg();
+    S.invited = true; ev('invitation_envoyee', { origine: 'ensemble' });
+    if (navigator.share) { S.canShare = true; render(); try { Promise.resolve(navigator.share({ text: msg })).catch(function () { }); } catch (e) { } }
+    else { S.canShare = false; render(); }
   }
+  function copyMsg() { copyText(inviteMsg(), 'Message copié.'); }
 
   /* ---------- Chercher ---------- */
   function lrow(t, opts) {
     opts = opts || {};
     var own = ownNote(t), p = P(t), id = esc(t.id), right;
     if (own != null) right = ring(fr1(own), own / 10, 'own', 'Ta note ' + fr1(own) + ' sur 10') + '<span>' + esc(t.statut === 'abandon' ? 'Abandonné' : E.classLabel(own)) + '</span>';
-    else right = predRing(p) + '<span>' + pct(p.pLove) + '</span>';
+    else right = noteNb(p.m, 'sm');
     return '<div class="lrow"><button class="pbtn" type="button" data-act="open" data-id="' + id + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button><div><button class="tt" type="button" data-act="open" data-id="' + id + '">' + esc(t.titre) + '</button><div class="muted small">' + meta(t) + '</div>' +
       (opts.sub ? '<div class="muted small">' + opts.sub + '</div>' : '') + resumeP(t, 'cr cr2') + (opts.extra || '') + '</div><div class="lright">' + right + '</div></div>';
   }
+  function notDV(t) { return !(t && t.statut === 'deja_vu'); }
   function viewChercher() {
     var b = busy();
-    var h = head('Vais-je aimer ?', 'Tape un titre : Flair te dit ce que tu en penseras, et pourquoi.');
-    h += '<form class="panel row-form" data-form="search"><div class="field"><label for="q">Titre d’un film ou d’une série</label><input type="search" id="q" data-bind="q" value="' + esc(S.q) + '" placeholder="Ex. Severance, Gone Girl…" autocomplete="off"></div><button class="btn btn-p" type="submit">Vais-je aimer ?</button></form>';
+    var h = head('Chercher', 'Tape un titre : Flair te dit la note que tu lui mettrais.');
+    h += '<form class="panel row-form" data-form="search"><div class="field"><label for="q">Titre d’un film ou d’une série</label><input type="search" id="q" data-bind="q" value="' + esc(S.q) + '" placeholder="Un titre, une série…" autocomplete="off"></div><button class="btn btn-p" type="submit">Chercher</button></form>';
     if (S.searched) {
-      h += '<section class="sec" aria-label="Résultats"><div class="sec-h"><h2>Dans ta base</h2><p>' + S.local.length + ' résultat' + (S.local.length > 1 ? 's' : '') + ' pour « ' + esc(S.searched) + ' »</p></div>';
-      h += S.local.length ? '<div>' + S.local.map(function (t) { return lrow(t); }).join('') + '</div>' : '<p class="muted">Aucun titre connu ne correspond.</p>';
+      var loc = S.local.map(function (t) { return find(t.id) || t; }).filter(notDV);
+      h += '<section class="sec" aria-label="Résultats"><div class="sec-h"><h2>Dans ta base</h2><p>' + loc.length + ' résultat' + (loc.length > 1 ? 's' : '') + ' pour « ' + esc(S.searched) + ' »</p></div>';
+      h += loc.length ? '<div>' + loc.map(function (t) { return lrow(t); }).join('') + '</div>' : '<p class="muted">Rien trouvé pour « ' + esc(S.searched) + ' ». Vérifie l’orthographe ou essaie un autre titre.</p>';
       h += '<div style="margin-top:16px">' + (sampleOn() ? '<button class="btn btn-p" type="button" data-act="tmdbsearch"' + (b ? ' disabled' : '') + '>Chercher sur TMDB : « ' + esc(S.searched) + ' »</button>' : claudeNote()) + '</div></section>';
       h += loader('search');
       if (S.tmdbRes && S.tmdbQ === S.searched) {
@@ -616,7 +632,7 @@
   }
 
   /* ---------- Ma liste ---------- */
-  var SEGS = [['a_voir', 'À voir'], ['vu', 'Vus'], ['abandon', 'Abandonnés'], ['ecarte', 'Écartés']];
+  var SEGS = [['a_voir', 'À voir'], ['vu', 'Vus'], ['deja_vu', 'Déjà vus'], ['abandon', 'Abandonnés'], ['ecarte', 'Écartés']];
   function inSeg(t, k) { return k === 'ecarte' ? (t.statut === 'refuse' || t.statut === 'passe') : t.statut === k; }
   function viewListe() {
     var all = titles(), nq = E.norm(S.lq);
@@ -630,12 +646,12 @@
     else if (S.seg === 'vu') list.sort(function (a, b) { return eff(b) - eff(a) || (b.maj || 0) - (a.maj || 0); });
     else list.sort(function (a, b) { return (b.maj || 0) - (a.maj || 0); });
     if (!list.length) {
-      var msg = { a_voir: 'Rien à voir pour l’instant. Ajoute un titre depuis Pour toi avec « À voir ».', vu: 'Aucun titre vu ne correspond.', abandon: 'Aucun titre abandonné.', ecarte: 'Aucun titre écarté.' }[S.seg];
+      var msg = { a_voir: 'Rien à voir pour l’instant. Ajoute un titre depuis Pour toi avec « À voir ».', vu: 'Aucun titre vu ne correspond.', abandon: 'Aucun titre abandonné.', deja_vu: 'Aucun titre marqué Déjà vu.', ecarte: 'Aucun titre écarté.' }[S.seg];
       h += '<div class="empty"><h3>Liste vide</h3><p>' + esc(msg) + '</p></div>';
     } else {
       h += '<div>' + list.map(function (t) {
         var sub = S.seg === 'vu' && t.prev ? 'Prévu ' + fr1(t.prev.m) : (t.raisons && t.raisons.length ? esc(t.raisons.join(', ')) : '');
-        var extra = S.seg === 'ecarte' ? '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="status" data-id="' + esc(t.id) + '" data-v="candidat">Remettre dans les propositions</button></div>' :
+        var extra = S.seg === 'deja_vu' ? '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="retirer" data-id="' + esc(t.id) + '">Retirer</button></div>' : S.seg === 'ecarte' ? '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="status" data-id="' + esc(t.id) + '" data-v="candidat">Remettre dans les propositions</button></div>' :
           '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="open" data-id="' + esc(t.id) + '">' + (S.seg === 'vu' ? 'Modifier ma note' : 'Ouvrir la fiche') + '</button></div>';
         return lrow(t, { sub: sub, extra: extra });
       }).join('') + '</div>';
@@ -750,26 +766,6 @@
       doLogout();
     }, function (e) { S.delBusy = false; S.delErr = e && e.code === 'reseau' ? AUTH_ERR.reseau : 'Suppression impossible pour le moment. Réessaie.'; render(); });
   }
-  /* ---------- installation (PWA) ---------- */
-  function standalone() { return CL.installe ? CL.installe() : false; }
-  function isIos() { var u = navigator.userAgent || ''; return /iPad|iPhone|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-  function installBanner() {
-    var closed = false; try { closed = localStorage.getItem('flair:install:ferme') === '1'; } catch (e) { }
-    if (closed || S.installOff || standalone()) return '';
-    var msg, btn = '';
-    if (S.installEvt) { msg = 'Installe Flair sur ton écran d’accueil pour l’ouvrir comme une app.'; btn = '<button class="btn btn-p btn-s" type="button" data-act="install">Installer</button>'; }
-    else if (isIos()) msg = 'Installer Flair : dans Safari, touche Partager puis « Sur l’écran d’accueil ».';
-    else msg = 'Installer Flair : menu ⋮ puis « Installer l’application ».';
-    return '<div class="banner info" role="region" aria-label="Installer Flair" style="align-items:center"><span class="grow" style="min-width:0">' + esc(msg) + '</span>' + btn + '<button type="button" data-act="noinstall" aria-label="Fermer">✕</button></div>';
-  }
-  function doInstall() {
-    var ev = S.installEvt; if (!ev) return;
-    S.installEvt = null;
-    try { ev.prompt(); Promise.resolve(ev.userChoice).then(function (c) { if (c && c.outcome === 'accepted') S.installOff = true; render(); }, function () { render(); }); } catch (e) { }
-    render();
-  }
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.installEvt = e; if (cp().etat === 'connecte') render(); });
-  window.addEventListener('appinstalled', function () { ev('installation'); S.installOff = true; S.installEvt = null; render(); });
   /* ---------- tableau de bord administrateur ---------- */
   function checkAdmin() {
     var uid = cp().userId; if (!uid || S.adminFor === uid) return;
@@ -983,18 +979,16 @@
     return h + '</section>';
   }
   function coupleSection() {
-    var pr = ds().profil || {}, pt = partner(), code = pr.code_partage || '';
-    var h = '<section class="sec" aria-labelledby="cpl-h"><div class="sec-h"><h2 id="cpl-h">Couple</h2><p>Liez vos comptes pour une rangée « À regarder ensemble ».</p></div><div class="panel" style="display:grid;gap:16px">';
-    h += '<div><p class="lbl" style="margin-top:0">Ton code de partage</p><div class="cp2"><span class="code" id="my-code" aria-label="Ton code de partage">' + esc(code || '…') + '</span><button class="btn btn-s" type="button" data-act="copycode"' + (code ? '' : ' disabled') + '>Copier</button></div></div>';
+    var pt = partner(), h = '<section class="sec" aria-labelledby="cpl-h"><div class="sec-h"><h2 id="cpl-h">Couple</h2></div><div class="panel" style="display:grid;gap:12px">';
     if (pt) h += '<div><p style="margin:0 0 8px"><b>Lié à ' + esc(pt.prenom) + '</b></p><button class="btn" type="button" data-act="unlink"' + (S.pBusy ? ' disabled' : '') + '>Délier</button></div>';
-    else h += '<form data-form="link" class="row-form"><div class="field"><label for="p-code">Code de ton ou ta partenaire</label><input type="text" id="p-code" data-bind="pCode" value="' + esc(S.pCode) + '" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><button class="btn btn-p" type="submit"' + (S.pBusy ? ' disabled' : '') + '>Lier nos comptes</button></form>';
+    else h += '<p style="margin:0">Pour regarder à deux, invite quelqu’un depuis <a href="#ensemble">Ensemble</a>.</p>';
     return h + '</div></section>';
   }
   function doLink() {
     var code = (S.pCode || '').trim().toUpperCase(); if (!code || !D || S.pBusy) return;
-    S.pBusy = true; render();
-    Promise.resolve().then(function () { return D.lier(code); }).then(function (n) { S.pBusy = false; S.pCode = ''; ev('partenaire_lie'); toast('Comptes liés' + (typeof n === 'string' && n ? ' avec ' + n : '')); onChange(); },
-      function () { S.pBusy = false; toast('Code inconnu : vérifie-le avec ton ou ta partenaire.', true); render(); });
+    S.pBusy = true; S.pErr = null; render();
+    Promise.resolve().then(function () { return D.lier(code); }).then(function (n) { S.pBusy = false; S.pCode = ''; ev('partenaire_lie'); toast('Comptes liés' + (typeof n === 'string' && n ? ' avec ' + n : '') + '.'); onChange(); },
+      function (e) { S.pBusy = false; S.pErr = e && e.code === 'reseau' ? 'Pas de connexion. Réessaie dans un instant.' : 'Ce code ne marche pas. Vérifie-le.'; render(); });
   }
   function doUnlink() {
     if (!D || S.pBusy) return;
@@ -1007,9 +1001,9 @@
     var fb = function () {
       var ta = document.createElement('textarea'); ta.value = code; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
       document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
-      document.body.removeChild(ta); toast(ok ? 'Code copié' : 'Copie impossible : note le code affiché.', !ok);
+      document.body.removeChild(ta); toast(ok ? 'Code copié.' : 'Copie impossible. Note le code affiché.', !ok);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { toast('Code copié'); }, fb); else fb();
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { toast('Code copié.'); }, fb); else fb();
   }
   function doLogout() {
     if (!D) return;
@@ -1025,7 +1019,7 @@
   }
   function indexOf(list) { var m = {}; list.forEach(function (t) { keysOf(t).forEach(function (k) { if (!m[k]) m[k] = t; }); }); return m; }
   function lookup(idx, t) { var ks = keysOf(t); for (var i = 0; i < ks.length; i++) if (idx[ks[i]]) return idx[ks[i]]; return null; }
-  var CLOSED = ['vu', 'abandon', 'refuse', 'passe'];
+  var CLOSED = ['vu', 'abandon', 'refuse', 'passe', 'deja_vu'];
   function isOpen(t) { return t && (t.statut === 'candidat' || t.statut === 'a_voir'); }
   function partnerTitles() { var p = partner(); return p && Array.isArray(p.titles) ? p.titles.filter(function (t) { return t && t.statut !== 'retire'; }) : []; }
   var EPOQUES = [[2015, 'Depuis 2015'], [2010, 'Depuis 2010'], [2000, 'Depuis 2000'], [0, 'Toutes les époques']];
@@ -1052,7 +1046,7 @@
   function partnerLines(t) {
     var pt = partner(); if (!pt || !S.pm) return '';
     var pp = lookup(indexOf(partnerTitles()), t), q = E.predict(S.pm, pp || t), h = '';
-    h += '<p>Pour ' + esc(pt.prenom) + ' : note prévue ' + fr1(q.m) + ', ' + pct(q.pLike) + ' d’aimer.</p>';
+    h += '<p>Pour ' + esc(pt.prenom) + ' : note prévue ' + fr1(q.m) + ' sur 10.</p>';
     if (pp && E.isRated(pp)) { var g = E.target(pp); if (g) h += '<p class="good"><b>' + esc(pt.prenom) + ' l’a noté : ' + esc(E.classLabel(g.y)) + '</b></p>'; }
     return h;
   }
@@ -1061,17 +1055,26 @@
   function detail(t) {
     var p = P(t), rated = E.isRated(t), own = ownNote(t), id = esc(t.id), h = '';
     var dur = t.type === 'serie' ? [t.saisons ? t.saisons + ' saison' + (t.saisons > 1 ? 's' : '') : '', t.episodes ? t.episodes + ' épisodes' : '', t.duree ? t.duree + ' min' : ''].filter(Boolean).join(' · ') : (t.duree ? t.duree + ' min' : '');
-    h += '<div class="det"><div class="det-p">' + poster(t) + '</div><div>';
+    h += '<div class="det">' + (t.tmdb && t.tmdb.id && !demoOn() ? '<div data-ilot="ba" data-media="' + (t.tmdb.media === 'tv' ? 'tv' : 'movie') + '" data-tmdb="' + (+t.tmdb.id) + '" data-titre="' + esc(t.titre) + '" data-langue-originale="' + esc(t.langueOriginale || t.langue_originale || '') + '"></div>' : '') + '<div class="det-p">' + poster(t) + '</div><div>';
     h += '<h2 class="dt" id="sheet-title">' + esc(t.titre) + '</h2><div class="meta">' + meta(t) + (dur ? ' · ' + esc(dur) : '') + (t.original && t.original !== t.titre ? '<br>Titre original : ' + esc(t.original) : '') + '</div>';
     if (t.genres && t.genres.length) h += '<div class="chips" style="gap:6px;margin-bottom:8px">' + t.genres.map(function (g) { return '<span class="pill">' + esc(g) + '</span>'; }).join('') + '</div>';
+    var raison = E.explain(p, t) || ''; if (raison.length > 70) raison = raison.slice(0, 69).replace(/\s+\S*$/, '') + '…';
+    if (rated) {
+      h += '<div class="verdict">' + ring(fr1(own), own / 10, 'lg own', 'Ta note ' + fr1(own) + ' sur 10') + '<div><div class="vt">' + (t.statut === 'abandon' ? 'Abandonné' : 'Ta note : ' + esc(E.classLabel(own))) + '</div><div class="vs">' + (t.prev ? 'Flair prévoyait ' + fr1(t.prev.m) + ' avant que tu voies le titre.' : 'Prévision actuelle de Flair : ' + fr1(p.m) + '.') + '</div></div></div>';
+    } else if (t.statut !== 'deja_vu') {
+      h += '<div class="verdict2"><p class="vphrase">Tu lui mettrais <b>' + fr1(p.m) + '</b> sur 10' + (p.sure && inAbos(t) ? sureBtn(t, 'fiche') : '') + '</p>' + (raison ? '<p class="muted vraison">' + esc(raison) + '</p>' : '') + '</div>';
+    }
+    var lien = safeUrl(t.lien), pl = (t.plateformes && t.plateformes.length) ? t.plateformes : [];
+    h += '<div class="blk plats"><h3>Où le voir</h3>' + (pl.length ? pl.map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join('') : '<p class="muted small">Pas sur tes plateformes pour l’instant.</p>') +
+      (t.plateforme_origine ? '<p class="small">Production originale : <b>' + esc(t.plateforme_origine) + '</b></p>' : '') +
+      (lien ? '<div style="margin-top:6px"><a class="btn btn-s" href="' + esc(lien) + '" target="_blank" rel="noopener">Où regarder</a></div><p class="muted small" style="margin-top:6px">Disponibilités : JustWatch</p>' : '') + '</div>';
+    if (!demoOn()) {
+      var envie = t.statut === 'a_voir', dv = t.statut === 'deja_vu';
+      h += '<div class="fbar"><button class="btn btn-p" type="button" data-act="status" data-id="' + id + '" data-v="a_voir" aria-pressed="' + envie + '">' + (envie ? 'Dans ta liste' : 'Envie de le voir') + '</button><button class="btn' + (dv ? ' on' : '') + '" type="button" data-act="dejavu" data-id="' + id + '" aria-pressed="' + dv + '">' + (dv ? '✓ ' : EYE_I) + 'Déjà vu</button></div>';
+      if (dv && S.dvRow === t.id) h += '<div class="dvrow"><span>Et tu l’as…</span><div class="acts4" role="group" aria-label="Ta note">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div></div>';
+    }
     if (t.resume) h += '<p>' + esc(t.resume) + '</p>';
     if (t.pitch) h += '<p class="muted"><b style="color:var(--tx)">Pourquoi pour toi : </b>' + esc(t.pitch) + '</p>';
-    var verdict = p.sure ? (p.pLove >= 0.5 ? 'Sûr à 95 % : tu vas aimer, sans doute adorer' : 'Sûr à 95 % : tu vas aimer') : p.sureNo ? 'Sûr à 95 % : pas pour toi' : p.pLove >= 0.5 ? "Tu devrais l'adorer (pari)" : p.m >= E.LIKE ? 'Plutôt pour toi, sans certitude' : 'Probablement pas pour toi';
-    if (rated) {
-      h += '<div class="verdict">' + ring(fr1(own), own / 10, 'lg own', 'Ta note ' + fr1(own) + ' sur 10') + '<div><div class="vt">' + (t.statut === 'abandon' ? 'Abandonné' : 'Ta note : ' + esc(E.classLabel(own))) + '</div><div class="vs">' + (t.prev ? 'Le modèle prévoyait ' + fr1(t.prev.m) + ' avant que tu voies le titre.' : 'Prévision actuelle du modèle : ' + fr1(p.m) + '.') + '</div></div></div>';
-    } else {
-      h += '<div class="verdict">' + predRing(p, 'lg') + '<div><div class="vt' + (p.pLove >= 0.5 ? ' good' : '') + '">' + esc(verdict) + '</div><div class="vs">Note prévue ' + fr1(p.m) + ' sur 10 · ' + pct(p.pLove) + ' de chances d’adorer · ' + pct(p.pLike) + ' d’aimer' + (p.hors && p.hors.length ? ' · hors de ton terrain : ' + esc(p.hors.join(' ; ').toLowerCase()) : '') + (p.cap ? ' · plafond 8 (enquête réaliste)' : '') + '</div></div></div>';
-    }
     h += partnerLines(t) + '<p>' + esc(E.explain(p, t)) + '</p>';
     if (p.contrib.length) {
       var mx = 0.5; p.contrib.forEach(function (c) { mx = Math.max(mx, Math.abs(c.v)); });
@@ -1079,10 +1082,6 @@
     }
     if (p.near && p.near.length) h += '<div class="blk"><h3>Proche de</h3><ul class="near">' + p.near.map(function (n) { return '<li><span>' + esc(n.titre) + '</span><span class="muted">tu as mis ' + fr1(n.y) + '</span></li>'; }).join('') + '</ul></div>';
     if (p.flags && p.flags.length) h += '<div class="blk"><h3>Risques</h3>' + p.flags.map(function (f) { return '<span class="flag">' + esc(f.txt) + '</span>'; }).join('') + '</div>';
-    var lien = safeUrl(t.lien), pl = (t.plateformes && t.plateformes.length) ? t.plateformes : [];
-    h += '<div class="blk plats"><h3>Où regarder</h3>' + (pl.length ? pl.map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join('') : '<p class="muted small">Aucune plateforme en abonnement connue en France.</p>') +
-      (t.plateforme_origine ? '<p class="small">Production originale : <b>' + esc(t.plateforme_origine) + '</b></p>' : '') +
-      (lien ? '<div style="margin-top:6px"><a class="btn btn-s" href="' + esc(lien) + '" target="_blank" rel="noopener">Où regarder</a></div><p class="muted small" style="margin-top:6px">Disponibilités : JustWatch</p>' : '') + '</div>';
     if (t.vote > 0) h += '<p class="muted small">Note publique TMDB ' + fr1(t.vote) + (t.votes ? ' (' + String(Math.round(t.votes)).replace(/\B(?=(\d{3})+$)/g, '\u202f') + ' votes)' : '') + ', affichée pour info : Flair ne s’en sert pas pour classer.</p>';
     if (t.kw && t.kw.length) h += '<div class="blk"><h3>Mots-clés TMDB</h3><div class="chips" style="gap:6px">' + t.kw.slice(0, 8).map(function (k) { return '<span class="pill">' + esc(k) + '</span>'; }).join('') + '</div></div>';
     /* actions */
@@ -1090,7 +1089,7 @@
     var vu = t.statut === 'vu';
     h += '<div class="blk"><h3>Ma note</h3><div class="acts4" role="group" aria-label="Classe">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '" aria-pressed="' + (vu && t.etoiles === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<div class="lbl">Note fine sur 10</div><div class="notes" role="group" aria-label="Note fine">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button class="cls" type="button" data-act="note" data-id="' + id + '" data-v="' + n + '" aria-pressed="' + (vu && t.note === n) + '">' + n + '</button>'; }).join('') + '</div>' +
-      '<div class="acts3">' + [['a_voir', 'À voir'], ['refuse', 'Pas pour moi'], ['abandon', 'Abandonné']].map(function (s) { return '<button class="chip" type="button" data-act="status" data-id="' + id + '" data-v="' + s[0] + '" aria-pressed="' + (t.statut === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
+      '<div class="acts3">' + [['refuse', 'Pas pour moi'], ['abandon', 'Abandonné']].map(function (s) { return '<button class="chip" type="button" data-act="status" data-id="' + id + '" data-v="' + s[0] + '" aria-pressed="' + (t.statut === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
     if (t.statut === 'vu' || t.statut === 'abandon' || t.statut === 'refuse') {
       h += '<div class="lbl">Qu’est-ce qui a joué ? (corrige l’ADN du titre)</div><div class="chips" role="group" aria-label="Raisons">' + E.REASONS.map(function (r) { return '<button class="chip" type="button" data-act="reason" data-id="' + id + '" data-v="' + esc(r) + '" aria-pressed="' + ((t.raisons || []).indexOf(r) >= 0) + '">' + esc(r) + '</button>'; }).join('') + '</div>';
     }
@@ -1103,8 +1102,12 @@
     var t = find(S.sheetId);
     if (!t) { closeSheet(); return; }
     var top = $sheet.scrollTop;
+    var oldBa = S.baId === t.id ? $sbody.querySelector('[data-ilot="ba"]') : null; // la bande-annonce en lecture survit aux re-rendus
     $sbody.innerHTML = detail(t);
+    if (oldBa) { var nb = $sbody.querySelector('[data-ilot="ba"]'); if (nb && nb.parentNode) nb.parentNode.replaceChild(oldBa, nb); }
+    S.baId = t.id;
     $sheet.scrollTop = top;
+    monterIlots();
   }
   function openSheet(id) {
     if (!find(id)) return;
@@ -1114,12 +1117,13 @@
   }
   function closeSheet() {
     if (!S.sheetId && $root.hidden) return;
-    S.sheetId = null; $root.hidden = true; document.body.classList.remove('lock');
+    S.sheetId = null; S.baId = null; S.dvRow = null; $root.hidden = true; document.body.classList.remove('lock');
     var f = S.prevFocus; S.prevFocus = null;
     if (f && f.focus && document.contains(f)) f.focus();
   }
 
   /* ---------- rendu ---------- */
+  function monterIlots() { try { if (window.Flair && window.Flair.ilots && window.Flair.ilots.monter) { window.Flair.ilots.monter($view); window.Flair.ilots.monter($sbody); } } catch (e) { if (window.console) console.error(e); } }
   function focusKey(el) {
     if (!el || !el.getAttribute || el === document.body) return null;
     var inSheet = $sheet.contains(el), a = el.getAttribute('data-act'), sel = null;
@@ -1139,7 +1143,7 @@
       if (gate != null) { $view.innerHTML = gate; if (!$root.hidden && !(demoOn() && S.dScreen === 'demo')) closeSheet(); return afterRender(fk, sy, rails); }
       checkAdmin(); visite();
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
-      else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
+      else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, ensemble: viewEnsemble, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
       if (D && ds().error === 'sauvegarde') html = banner('Une modification n’a pas pu être enregistrée. Vérifie ta connexion.', 'sauvegarde') + html;
       if (!D) html = '<div class="banner" role="alert"><span>La couche de données est introuvable : Flair affiche seulement la base de départ, sans enregistrement.</span></div>' + html;
       $view.innerHTML = html;
@@ -1159,6 +1163,7 @@
     }
     if (S.focusAvis && S.route === 'profil') { S.focusAvis = false; var av = document.getElementById('avis'); if (av) av.scrollIntoView(); }
     updateTick();
+    monterIlots();
     if (S.route === 'admin') initCharts();
   }
   function updateTick() {
@@ -1170,7 +1175,7 @@
     if (r === 'admin' && S.adminChecked === cp().userId && !S.isAdmin) { r = 'pour-toi'; if (location.hash !== '#pour-toi') location.hash = '#pour-toi'; }
     if (r === 'admin' && S.isAdmin && (!S.adm) && cp().etat === 'connecte') setTimeout(function () { if (S.route === 'admin' && !S.adm) loadAdmin(); }, 0);
     var changed = r !== S.route; S.route = r;
-    Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs a, .loupe'), function (a) { if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = 'Flair';
     if (changed) window.scrollTo(0, 0);
   }
@@ -1203,6 +1208,43 @@
     try { p = byId(t.id) ? D.patchTitle(t.id, patch) : D.saveTitle(Object.assign({}, t, { ajoute: Date.now() }, patch)); } catch (e) { p = Promise.reject(e); }
     return Promise.resolve(p).catch(function () { toast('Enregistrement impossible pour le moment.', true); });
   }
+  /* Copie de l'état d'un titre avant une action : rendue telle quelle à annuler(). */
+  function avantDe(t) { try { return JSON.parse(JSON.stringify(t)); } catch (e) { return Object.assign({}, t); } }
+  function ouvrirFiche(id, o) {
+    if (find(id)) { ev('fiche_ouverte', { origine: o }); S.ficheOrig = o; }
+    openSheet(id);
+  }
+  function marquerTitre(t, statut, o) {
+    var avant = avantDe(t);
+    if (statut === 'deja_vu') ev('deja_vu', { origine: o });
+    else if (statut === 'a_voir' && t.statut !== 'a_voir') ev('envie', { origine: o });
+    return persist(t, { statut: statut, aNoter: false }).then(function () { return avant; });
+  }
+  function annulerTitre(t, avant) {
+    avant = avant || {};
+    return persist(t, { statut: avant.statut || 'candidat', etoiles: avant.etoiles == null ? null : avant.etoiles, note: avant.note == null ? null : avant.note, aNoter: !!avant.aNoter, prev: avant.prev || null, origine: avant.origine || null, raisons: avant.raisons || [] });
+  }
+  /* Toast avec actions (Annuler, Le noter ?) : 5 secondes. */
+  function toastAct(msg, acts, ms) {
+    var d = document.createElement('div'); d.className = 'toast toast-act';
+    var sp = document.createElement('span'); sp.textContent = msg; d.appendChild(sp);
+    var off = function () { if (d.parentNode) d.parentNode.removeChild(d); };
+    acts.forEach(function (a) { var b = document.createElement('button'); b.type = 'button'; b.textContent = a[0]; b.addEventListener('click', function () { a[1](d, off); }); d.appendChild(b); });
+    $toasts.appendChild(d); setTimeout(off, ms || 5000);
+    return d;
+  }
+  function dejaVu(t, o, inSheet) {
+    var id = t.id, p = marquerTitre(t, 'deja_vu', o);
+    var court = t.titre && t.titre.length <= 24 ? 'Déjà vu : ' + t.titre + '.' : 'Déjà vu.';
+    var msg = inSheet ? 'Déjà vu. Il ne reviendra plus.' : court;
+    var acts = [['Annuler', function (d, off) { off(); p.then(function (avant) { annulerTitre(find(id) || t, avant); }); }]];
+    if (!inSheet) acts.push(['Le noter ?', function (d, off) {
+      off(); var r = toastAct('Et tu l’as…', [4, 3, 2, 1].map(function (n) { return [{ 4: 'Adoré', 3: 'Bien', 2: 'Bof', 1: 'Rejeté' }[n], function (d2, off2) { off2(); rate(find(id) || t, { statut: 'vu', etoiles: n, note: null }, o); }]; }), 5000);
+    }]);
+    toastAct(msg, acts, 5000);
+    if (inSheet) { S.dvRow = id; setTimeout(function () { if (S.dvRow === id) { S.dvRow = null; renderSheet(); } }, 10000); }
+    return p;
+  }
   function rate(t, patch, el) {
     var extra = { aNoter: false }, prev = t.prev, fige = !!prev, queue = !!t.aNoter;
     if (!E.isRated(t) && !t.prev && S.model) { extra.prev = E.snapshot(E.predict(S.model, t)); prev = extra.prev; fige = true; }
@@ -1215,7 +1257,16 @@
   function act(a, el) {
     var id = el.getAttribute('data-id'), v = el.getAttribute('data-v'), t = id ? find(id) : null;
     switch (a) {
-      case 'open': if (find(id)) { var oo = origine(el); ev('fiche_ouverte', { origine: oo }); S.ficheOrig = oo; } openSheet(id); break;
+      case 'open': ouvrirFiche(id, origine(el)); break;
+      case 'dejavu':
+        if (!t) break;
+        if (t.statut === 'deja_vu') { persist(t, { statut: 'candidat', aNoter: false }); S.dvRow = null; toast('Retiré de tes Déjà vus.'); }
+        else dejaVu(t, origine(el), $sheet.contains(el));
+        break;
+      case 'retirer': if (t) { persist(t, { statut: 'candidat', aNoter: false }); toast('Retiré de tes Déjà vus.'); } break;
+      case 'sure': if (window.Flair && Flair.ilots && Flair.ilots.ouvrirValeurSure) Flair.ilots.ouvrirValeurSure(id, el.getAttribute('data-ecran') || 'pour_toi'); break;
+      case 'invite': doInvite(); break;
+      case 'copymsg': copyMsg(); break;
       case 'close': closeSheet(); break;
       case 'type': S.type = v; render(); break;
       case 'mine': S.mine = !S.mine; render(); break;
@@ -1248,9 +1299,7 @@
       case 'dvoir': { var dv = demoLoad(), di = dv.aVoir.indexOf(id); if (di >= 0) dv.aVoir.splice(di, 1); else dv.aVoir.push(id); demoSave(); renderSheet(); dSync(false); break; }
       case 'dsignup': case 'dlogin': dToAuth(); break;
       case 'dback': S.dScreen = 'demo'; S.aErr = null; render(); window.scrollTo(0, 0); break;
-      case 'noaffine': try { localStorage.setItem('flair:demo:affine:ferme', '1'); } catch (e) { } S.affineOff = true; render(); break;
-      case 'install': doInstall(); break;
-      case 'noinstall': try { localStorage.setItem('flair:install:ferme', '1'); } catch (e) { } S.installOff = true; render(); break;
+      case 'affine': break;
       case 'freco': S.fReco = S.fReco === +v ? null : +v; render(); break;
       case 'fnote': S.fNote = +v; S.fErr = null; render(); break;
       case 'admload': S.adm = null; loadAdmin(); break;
@@ -1321,14 +1370,14 @@
   }
   function tmdbSearch() {
     var q = S.searched; if (!q) return;
-    claudeCall('search', 'search', function () { return D.claude.search(q); }, function (list) { S.tmdbRes = list || []; S.tmdbQ = q; });
+    claudeCall('search', 'search', function () { return D.claude.search(q); }, function (list) { S.tmdbRes = (list || []).filter(function (r) { var k = null; try { k = D && D.findKnown && D.findKnown(r); } catch (e) { } return notDV(k); }); S.tmdbQ = q; });
   }
   function search() {
     var q = (S.q || '').trim(); if (!q) return;
     S.searched = q; S.found = null; S.foundErr = null; S.err.identify = null; S.err.search = null; S.tmdbRes = null;
     var res = [];
     try { res = D ? D.searchLocal(q) : titles().filter(function (t) { return E.norm(t.titre + ' ' + (t.original || '')).indexOf(E.norm(q)) >= 0; }).slice(0, 20); } catch (e) { }
-    S.local = res || []; render();
+    S.local = (res || []).filter(notDV); render();
   }
   function doExport() {
     if (!D) return;
@@ -1396,6 +1445,51 @@
   });
   window.addEventListener('hashchange', function () { route(); closeSheet(); render(); });
   setInterval(updateTick, 1000);
+
+  /* ---------- contrat avec les îlots : window.Flair.actions (docs/lot1-plan.md, section 7) ---------- */
+  function posterOf(t) { return { id: t.id, titre: t.titre, annee: t.annee, type: t.type, poster: safeUrl(t.poster) || null }; }
+  F.actions = {
+    /* Les n prochains titres à noter : ni Déjà vu, ni vus, ni refusés, ni passés (seuls les candidats), selon l'époque choisie. */
+    fileNoter: function (n) {
+      n = n || 10;
+      if (!E || !S.model) return Promise.resolve([]);
+      function calc() {
+        var all = titles(), ep = settings().epoque, seen = {}, list = [];
+        var first = all.filter(function (t) { return t.statut === 'candidat' && t.aNoter && E.epoqueOk(t, ep); });
+        first.concat(E.queue(S.model, all, Math.max(n, 12), ep)).forEach(function (t) { if (!seen[t.id] && list.length < n && t.statut === 'candidat') { seen[t.id] = 1; list.push(t); } });
+        return list;
+      }
+      var list = calc();
+      // Pas assez de titres (nouveau compte) : on remplit la file avant de lancer la série, pour qu'elle compte bien n titres.
+      if (list.length >= n || !D || !D.claude || busy()) return Promise.resolve(list.map(posterOf));
+      S.busy = { kind: 'toRate', since: Date.now() };
+      return Promise.resolve().then(function () { return D.claude.toRate(Math.max(12, n + 4)); })
+        .catch(function () { /* hors ligne : on garde ce qu'on a */ })
+        .then(function () { S.busy = null; return calc().map(posterOf); });
+    },
+    noter: function (id, etoiles, orig) {
+      var t = find(id); if (!t) return Promise.resolve(undefined);
+      var avant = avantDe(t);
+      return Promise.resolve(rate(t, { statut: 'vu', etoiles: +etoiles, note: null }, orig || 'noter')).then(function () { return avant; });
+    },
+    marquer: function (id, statut, orig) {
+      var t = find(id); if (!t || ['deja_vu', 'passe', 'a_voir'].indexOf(statut) < 0) return Promise.resolve(undefined);
+      return marquerTitre(t, statut, orig || 'noter');
+    },
+    annuler: function (id, avant) { var t = find(id); return t ? annulerTitre(t, avant) : Promise.resolve(); },
+    resume: function () {
+      try { refreshModel(); } catch (e) { }
+      var ws = S.model ? E.weights(S.model).slice().sort(function (a, b) { return Math.abs(b.mean) - Math.abs(a.mean); }).slice(0, 3) : [];
+      return { notes: S.ev ? S.ev.n : 0, fiabilite: S.ev && S.ev.n >= 10 && typeof S.ev.acc === 'number' ? S.ev.acc : null, traits: ws.map(function (w) { return { libelle: w.label, poids: w.mean }; }) };
+    },
+    valeurSurePerso: function () {
+      var n = 0, ok = 0;
+      titles().forEach(function (t) { if (t.prev && t.prev.sure && E.isRated(t)) { var g = E.target(t); if (g) { n++; if (g.y >= E.LIKE) ok++; } } });
+      return { v: n ? ok / n : null, n: n };
+    },
+    ouvrir: function (id) { ouvrirFiche(id, ORIG[S.route] || 'pour_toi'); },
+    rendre: function () { render(); }
+  };
 
   /* ---------- démarrage ---------- */
   function start() {

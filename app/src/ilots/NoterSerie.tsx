@@ -141,6 +141,11 @@ function Accueil() {
           )}
         </div>
       )}
+      {file === null && (
+        <p class="nt-aide" aria-live="polite">
+          Je prépare tes titres…
+        </p>
+      )}
       {file !== null && file.length === 0 && (
         <p class="nt-vide">Tu as tout noté pour l'instant. Reviens bientôt.</p>
       )}

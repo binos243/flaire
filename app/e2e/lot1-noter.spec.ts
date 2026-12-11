@@ -1,28 +1,17 @@
 // Parcours Noter (lot 1) : un compte @example.com note 10 titres sans quitter l'écran, voit la récompense,
 // et la série survit à un re-rendu de l'ancien code. Nécessite window.Flair.actions et l'emplacement data-ilot="noter"
-// (M3). Le compte créé est un compte de test : à supprimer ensuite (titres, profil, puis auth.users).
+// (M3). Le compte de test est créé par l'interface puis supprimé par Profil à la fin.
 import { expect, test } from '@playwright/test';
+import { creerCompte, motDePasseTest, supprimerCompte } from './compte';
 
 const MOTS = ['Adoré', 'Bien', 'Bof', 'Rejeté'];
 
 test("10 titres notés sans quitter l'écran, récompense, survie au re-rendu", async ({ page }) => {
+  test.setTimeout(240000);
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.goto('/');
-  const email = `flair-e2e-${Date.now()}@example.com`;
-  const ok = await page.evaluate(async (e) => {
-    const F = (
-      window as unknown as { Flair?: { cloud?: { inscrire?: (o: object) => Promise<unknown> } } }
-    ).Flair;
-    if (!F?.cloud?.inscrire) return 'cloud absent';
-    try {
-      await F.cloud.inscrire({ email: e, password: 'Test-e2e-12345', prenom: 'Test' });
-      return 'ok';
-    } catch (err) {
-      return `échec ${(err as { code?: string }).code ?? ''}`;
-    }
-  }, email);
-  expect(ok).toBe('ok');
+  const email = `noter.${Date.now()}@example.com`;
+  await creerCompte(page, email, motDePasseTest());
   await page.goto('/#noter');
   await page.reload();
   await page.goto('/#noter');
@@ -36,7 +25,9 @@ test("10 titres notés sans quitter l'écran, récompense, survie au re-rendu", 
 
   // Accueil : compteur et bouton fixe au-dessus de la barre d'onglets, sans défiler.
   const bouton = page.getByRole('button', { name: /^Noter \d+ titres? de plus$/ });
-  await expect(bouton).toBeVisible();
+  // Nouveau compte : la file se remplit d'abord (« Je prépare tes titres… »).
+  await expect(bouton).toBeVisible({ timeout: 90000 });
+  await expect(bouton).toHaveText('Noter 10 titres de plus');
   await bouton.click();
 
   const url = page.url();
@@ -64,5 +55,6 @@ test("10 titres notés sans quitter l'écran, récompense, survie au re-rendu", 
   await expect(page.getByRole('button', { name: 'Voir mes recommandations' })).toBeVisible();
   expect(page.url()).toBe(url);
   await page.screenshot({ path: 'e2e/captures/lot1-noter-recompense.png' });
+  await supprimerCompte(page);
   expect(erreurs).toEqual([]);
 });

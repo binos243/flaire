@@ -1,12 +1,91 @@
-.bvs-fond{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:flex-end}
-.bvs-feuille{position:relative;width:100%;max-width:520px;margin:0 auto;background:var(--s1,#18181d);border-top:1px solid var(--line,rgba(255,255,255,.09));border-radius:22px 22px 0 0;padding:10px 16px 28px;box-shadow:0 -12px 40px rgba(0,0,0,.5);color:var(--tx,#f3f3f5)}
-.bvs-prise{width:40px;height:4px;border-radius:2px;background:var(--s3,#2c2c34);margin:0 auto 10px}
-.bvs-x{position:absolute;top:12px;right:8px;width:44px;height:44px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:inherit;cursor:pointer}
-.bvs-x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.bvs-feuille h3{font:700 20px/1.25 var(--ui,system-ui,sans-serif);margin:6px 44px 8px 0}
-.bvs-phrase{font-size:16px;line-height:1.45;margin:0 0 8px;min-height:1.45em}
-.bvs-phrase b{color:var(--ok,#4cd68a)}
-.bvs-base{font-size:13px;color:var(--mu,#a1a1aa);margin:0 0 20px}
-.bvs-ok{display:flex;align-items:center;justify-content:center;min-height:52px;width:100%;border-radius:999px;border:1px solid var(--ac,#ff4f5e);background:var(--ac,#ff4f5e);color:var(--ac-d,#17080a);font:700 16px var(--ui,system-ui,sans-serif);cursor:pointer}
-.bvs-voile{position:absolute;inset:0;border:0;background:none;padding:0}
-.bvs-feuille{position:relative;z-index:1}
+.bvs-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: flex-end;
+}
+.bvs-feuille {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  background: var(--s1, #18181d);
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.09));
+  border-radius: 22px 22px 0 0;
+  padding: 10px 16px 28px;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+  color: var(--tx, #f3f3f5);
+}
+.bvs-prise {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--s3, #2c2c34);
+  margin: 0 auto 10px;
+}
+.bvs-x {
+  position: absolute;
+  top: 12px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+}
+.bvs-x svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.bvs-feuille h3 {
+  font: 700 20px / 1.25 var(--ui, system-ui, sans-serif);
+  margin: 6px 44px 8px 0;
+}
+.bvs-phrase {
+  font-size: 16px;
+  line-height: 1.45;
+  margin: 0 0 8px;
+  min-height: 1.45em;
+}
+.bvs-phrase b {
+  color: var(--ok, #4cd68a);
+}
+.bvs-base {
+  font-size: 13px;
+  color: var(--mu, #a1a1aa);
+  margin: 0 0 20px;
+}
+.bvs-ok {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--ac, #ff4f5e);
+  background: var(--ac, #ff4f5e);
+  color: var(--ac-d, #17080a);
+  font: 700 16px var(--ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.bvs-voile {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.bvs-feuille {
+  position: relative;
+  z-index: 1;
+}

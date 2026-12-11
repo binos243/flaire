@@ -28,7 +28,7 @@ export interface Resume {
 export type Avant = unknown;
 
 export interface FlairActions {
-  fileNoter(n: number): Titre[] | Promise<Titre[]>;
+  fileNoter(n: number): Promise<Titre[]>;
   noter(id: string, etoiles: Etoiles, origine: string): Promise<Avant | undefined>;
   marquer(id: string, statut: Statut, origine: string): Promise<Avant | undefined>;
   annuler(id: string, avant: Avant): Promise<unknown>;
