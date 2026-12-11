@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { rpc } from './api';
-import { dateCourte, dateHeure, type Indic, pct, valeur } from './format';
+import { dateCourte, dateHeure, type Indic, pct, surN, valeur, valeurFeu } from './format';
 import { Barres, Erreur, Indicateur, messageErreur, Vue } from './ui';
 
 type Serie = { semaine: string; v: number }[];
@@ -10,6 +10,8 @@ type Feu = {
   v: number | null;
   unite: string;
   seuil?: number | string | null;
+  seuil_texte?: string;
+  personnes?: number | null;
   etat: 'vert' | 'orange' | 'rouge' | 'gris';
   n: number;
   fiable: boolean;
@@ -110,11 +112,12 @@ export function Sante() {
                 <div class="txt">
                   <h3>{f.libelle}</h3>
                   <div class="mu">
-                    {ETAT_TXT[f.etat]} · sur {f.n} {f.unite}
+                    {ETAT_TXT[f.etat]} · {surN(f.n, f.unite, f.personnes)}
                   </div>
+                  {f.seuil_texte && <div class="mu">Objectif : {f.seuil_texte}</div>}
                   {!f.fiable && <span class="pastille">pas encore fiable</span>}
                 </div>
-                <div class="v">{valeur(f.v, 'nombre')}</div>
+                <div class="v">{valeurFeu(f.cle, f.v)}</div>
               </div>
             ))}
             <h2>Revenus</h2>

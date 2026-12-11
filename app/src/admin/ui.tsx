@@ -21,7 +21,7 @@ export function Indicateur({
       ) : (
         <>
           <div class="val">{valeur(ind.v, format)}</div>
-          <div class="sur">{surN(ind.n, ind.unite)}</div>
+          <div class="sur">{surN(ind.n, ind.unite, ind.personnes)}</div>
           {!ind.fiable && <span class="pastille">pas encore fiable</span>}
         </>
       )}
