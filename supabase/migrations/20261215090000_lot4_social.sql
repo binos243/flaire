@@ -50,6 +50,8 @@ begin
       return 'premier_100';
     end if;
   end if;
+  -- Tant que Flair+ n'est pas en vente (interrupteur éteint), rien à acheter : le social reste ouvert à tout compte vérifié.
+  if not coalesce((select r.valeur from public.reglages_app r where r.cle = 'flairplus_actif'), false) then return 'ouvert'; end if;
   return null;
 end $$;
 revoke all on function prive.social_raison(uuid) from public, anon, authenticated;

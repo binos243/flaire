@@ -8,6 +8,7 @@
 -- L'interrupteur offre_100_premiers ne change que dans la transaction. Aucune donnée existante n'est lue ni écrite
 -- (sauf le décompte de prive.premiers_100, complété par des remplisseurs annulés au rollback).
 begin;
+update public.reglages_app set valeur = true where cle = 'flairplus_actif'; -- annulé au rollback : simule Flair+ en vente
 create temp table res (nom text, attendu text, obtenu text) on commit drop;
 create temp table kv (k text primary key, v text) on commit drop;
 grant all on res, kv to authenticated, anon;
