@@ -552,6 +552,7 @@
     var h = '<h1 class="pt-h1">Pour toi</h1>';
     h += '<div data-ilot="bandeau-verif" data-ou="pourtoi"></div>';
     h += '<div data-ilot="rappel-essai"></div>';
+    h += '<div data-ilot="carte-import"></div>';
     h += '<div data-ilot="pourtoi"></div>';
     h += '<div data-ilot="lendemain"></div>';
     h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Flair ?</button></p>';
@@ -566,28 +567,30 @@
   /* ---------- Ensemble ---------- */
   function inviteMsg() {
     var code = (ds().profil || {}).code_partage || '', adr = location.origin + location.pathname;
-    return 'Viens voir ce qu’on aimerait regarder à deux sur Flair. Mon code : ' + code + '. Adresse : ' + adr;
+    return 'Viens voir ce qu’on aimerait regarder à deux sur Flair. Réponds à quelques questions : ' + adr + '#/i/' + code;
   }
-  function viewEnsemble() {
-    var pt = partner(), h = '<div data-ilot="bandeau-verif" data-ou="ensemble"></div>';
+  function viewEnsemble() { return '<div data-ilot="ensemble"></div>'; }
+  function coupleHtml() {
+    var pt = partner(), h = '';
     if (pt) {
       var st = settings(), items = togetherItems({ minYear: st.epoque });
-      h += '<h1>Toi et ' + esc(pt.prenom || 'ton ou ta partenaire') + '</h1>';
+      h += '<h2 class="cp-h">Toi et ' + esc(pt.prenom || 'ton ou ta partenaire') + '</h2>';
       if (items.length >= 5) h += '<section class="sec" aria-label="À regarder ensemble"><div class="sec-h"><h2>À regarder ensemble</h2><p>Le chiffre, c’est la note la plus basse des deux.</p></div>' + rail('ensemble', 'À regarder ensemble', items) + '</section>';
       else h += '<div class="panel emptyc"><p><b>Pas encore assez de titres en commun.</b></p><p class="muted">Plus vous notez, plus on trouve.</p><a class="btn btn-p" href="#noter">Noter 10 titres de plus</a></div>';
       return h;
     }
-    if (cp().anonyme === true) return h + '<h1>Ensemble</h1><section class="panel inv" data-ensemble="garde" aria-labelledby="inv-h"><h2 id="inv-h">Garde tes résultats pour te lier à ton ou ta partenaire</h2><p class="muted">Un compte gardé permet de vous retrouver tous les deux.</p><a class="btn btn-p btn-w" href="#profil" data-act="garder-resultats">Garder mes résultats</a></section>';
+    if (cp().anonyme === true) return h + '<section class="panel inv" data-ensemble="garde" aria-labelledby="inv-h"><h2 id="inv-h">Garde tes résultats pour te lier à ton ou ta partenaire</h2><p class="muted">Un compte gardé permet de vous retrouver tous les deux.</p><a class="btn btn-p btn-w" href="#profil" data-act="garder-resultats">Garder mes résultats</a></section>';
     var code = (ds().profil || {}).code_partage || '';
-    h += '<h1>Ensemble</h1><section class="panel inv" aria-labelledby="inv-h"><h2 id="inv-h">Regarder à deux</h2><p class="muted">Invite quelqu’un. Flair te montre les titres que vous aimerez tous les deux.</p><button class="btn btn-p btn-w" type="button" data-act="invite">Inviter</button>';
+    h += '<section class="panel inv" aria-labelledby="inv-h"><h2 id="inv-h">Regarder à deux</h2><p class="muted">Invite quelqu’un. Flair te montre les titres que vous aimerez tous les deux.</p><button class="btn btn-p btn-w" type="button" data-act="invite">Inviter</button>';
     if (S.invited) h += '<div class="invc"><span>Ton code : <b class="code" id="my-code">' + esc(code || '…') + '</b></span><button class="btn btn-s" type="button" data-act="copycode"' + (code ? '' : ' disabled') + '>Copier</button></div>' + (S.canShare ? '' : '<button class="btn btn-w" type="button" data-act="copymsg">Copier le message</button>');
     h += '<div class="sep"><span>ou</span></div><form data-form="link"><div class="field"><label for="p-code">J’ai un code</label><input type="text" id="p-code" data-bind="pCode" value="' + esc(S.pCode) + '" placeholder="Le code de ton ou ta partenaire" autocomplete="off" autocapitalize="characters" spellcheck="false"' + (S.pErr ? ' aria-describedby="p-err" aria-invalid="true"' : '') + '></div>' +
       (S.pErr ? '<p class="perr" id="p-err" role="alert">' + esc(S.pErr) + '</p>' : '') + '<button class="btn btn-w" type="submit"' + (S.pBusy ? ' disabled' : '') + '>Lier nos comptes</button></form></section>';
     return h;
   }
+  F.ensemble = { couple: coupleHtml };
   function doInvite() {
     var msg = inviteMsg();
-    S.invited = true; ev('invitation_envoyee', { origine: 'ensemble' });
+    S.invited = true; ev('invitation_partenaire_envoyee');
     if (navigator.share) { S.canShare = true; render(); try { Promise.resolve(navigator.share({ text: msg })).catch(function () { }); } catch (e) { } }
     else { S.canShare = false; render(); }
   }
@@ -686,6 +689,7 @@
       ln('catalogue', 'Tout le catalogue', '<label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Tout le catalogue m’est accessible</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label>') +
       ln('compte', 'Compte', accountSection() + coupleSection()) +
       ln('avis', 'Avis', avisSection()) +
+      '<div data-ilot="lignes-profil" style="display:contents"></div>' +
       '<button class="pf-ligne pf-ligne-act" type="button" data-act="revisite"><span class="pf-ligne-t">Revoir la visite</span>' + chev + '</button>' +
       ln('questionnaire', 'Refaire le questionnaire', '<p class="muted small">Refais le questionnaire de départ. Tes notes ne sont pas effacées.</p><button class="btn" type="button" data-act="redo">Refaire le questionnaire</button>') +
       ln('export', 'Exporter / Importer', '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
@@ -1076,7 +1080,7 @@
       (lien ? '<div style="margin-top:6px"><a class="btn btn-s" href="' + esc(lien) + '" target="_blank" rel="noopener">Où regarder</a></div><p class="muted small" style="margin-top:6px">Disponibilités : JustWatch</p>' : '') + '</div>';
     if (!demoOn()) {
       var envie = t.statut === 'a_voir', dv = t.statut === 'deja_vu';
-      h += '<div class="fbar"><button class="btn btn-p" type="button" data-act="status" data-id="' + id + '" data-v="a_voir" aria-pressed="' + envie + '">' + (envie ? 'Dans ta liste' : 'Envie de le voir') + '</button><button class="btn' + (dv ? ' on' : '') + '" type="button" data-act="dejavu" data-id="' + id + '" aria-pressed="' + dv + '">' + (dv ? '✓ ' : EYE_I) + 'Déjà vu</button></div>';
+      h += '<div class="fbar"><button class="btn btn-p" type="button" data-act="status" data-id="' + id + '" data-v="a_voir" aria-pressed="' + envie + '">' + (envie ? 'Dans ta liste' : 'Envie de le voir') + '</button><button class="btn' + (dv ? ' on' : '') + '" type="button" data-act="dejavu" data-id="' + id + '" aria-pressed="' + dv + '">' + (dv ? '✓ ' : EYE_I) + 'Déjà vu</button></div>' + titreSocialSlot(t);
       if (dv && S.dvRow === t.id) h += '<div class="dvrow"><span>Et tu l’as…</span><div class="acts4" role="group" aria-label="Ta note">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div></div>';
     }
     if (t.resume) h += '<p>' + esc(t.resume) + '</p>';
@@ -1102,6 +1106,10 @@
     if (t.statut !== 'candidat') h += '<div style="margin-top:12px"><button class="btn btn-s" type="button" data-act="status" data-id="' + id + '" data-v="candidat">Remettre dans les propositions</button></div>';
     h += '</div></div></div>';
     return h;
+  }
+  function titreSocialSlot(t) {
+    var tm = t.tmdb || {};
+    return '<div data-ilot="titre-social" data-id="' + esc(t.id) + '" data-titre="' + esc(t.titre) + '" data-annee="' + esc(t.annee || '') + '" data-type="' + esc(t.type || '') + '" data-poster="' + esc(safeUrl(t.poster) || '') + '" data-media="' + esc(tm.media || '') + '" data-tmdb="' + esc(tm.id || '') + '"></div>';
   }
   function renderSheet() {
     if (!S.sheetId) return;
@@ -1160,7 +1168,7 @@
       else html = ({ 'pour-toi': viewPourToi, flairplus: viewFlairplus, noter: viewNoter, ensemble: viewEnsemble, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
       if (D && ds().error === 'sauvegarde') html = banner('Une modification n’a pas pu être enregistrée. Vérifie ta connexion.', 'sauvegarde') + html;
       if (!D) html = '<div class="banner" role="alert"><span>La couche de données est introuvable : Flair affiche seulement la base de départ, sans enregistrement.</span></div>' + html;
-      var pt = S.route === 'pour-toi' && html.indexOf('data-ilot="pourtoi"') >= 0 && $view.querySelector('[data-ilot="pourtoi"][data-ilot-monte="1"]');
+      var pt = (S.route === 'pour-toi' && html.indexOf('data-ilot="pourtoi"') >= 0 && $view.querySelector('[data-ilot="pourtoi"][data-ilot-monte="1"]')) || (S.route === 'ensemble' && html.indexOf('data-ilot="ensemble"') >= 0 && $view.querySelector('[data-ilot="ensemble"][data-ilot-monte="1"]'));
       if (pt) { if (F.ilots && F.ilots.rafraichir) F.ilots.rafraichir(); } // l'îlot Pour toi n'est pas détruit : il est averti du changement de données
       else $view.innerHTML = html;
       renderSheet();
