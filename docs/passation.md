@@ -41,16 +41,13 @@ Aubin a demandé, le 12 décembre 2026, **une nouvelle conversation Claude Code 
 ## État
 
 - **Lots 0, 1, 2** : terminés, en ligne sur la préversion.
-- **Lot 3** (branche `lot3`), état au 12 décembre :
-  - Fait : textes (`lot3-textes.md`), plan (`lot3-plan.md`), maquettes (`maquettes/lot3/`), F0 (contrat ancien code / îlots), M1 (moteur `engine/pourtoi.ts`, `engine/profil.ts`, 209 tests verts, golden identique), B1 (fichiers écrits et testés sur un PostgreSQL local).
-  - **À faire, dans cet ordre :**
-    1. **Appliquer** `supabase/migrations/20261214090000_lot3_pourtoi.sql` avec `apply_migration` (nom `lot3_pourtoi`), puis passer `supabase/tests/lot3_pourtoi.sql` (67 tests) et `lot3_recommandes.sql` (35 tests) dans une transaction annulée.
-    2. Mettre à jour deux anciens tests qui échoueront, c'est attendu : `lot3_flairplus.sql` (`mon_flairplus` a 5 clés au lieu de 4, `debloque_jusqua` en plus) et `admin_lot0.sql` (`ecart_abonnements` vaut 0 au lieu d'« indisponible »). Les repasser.
-    3. Conseillers de sécurité Supabase : seules les alertes déjà connues (connexion anonyme) sont acceptées.
-    4. F1 (Pour toi, question du lendemain, carte sponsorisée) et F2 (Profil, Flair+, offre d'essai, pub volontaire éteinte), en parallèle, sur Sonnet, selon `lot3-plan.md` §1, §5, §7 et les décisions de `maquettes/lot3/DECISIONS.md`. Contrat des événements fixé par B1 : `deja_vu.zone = 'carrousel'` pour un Déjà vu du carrousel ; `carrousel.vues` = nombre de cartes affichées ; `sponsorise.action` parmi `vue`, `je_regarde`, `pas_pour_moi`, `pourquoi`, avec `campagne` et `m`. Les écrans admin des campagnes sponsorisées et de `admin_pourtoi()` sont à ajouter (onglets existants de `app/src/admin/tabs.tsx`). Contrat F0 : `Flair.ilots.rafraichir` fait avancer la boîte `donnees` de `store.ts` ; `abonnement.ts` lit `mon_flairplus().actif`.
-    5. Un seul contrôle final (Sonnet, intensité basse) : critères du §7 de `lot3-plan.md`, les 4 profils sur la vraie version, chaque événement vu dans `evenements`.
-    6. Revue de sécurité (Opus) des seuls fichiers serveur changés au lot 3.
-    7. Nettoyage des comptes de test, préversion, vérification en ligne, rapport court à Aubin avec captures et sa liste ci-dessus.
-  - **Conditions avant d'allumer la pub volontaire** : `pub_debloquer()` ne vérifie pas encore que la pub a été vue ; il faut la vérification serveur de la régie (Ad Manager ou AdMob). Tant que `pub_active` est éteint, rien n'est exposé.
+- **Lot 3** : terminé le 12 décembre, en ligne sur la préversion (branche `lot3` fusionnée dans `main`). Rapport, preuves et défauts corrigés : `docs/lot3-controle.md`.
+  - Pour toi (carrousel « 1 / 5 », 4 rangées au plus, Voir plus, Trier mes prochains choix, filtres, Envie du moment), question du lendemain, carte sponsorisée (éteinte), Profil (archétype, ADN, « vu juste », déception si fiable), Flair+ (page, essai, rappel J-2, offre à 30 et 60 notes, **éteint**), pub volontaire (construite, **éteinte**), écrans admin des campagnes sponsorisées et de `admin_pourtoi()`.
+  - Serveur : migration `lot3_pourtoi` appliquée et testée (35 + 67 + 41 + 46 tests SQL) ; revue de sécurité : feu vert de la préversion.
+  - **Conditions avant d'allumer les interrupteurs** (le détail est dans `lot3-controle.md`) : `sponsorise_actif` demande de ne compter qu'un événement par personne, campagne, action et jour dans `admin_sponsorises` ; `pub_active` demande la vérification serveur signée de la régie dans `pub_debloquer()`. `flairplus_actif` attend le compte Stripe d'Aubin et le test du `lot3-serveur.md` §4.
   - Mesure « moins connus devant » (pour Sarah) : mesurée, sans gain, laissée débranchée (`docs/moteur-lot3.md`).
-- **Lots 4 et 5** : à faire, une conversation chacun, en mode économe.
+  - Détails d'ergonomie à reprendre (mineurs) : cases « Grille stricte » et « Tout le catalogue » du Profil (13 × 22 px), bouton « Importer » (26 px), liens TMDB et JustWatch (19 px), affiches des petites cartes (110 × 38 px), pastille d'une lettre sur les cartes sans libellé.
+  - Les alertes Flair+ et « Préviens-moi » sont reportées : elles demandent une tâche planifiée, donc l'accord explicite d'Aubin.
+- **Lot 4** (social et rétention, `docs/brief-refonte.md` §9) : à faire, une conversation, en mode économe. Le lot 3 lui laisse : l'import Netflix (décision du plan : lot 4), la liaison de partenaire par invitation à vérifier de bout en bout (Léa), l'offre des 100 premiers (`offre_100_premiers` existe déjà dans `reglages_app`, allumé).
+  - **Pour les e2e** : le serveur n'accepte les appels `compte`, `paiement` et `portail` que depuis `http://localhost:4173` ; un autre port fait échouer la suppression de compte. `FLAIR_PORT` et `FLAIR_OUT` (voir `app/playwright.config.ts`) servent à lancer deux séries en parallèle seulement pour les tests qui ne passent pas par ces fonctions. Le champ « SUPPRIMER » est dans une ligne repliée du Profil : `e2e/compte.ts` l'ouvre.
+- **Lot 5** : à faire, une conversation, en mode économe.
