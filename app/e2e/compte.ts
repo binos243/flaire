@@ -28,6 +28,10 @@ export async function creerCompte(page: Page, email: string, mdp: string) {
 
 export async function supprimerCompte(page: Page) {
   await page.goto('/#profil');
+  // Lot 3 : chaque réglage du Profil est une ligne repliée ; on ouvre celle qui contient la suppression du compte.
+  await page.locator('details:has(#del-t)').last().evaluate((d) => {
+    (d as HTMLDetailsElement).open = true;
+  });
   await page.fill('#del-t', 'SUPPRIMER');
   await page.getByRole('button', { name: 'Supprimer définitivement mon compte' }).click();
   // Après suppression : écran de connexion ou démo sans compte, selon l'état de l'appareil.

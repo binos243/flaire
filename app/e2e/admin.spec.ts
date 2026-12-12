@@ -153,6 +153,16 @@ function base(): Rpcs {
         (k) => [k, indispo('euros', 'Pas encore de source.')],
       ),
     ),
+    admin_pourtoi: {
+      je_regarde_notes_7j: ind(0.5, 40, 'titres passés par Je regarde'),
+      deja_vu_carrousel: ind(0.1, 100, 'cartes du carrousel vues'),
+      pubs_au_bout: ind(0.6, 30, 'pubs volontaires commencées'),
+      deblocages: ind(3, 3, 'déblocages'),
+      refus_sponsorise: ind(0.2, 50, 'cartes sponsorisées vues'),
+      essais: ind(5, 5, 'personnes'),
+      essais_payants: ind(0.4, 30, 'essais terminés'),
+    },
+    admin_sponsorises: { campagnes: [], seuil_personnes: 20, interrupteur: false },
     admin_utilisateurs: [
       {
         user_id: UID,

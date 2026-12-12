@@ -68,7 +68,7 @@ test('question du lendemain : 6 h après, une seule par visite, prévu contre r�
     await page.goto('/#pour-toi');
     await expect(grandes.first()).toBeVisible();
     await page.waitForTimeout(2500);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('section.ld[role="dialog"]')).toHaveCount(0);
     expect(evs.some((e) => e.nom === 'question_lendemain')).toBe(false);
 
     // L'horloge avance de 6 h : une visite plus tard, une seule question (la plus ancienne).
@@ -77,7 +77,7 @@ test('question du lendemain : 6 h après, une seule par visite, prévu contre r�
     const dep = evs.length;
     await page.goto('/#profil');
     await page.goto('/#pour-toi');
-    const question = page.getByRole('dialog');
+    const question = page.locator('section.ld[role="dialog"]');
     await expect(question).toBeVisible({ timeout: 30000 });
     await expect(question).toHaveCount(1);
     const titreA = ((await etatDe(page, a)) as Etat).titre;
@@ -102,7 +102,7 @@ test('question du lendemain : 6 h après, une seule par visite, prévu contre r�
     expect(((await etatDe(page, a)) as Etat).origine).toBe('pour_toi');
     const attendu = `Flair avait prévu ${(Math.round(prevu * 10) / 10).toFixed(1).replace('.', ',')}. Vu juste.`;
     await expect(page.getByRole('status').filter({ hasText: attendu })).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 });
+    await expect(page.locator('section.ld[role="dialog"]')).toHaveCount(0, { timeout: 15000 });
     expect(evs.some((e) => e.nom === 'note' && e.props.origine === 'lendemain')).toBe(true);
     expect(evs.some((e) => e.nom === 'question_lendemain' && e.props.action === 'note')).toBe(true);
 
@@ -111,7 +111,7 @@ test('question du lendemain : 6 h après, une seule par visite, prévu contre r�
     await page.goto('/#pour-toi');
     await expect(grandes.first()).toBeVisible();
     await page.waitForTimeout(3000);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('section.ld[role="dialog"]')).toHaveCount(0);
     expect(erreurs).toEqual([]);
   } finally {
     await supprimerAnonyme(page, ORPHELINS);
