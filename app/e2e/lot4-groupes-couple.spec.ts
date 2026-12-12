@@ -43,8 +43,6 @@ test('Groupes, invitation du partenaire par lien, chacun balaie, cartes', async 
   const b = await ctxB.newPage();
   const c = await ctxC.newPage();
   const evenements: string[] = [];
-  b.on('console', (m) => m.type() === 'error' && console.log('B console:', m.text()));
-  b.on('pageerror', (e) => console.log('B pageerror:', e.message));
   for (const p of [a, b, c])
     p.on('request', (r) => {
       if (r.url().includes('/rpc/evenement')) evenements.push(r.postData() ?? '');

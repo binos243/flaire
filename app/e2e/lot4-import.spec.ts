@@ -23,7 +23,7 @@ function csv(): string {
 test('Import Netflix : titres reconnus en Déjà vu, sans doublon, second import sans effet', async ({
   page,
 }) => {
-  test.setTimeout(300000);
+  test.setTimeout(150000);
   let appels = 0;
   await page.route('**/functions/v1/tmdb**', async (route, req) => {
     if (req.method() === 'OPTIONS') return route.fallback();
@@ -57,17 +57,30 @@ test('Import Netflix : titres reconnus en Déjà vu, sans doublon, second import
   });
   try {
     await creerCompte(page, `lot4i.${Date.now()}@example.com`, motDePasseTest());
-    const importer = async () => {
-      await page.goto('/#profil');
-      await page.locator('[data-so="ligne-import"]').click();
-      await expect(page.getByRole('dialog', { name: 'Importer mon historique' })).toBeVisible();
-      await page.locator('[data-so="source-netflix"]').click();
+    const importer = async (rouvrir: boolean) => {
+      if (rouvrir) {
+        await page.reload();
+        await page.goto('/#profil');
+        await page.locator('[data-so="ligne-import"]').click();
+        await expect(page.getByRole('dialog', { name: 'Importer mon historique' })).toBeVisible();
+        await page.locator('[data-so="source-netflix"]').click();
+      }
       await page.locator('[data-so="fichier"]').setInputFiles({
         name: 'ViewingActivity.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from(csv()),
       });
-      await expect(page.locator('[data-so="titre-resultat"]')).toBeVisible({ timeout: 120000 });
+      await expect(page.locator('[data-so="titre-resultat"]'))
+        .toBeVisible({ timeout: 60000 })
+        .catch(async (e) => {
+          console.log(
+            'ETAT',
+            await page.locator('[data-so="import"]').innerText(),
+            'appels',
+            appels,
+          );
+          throw e;
+        });
     };
     await page.goto('/#profil');
     await page.locator('[data-so="ligne-import"]').click();
@@ -80,7 +93,7 @@ test('Import Netflix : titres reconnus en Déjà vu, sans doublon, second import
       page.getByText('Ce fichier n’est pas reconnu. Choisis ViewingActivity.csv.'),
     ).toBeVisible();
     await page.screenshot({ path: `${CAPTURES}/import.png` });
-    await importer();
+    await importer(false);
     await expect(page.locator('[data-so="titre-resultat"]')).toHaveText(
       `${N} titres marqués Déjà vu`,
     );
@@ -105,7 +118,7 @@ test('Import Netflix : titres reconnus en Déjà vu, sans doublon, second import
     expect(new Set(ids.map((x) => x.split('|')[0])).size).toBe(N);
     expect(ids.every((x) => x.endsWith('|deja_vu|'))).toBe(true);
     // Un second import du même fichier n'ajoute rien.
-    await importer();
+    await importer(true);
     await expect(page.locator('[data-so="titre-resultat"]')).toHaveText('0 titres marqués Déjà vu');
     await expect(
       page.getByText(`${N} titres étaient déjà dans Flair. On n’a rien changé.`),

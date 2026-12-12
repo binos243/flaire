@@ -552,9 +552,9 @@
     var h = '<h1 class="pt-h1">Pour toi</h1>';
     h += '<div data-ilot="bandeau-verif" data-ou="pourtoi"></div>';
     h += '<div data-ilot="rappel-essai"></div>';
-    h += '<div data-ilot="carte-import"></div>';
     h += '<div data-ilot="pourtoi"></div>';
     h += '<div data-ilot="lendemain"></div>';
+    h += '<div data-ilot="carte-import"></div>'; // sous les choix : le premier grand choix reste visible sans défiler (critère du lot 3)
     h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Flair ?</button></p>';
     return h;
   }
