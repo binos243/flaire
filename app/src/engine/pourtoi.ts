@@ -188,8 +188,8 @@ export function estOuvert(t: Title): boolean {
   return t.statut === 'candidat' || t.statut === 'a_voir';
 }
 export function surPlateformes(t: Title, plateformes?: string[] | null): boolean {
-  if (!plateformes || !plateformes.length) return false;
-  return (t.plateformes || []).some((p) => plateformes.indexOf(p) >= 0);
+  const pl = plateformes || [];
+  return pl.length > 0 && (t.plateformes || []).some((p) => pl.indexOf(p) >= 0);
 }
 function cleTmdb(t: Title): string | null {
   return t.tmdb?.id ? `${t.tmdb.media}:${t.tmdb.id}` : null;
@@ -224,13 +224,17 @@ export function moinsDeDeuxHeures(t: Title): boolean {
   return false;
 }
 
-export function filtrer(titres: Title[], filtres?: Filtres | null, plateformes?: string[]): Title[] {
+export function filtrer(
+  titres: Title[],
+  filtres?: Filtres | null,
+  plateformes?: string[],
+): Title[] {
   const f = filtres || {};
   return titres.filter(
     (t) =>
       (!f.type || t.type === f.type) &&
       (!f.moins2h || moinsDeDeuxHeures(t)) &&
-      (!f.plateformes || !plateformes || !plateformes.length || surPlateformes(t, plateformes)),
+      (!f.plateformes || !plateformes?.length || surPlateformes(t, plateformes)),
   );
 }
 
@@ -469,7 +473,13 @@ function rangeesAdn(pr: Prepa, jour: string, pris: Set<string>): Rangee[] {
     const ordreT = [...paire, ...traits.filter((k) => paire.indexOf(k) < 0)];
     for (const k of ordreT) {
       if (out.length >= 2) break;
-      const r = rangee('adn', TEXTES_ADN[k] as { titre: string; sous: string }, rangeeTrait(pr, k), pris, k);
+      const r = rangee(
+        'adn',
+        TEXTES_ADN[k] as { titre: string; sous: string },
+        rangeeTrait(pr, k),
+        pris,
+        k,
+      );
       if (r) out.push(r);
     }
     return out;
@@ -522,7 +532,9 @@ function voirPlus(pr: Prepa, adn: Rangee[], pris: Set<string>): Rangee[] {
       : rangee(
           'comedie',
           TEXTES_RANGEES.comedie,
-          tous.filter((c) => E.tv(c.t, 'com') >= 2 && E.tv(c.t, 'sat') < 2 && !c.p.trap).sort(parNote),
+          tous
+            .filter((c) => E.tv(c.t, 'com') >= 2 && E.tv(c.t, 'sat') < 2 && !c.p.trap)
+            .sort(parNote),
           pris,
         ),
     rangee(
@@ -602,17 +614,13 @@ export function pagePourToi(ctx: ContextePourToi): PagePourToi {
     const vs = rangee(
       'valeurs_sures',
       TEXTES_RANGEES.valeurs_sures,
-      pr.aDeux
-        ? surs.map(pr.carte).sort(parNote)
-        : classer(pr, surs, RANGEE_MAX, 0.6),
+      pr.aDeux ? surs.map(pr.carte).sort(parNote) : classer(pr, surs, RANGEE_MAX, 0.6),
       pris,
     );
     if (vs) rangees.push(vs);
   }
   // carte sponsorisée : seule, entre Valeurs sûres et Nouveautés ; jamais à la place 1
-  const sp = carrousel.length
-    ? sponsorise(pr, 1 + rangees.length + 1, pris)
-    : null;
+  const sp = carrousel.length ? sponsorise(pr, 1 + rangees.length + 1, pris) : null;
   if (sp) pris.add(sp.carte.id);
 
   const nv = nouveautes(pr, maintenant);

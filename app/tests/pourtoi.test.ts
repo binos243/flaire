@@ -153,7 +153,10 @@ describe('rangées nommées d’après l’ADN', () => {
   });
 
   it('la paire change avec le jour, et reste la même un même jour', () => {
-    const jours = Array.from({ length: 14 }, (_x, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+    const jours = Array.from(
+      { length: 14 },
+      (_x, i) => `2026-12-${String(i + 1).padStart(2, '0')}`,
+    );
     const paires = jours.map((j) => paireDuJour(traits, j)!.join('+'));
     expect(new Set(paires).size).toBeGreaterThan(2);
     expect(paireDuJour(traits, '2026-12-03')).toEqual(paireDuJour(traits, '2026-12-03'));
@@ -188,7 +191,11 @@ describe('rangées nommées d’après l’ADN', () => {
 
 describe('filtres', () => {
   it('Moins de 2 h : film de 120 min au plus, épisodes de 30 min au plus, durée inconnue exclue', () => {
-    const f = (type: string, duree?: number | null): Title => ({ id: `${type}${duree}`, type, duree });
+    const f = (type: string, duree?: number | null): Title => ({
+      id: `${type}${duree}`,
+      type,
+      duree,
+    });
     expect(moinsDeDeuxHeures(f('film', 120))).toBe(true);
     expect(moinsDeDeuxHeures(f('film', 121))).toBe(false);
     expect(moinsDeDeuxHeures(f('serie', 30))).toBe(true);
@@ -218,7 +225,12 @@ describe('filtres', () => {
   });
 
   it('À deux : la note montrée est la plus basse des deux', () => {
-    const partenaire = E.train(SEED.filter((_t, i) => i % 2 === 0).map((t) => ({ ...t, note: t.note ? 11 - t.note : t.note })));
+    const partenaire = E.train(
+      SEED.filter((_t, i) => i % 2 === 0).map((t) => ({
+        ...t,
+        note: t.note ? 11 - t.note : t.note,
+      })),
+    );
     const page = pagePourToi(ctx({ partenaire, filtres: { aDeux: true } }));
     page.carrousel.forEach((c) => {
       expect(c.m).toBeCloseTo(Math.min(c.p.m, E.predict(partenaire, c.t).m), 9);
@@ -286,7 +298,8 @@ describe('carte sponsorisée', () => {
 
   it('jamais sous 7, sur tout le catalogue', () => {
     CATALOGUE.forEach((t) => {
-      if (sponsoriseEligible(MODEL, camp(t), qui)) expect(E.predict(MODEL, t).m).toBeGreaterThanOrEqual(SPONSORISE_MIN);
+      if (sponsoriseEligible(MODEL, camp(t), qui))
+        expect(E.predict(MODEL, t).m).toBeGreaterThanOrEqual(SPONSORISE_MIN);
     });
     expect(sponsoriseEligible(MODEL, camp(bas[0]!), qui)).toBe(false);
     expect(sponsoriseEligible(MODEL, camp(hauts[0]!), qui)).toBe(true);
@@ -317,7 +330,12 @@ describe('carte sponsorisée', () => {
     const vs = page.rangees.findIndex((r) => r.id === 'valeurs_sures');
     expect(s.position).toBe(1 + (vs >= 0 ? 1 : 0) + 1);
     const vide = pagePourToi(
-      ctx({ titres: SEED.filter((t) => E.isRated(t)), sponsorises: camps, abonne: false, consentement: true }),
+      ctx({
+        titres: SEED.filter((t) => E.isRated(t)),
+        sponsorises: camps,
+        abonne: false,
+        consentement: true,
+      }),
     );
     expect(vide.carrousel).toHaveLength(0);
     expect(vide.sponsorise).toBeNull();
@@ -347,6 +365,7 @@ describe('rapidité', () => {
     const page = pagePourToi({ ...ctx({ plateformes: ['Netflix'] }), titres: big, model });
     const dt = performance.now() - t0;
     expect(page.carrousel).toHaveLength(5);
+    if (process.env.MESURE) console.log(`MESURE 1500 titres : ${Math.round(dt)} ms`);
     expect(dt).toBeLessThan(150);
   });
 });
@@ -358,7 +377,10 @@ const notorieteVotes = (t: Title) => ((t.votes || 0) > 5000 ? 3 : (t.votes || 0)
 describe.skipIf(!process.env.MESURE)('mesure : les moins connus devant (Sarah)', () => {
   it('Déjà vu dans le carrousel et justesse, avant et après', () => {
     // notoriété des titres notés tirée des votes, comme pour le catalogue (library.js)
-    const notes = SEED.filter((t) => E.isRated(t)).map((t) => ({ ...t, notoriete: notorieteVotes(t) }));
+    const notes: Title[] = SEED.filter((t) => E.isRated(t)).map((t) => ({
+      ...t,
+      notoriete: notorieteVotes(t),
+    }));
     const cat = CATALOGUE.filter((t) => !t.sortie);
     const res = { base: { dv: 0, n: 0, aim: 0, nj: 0 }, var: { dv: 0, n: 0, aim: 0, nj: 0 } };
     const TOURS = 10,
@@ -373,7 +395,12 @@ describe.skipIf(!process.env.MESURE)('mesure : les moins connus devant (Sarah)',
         const connus = ordre.filter((_t, i) => i % PLIS === f);
         const ignores = ordre.filter((_t, i) => i % PLIS !== f);
         const model = E.train(connus);
-        const caches = ignores.map((t) => ({ ...t, statut: 'candidat', note: null, etoiles: null }));
+        const caches = ignores.map((t) => ({
+          ...t,
+          statut: 'candidat',
+          note: null,
+          etoiles: null,
+        }));
         const vraie = new Map(ignores.map((t) => [t.id, E.target(t)!.y]));
         for (const v of ['base', 'var'] as const) {
           const c = ctx({ model, titres: connus.concat(caches, cat), moinsConnus: v === 'var' });
@@ -381,7 +408,9 @@ describe.skipIf(!process.env.MESURE)('mesure : les moins connus devant (Sarah)',
           res[v].n += car.length;
           res[v].dv += car.filter((x) => vraie.has(x.id)).length;
           // justesse : sur les seuls titres déjà vus (note connue), classés comme le carrousel
-          const seuls = pagePourToi(ctx({ model, titres: connus.concat(caches), moinsConnus: v === 'var' })).carrousel;
+          const seuls = pagePourToi(
+            ctx({ model, titres: connus.concat(caches), moinsConnus: v === 'var' }),
+          ).carrousel;
           seuls.forEach((x) => {
             const y = vraie.get(x.id);
             if (y === undefined) return;
@@ -393,12 +422,25 @@ describe.skipIf(!process.env.MESURE)('mesure : les moins connus devant (Sarah)',
     }
     const r = (a: number, b: number) => Math.round((a / b) * 1000) / 100;
     const sortie = {
-      base: { dejaVu: r(res.base.dv, res.base.n), justesse: r(res.base.aim, res.base.nj), n: res.base.nj },
-      variante: { dejaVu: r(res.var.dv, res.var.n), justesse: r(res.var.aim, res.var.nj), n: res.var.nj },
+      base: {
+        dejaVu: r(res.base.dv, res.base.n),
+        justesse: r(res.base.aim, res.base.nj),
+        n: res.base.nj,
+      },
+      variante: {
+        dejaVu: r(res.var.dv, res.var.n),
+        justesse: r(res.var.aim, res.var.nj),
+        n: res.var.nj,
+      },
     };
+    const parNot = (l: Title[]) => [1, 2, 3].map((k) => l.filter((t) => t.notoriete === k).length);
     console.log('MESURE moins connus (sur 10) :', JSON.stringify(sortie));
+    console.log('MESURE notoriété 1/2/3 : notés', parNot(notes), 'catalogue', parNot(cat));
     expect(res.base.n).toBeGreaterThan(0);
     // l'ordre change bien
-    expect(moinsConnusDevant([{ t: { id: 'a', notoriete: 3 } }, { t: { id: 'b', notoriete: 1 } }])[0]!.t.id).toBe('b');
+    expect(
+      moinsConnusDevant([{ t: { id: 'a', notoriete: 3 } }, { t: { id: 'b', notoriete: 1 } }])[0]!.t
+        .id,
+    ).toBe('b');
   });
 });

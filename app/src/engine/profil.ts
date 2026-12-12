@@ -210,7 +210,11 @@ export const FRAGMENTS: Readonly<
     decroche: 'la fin est prévisible',
     plus: "une chute qu'on n'attend pas",
   },
-  fin: { attire: 'les histoires bouclées', decroche: "l'histoire n'a pas de fin", plus: 'une vraie fin' },
+  fin: {
+    attire: 'les histoires bouclées',
+    decroche: "l'histoire n'a pas de fin",
+    plus: 'une vraie fin',
+  },
 };
 export const PHRASE_VARIANTES = {
   sansDecroche: 'Ce que tu fuis, on le saura mieux avec tes notes.',
@@ -242,7 +246,9 @@ export function phrase(model: Model, nNotes: number): Phrase {
   const bas = TRAITS_PROFIL.map((t) => w[t.k] as Weight)
     .filter((x) => x.mean <= DECROCHE)
     .sort((a, b) => a.mean - b.mean)[0];
-  const decroche = bas ? `Tu décroches quand ${(FRAGMENTS[bas.k] as { decroche: string }).decroche}.` : null;
+  const decroche = bas
+    ? `Tu décroches quand ${(FRAGMENTS[bas.k] as { decroche: string }).decroche}.`
+    : null;
   const plus = ['ryt', 'real', 'fin']
     .filter((k) => k !== a1.k && (w[k] as Weight).mean > 0)
     .sort((x, y) => (w[y] as Weight).mean - (w[x] as Weight).mean)[0];
@@ -322,7 +328,11 @@ export interface Classement {
 const NOMBRE = /^[0-9]+(\.[0-9]+)?$/;
 const SIGNE = /^-?[0-9]+(\.[0-9]+)?$/;
 function texte(v: unknown): string | null {
-  return v === undefined || v === null ? null : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  return v === undefined || v === null
+    ? null
+    : typeof v === 'object'
+      ? JSON.stringify(v)
+      : String(v);
 }
 
 /* Un titre (doc) tel que flair_titres() le voit. majLigne : titres.maj de la ligne (ms), repli de « quand ». */
@@ -412,7 +422,10 @@ export function vuJuste(titres: TitreOuLigne[]): VuJuste {
         titre: String(l.doc.titre ?? ''),
         prevu: p !== null && SIGNE.test(p) ? +p : null,
         reel: c.y,
-        etoiles: texte(l.doc.etoiles) && /^[1-4]$/.test(String(l.doc.etoiles)) ? +String(l.doc.etoiles) : null,
+        etoiles:
+          texte(l.doc.etoiles) && /^[1-4]$/.test(String(l.doc.etoiles))
+            ? +String(l.doc.etoiles)
+            : null,
         aime: !!c.aime,
         quand: c.quand,
       };
