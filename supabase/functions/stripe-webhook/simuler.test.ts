@@ -313,3 +313,10 @@ test('ligne de commande : achat puis fin sur un compte de test ; refus sans rien
   assert.equal(await principal([USER, 'achat,remboursement'], env, s.recuperer, () => {}), 2);
   assert.equal(await principal(['x', 'achat'], env, s.recuperer, () => {}), 2);
 });
+
+test('lireAcces : https seulement, http accepté pour une base locale', () => {
+  const env = (url: string) => ({ SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: 'cle-factice' });
+  assert.equal(lireAcces(env('https://projet.supabase.co/')).url, 'https://projet.supabase.co');
+  assert.equal(lireAcces(env('http://localhost:54321')).url, 'http://localhost:54321');
+  assert.throws(() => lireAcces(env('http://projet.supabase.co')), /url_absente/);
+});

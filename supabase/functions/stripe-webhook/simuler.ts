@@ -115,7 +115,8 @@ export async function simuler(
 export function lireAcces(env: Record<string, string | undefined>): Acces {
   const url = (env.SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
   const cle = (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
-  if (!/^https?:\/\/[^\s/]+$/.test(url)) throw new Error('url_absente');
+  // La clé de service ne circule jamais en clair : https seulement, sauf une base locale (localhost, 127.0.0.1).
+  if (!/^(https:\/\/[^\s/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(url)) throw new Error('url_absente');
   if (!cle) throw new Error('cle_absente');
   return { url, cle };
 }
