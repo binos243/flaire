@@ -1191,7 +1191,7 @@
     if (ROUTES.indexOf(r) < 0) r = 'pour-toi';
     if (r === 'admin' && S.adminChecked === cp().userId && !S.isAdmin) { r = 'pour-toi'; if (location.hash !== '#pour-toi') location.hash = '#pour-toi'; }
     if (r === 'admin' && S.isAdmin && (!S.adm) && cp().etat === 'connecte') setTimeout(function () { if (S.route === 'admin' && !S.adm) loadAdmin(); }, 0);
-    if (r === 'flairplus' && !(F.ilots && F.ilots.flairplusOuvert && F.ilots.flairplusOuvert()) && !(F.ilots && F.ilots.abonnementEnAttente && F.ilots.abonnementEnAttente())) { r = 'pour-toi'; if (location.hash.split('?')[0] === '#flairplus') history.replaceState(null, '', '#pour-toi' + (location.hash.indexOf('?') >= 0 ? location.hash.slice(location.hash.indexOf('?')) : '')); }
+    if (r === 'flairplus' && F.ilots && F.ilots.flairplusOuvert && !F.ilots.flairplusOuvert() && !(F.ilots.abonnementEnAttente && F.ilots.abonnementEnAttente())) { r = 'pour-toi'; if (location.hash.split('?')[0] === '#flairplus') history.replaceState(null, '', '#pour-toi' + (location.hash.indexOf('?') >= 0 ? location.hash.slice(location.hash.indexOf('?')) : '')); }
     var changed = r !== S.route; S.route = r;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a, .loupe'), function (a) { if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = 'Flair';
