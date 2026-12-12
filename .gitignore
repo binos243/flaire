@@ -5,3 +5,4 @@ app/playwright-report/
 .DS_Store
 *.local
 .env*
+app/dist-*/
