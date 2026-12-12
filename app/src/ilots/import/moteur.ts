@@ -1,6 +1,7 @@
 // Import de l'historique (docs/lot4-parcours.md §7) : lecture du fichier, rapprochement limité à 150 appels par minute,
 // écriture par lots de 25 par le chemin de sauvegarde habituel. Le fichier reste sur l'appareil.
 import type { Title } from '../../engine/engine';
+import { lireCsvEnObjets } from '../../import/csv';
 import { fusionnerLetterboxd, parseLetterboxd } from '../../import/letterboxd';
 import { parseNetflix } from '../../import/netflix';
 import {
@@ -53,6 +54,8 @@ export async function lireFichiers(source: SourceImport, fichiers: File[]): Prom
   let lus = 0;
   try {
     if (source === 'netflix') {
+      if (!lireCsvEnObjets(textes[0] ?? '').colonnes.includes('title'))
+        return { ok: false, erreur: 'inconnu' };
       const r = parseNetflix(textes[0] ?? '');
       lignes = r.lignes;
       lus = r.total;
@@ -131,6 +134,7 @@ export const rechercheTmdb: RechercheTmdb = async ({ titre }) => {
         id: Number(t.tmdb?.id),
         media: t.tmdb?.media as MediaTmdb,
         titre: String(t.titre),
+        titreOriginal: t.original ? String(t.original) : undefined,
         annee: typeof t.annee === 'number' ? t.annee : null,
         poster: typeof t.poster === 'string' ? t.poster : null,
       }),

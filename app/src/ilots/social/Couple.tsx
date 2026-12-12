@@ -65,6 +65,14 @@ function Balayage({
   const debut = useRef(Date.now());
 
   const nouveauTour = useCallback(() => {
+    try {
+      creerTour();
+    } catch (e) {
+      console.error('balayage', e);
+      setVide(true);
+    }
+  }, [uid]);
+  const creerTour = () => {
     const e = etat() as unknown as {
       partenaire?: { titles?: Title[]; alpha?: number; priors?: unknown };
     };
@@ -90,7 +98,7 @@ function Balayage({
     setTour(t);
     debut.current = Date.now();
     mesurer('couple_balayage_commence');
-  }, [uid]);
+  };
 
   useEffect(() => {
     const t = lireTour(uid);
@@ -117,21 +125,25 @@ function Balayage({
       .catch(() => setMatchs([]));
   }, [fini, tour]);
 
-  const repondre = async (a: Reponse) => {
+  const repondre = (a: Reponse) => {
     if (!tour) return;
     const id = tour.ids.find((x) => !tour.reponses[x]);
     const t = id ? cartes[id] : undefined;
     if (!id) return;
     mesurer('couple_balayage_carte', { action: a });
-    let avant: unknown;
-    if (t) {
-      if (a === 'deja_vu') avant = await actions()?.marquer(id, 'deja_vu', 'couple_balayage');
-      else if (!(await ecrireReponse(uid, t, a === 'envie')))
-        afficherToast('Hors connexion. Tes réponses sont gardées.');
-    }
+    // la carte suivante s'affiche tout de suite ; l'écriture suit (les réponses sont gardées sur l'appareil)
     const n: Tour = { ...tour, reponses: { ...tour.reponses, [id]: a } };
     garderTour(uid, n);
     setTour(n);
+    const ac = actions();
+    const avant: Promise<unknown> =
+      t && a === 'deja_vu'
+        ? Promise.resolve(ac?.marquer(id, 'deja_vu', 'couple_balayage'))
+        : Promise.resolve(undefined);
+    if (t && a !== 'deja_vu')
+      void ecrireReponse(uid, t, a === 'envie').then((ok) => {
+        if (!ok) afficherToast('Hors connexion. Tes réponses sont gardées.');
+      });
     afficherToast('Noté.', [
       {
         texte: 'Annuler',
@@ -140,7 +152,7 @@ function Balayage({
           const m: Tour = { ...n, reponses: reste };
           garderTour(uid, m);
           setTour(m);
-          if (t && a === 'deja_vu' && avant) void actions()?.annuler(id, avant);
+          if (t && a === 'deja_vu') void avant.then((av) => av && ac?.annuler(id, av));
         },
       },
     ]);
