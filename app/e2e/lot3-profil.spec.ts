@@ -82,11 +82,15 @@ test('Profil replié avec 13 traits, ADN ouvert, déception visible seulement si
     const justesse = page.locator('#justesse');
     await expect(justesse).toContainText(/Flair a vu juste \d+ fois sur 10 pour toi/);
     await expect(justesse).toContainText('Sur tes 14 titres vérifiés.');
-    await justesse.scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const fin = (await justesse.boundingBox()) as { y: number; height: number };
-    const tabs = (await page.locator('.tabs').boundingBox()) as { y: number };
-    expect(fin.y + fin.height).toBeLessThanOrEqual(tabs.y);
+    // Le bloc peut être redessiné une fois quand les données arrivent : on mesure avec une nouvelle tentative.
+    await expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const fin = await page.locator('#justesse').boundingBox();
+      const tabs = await page.locator('.tabs').boundingBox();
+      expect(fin).not.toBeNull();
+      expect(tabs).not.toBeNull();
+      expect((fin?.y ?? 0) + (fin?.height ?? 0)).toBeLessThanOrEqual(tabs?.y ?? 0);
+    }).toPass({ timeout: 15000 });
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     expect(await tout(page)).not.toMatch(INTERDITS);
     // Aucune trace de Flair+ ni de taux de déception tant que rien n'est ouvert.
