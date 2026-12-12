@@ -460,9 +460,21 @@ type Reglages = {
 const NOMS: Record<string, string> = {
   pub_active: 'Publicité',
   flairplus_actif: 'Flair+ (abonnement)',
+  sponsorise_actif: 'Cartes sponsorisées dans Pour toi',
   affiliation_active: 'Liens partenaires',
   offre_100_premiers: 'Offre des 100 premiers',
 };
+
+/** Messages en français simple pour les refus du serveur sur l'abonnement (409 et 403). */
+export const MESSAGES_REFUS: Record<string, string> = {
+  abonnement_actif:
+    "Cette personne a un abonnement Flair+ en cours. Il faut d'abord l'arrêter, puis recommencer.",
+  essai_impossible:
+    "L'essai gratuit n'est plus possible pour ce compte : il a déjà été utilisé ou un abonnement existe.",
+};
+export function messageRefus(code: string | null | undefined): string | null {
+  return code && code in MESSAGES_REFUS ? (MESSAGES_REFUS[code] as string) : null;
+}
 
 export function ReglagesTab() {
   const [erreur, setErreur] = useState('');
@@ -492,7 +504,7 @@ export function ReglagesTab() {
                       await rpc('admin_set_reglage', { p_cle: r.cle, p_valeur: !r.valeur });
                       recharger();
                     } catch (e) {
-                      setErreur(messageErreur(e));
+                      setErreur(messageRefus((e as { code?: string }).code) ?? messageErreur(e));
                     }
                     setOccupe('');
                   }}

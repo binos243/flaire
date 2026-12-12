@@ -1,5 +1,7 @@
 // Contrat entre l'ancien code et l'îlot Noter (docs/lot1-plan.md, section 7) : seul canal vers `window.Flair.actions`.
 export type Statut = 'deja_vu' | 'passe' | 'a_voir';
+/** Statuts du lot 3, posés par les actions dédiées (jamais par `marquer`). */
+export type StatutLot3 = 'je_regarde' | 'pas_pour_moi';
 export type Etoiles = 1 | 2 | 3 | 4;
 
 export interface Titre {
@@ -27,12 +29,34 @@ export interface Resume {
 /** Copie de l'état d'un titre prise avant l'action ; opaque pour l'îlot, rendue telle quelle à `annuler`. */
 export type Avant = unknown;
 
+export interface OptionsJeRegarde {
+  origine?: string;
+  /** Zone de l'écran pour la mesure (`carrousel`, `rangee`, `fiche`…). */
+  zone?: string;
+  rang?: number;
+  aDeux?: boolean;
+}
+
 export interface FlairActions {
   fileNoter(n: number): Promise<Titre[]>;
   noter(id: string, etoiles: Etoiles, origine: string): Promise<Avant | undefined>;
   marquer(id: string, statut: Statut, origine: string): Promise<Avant | undefined>;
   annuler(id: string, avant: Avant): Promise<unknown>;
   resume(): Resume | Promise<Resume>;
+  /** Modèle de la personne (opaque pour les îlots : le passer aux fonctions de `engine/*`), ou null. */
+  modele(): unknown | null;
+  jeRegarde(id: string, o?: OptionsJeRegarde): Promise<Avant | undefined>;
+  pasPourMoi(id: string, origine?: string): Promise<Avant | undefined>;
+  trier(
+    ids: string[],
+    statut?: 'deja_vu' | 'pas_pour_moi',
+  ): Promise<{ id: string; avant: Avant }[]>;
+  reporter(id: string): Promise<unknown>;
+  pasRegarde(id: string): Promise<Avant | undefined>;
+  arrete(id: string): Promise<Avant | undefined>;
+  decouvrir(o?: { focus?: string; depuisMois?: number }): Promise<unknown[]>;
+  choisirPlateformes(liste: string[]): Promise<boolean>;
+  relire(): Promise<number>;
 }
 
 interface FlairGlobal {

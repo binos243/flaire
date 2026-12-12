@@ -3,6 +3,11 @@
 // - Îlots en place : l'ancien code laisse <div data-ilot="nom" data-...> dans son HTML, puis appelle
 //   window.Flair.ilots.monter(racine) après chaque rendu ; chaque emplacement reçoit son composant.
 import { type ComponentType, render } from 'preact';
+import {
+  demarrer as demarrerAbonnement,
+  flairplusOuvert,
+  reinitialiserAbonnement,
+} from './abonnement';
 import { Accueil } from './accueil/Accueil';
 import { voulu as accueilVoulu, initialiser as initialiserAccueil } from './accueil/entree';
 import { GardeProfil } from './accueil/Garde';
@@ -12,9 +17,15 @@ import { BandeauInstall } from './BandeauInstall';
 import { BandeauVerification, moiNonVerifie, relireVerification } from './BandeauVerification';
 import { BulleValeurSure } from './BulleValeurSure';
 import { EmplacementPub } from './EmplacementPub';
+import { Flairplus } from './flairplus/Flairplus';
+import { FlairplusLigne } from './flairplus/FlairplusLigne';
+import { RappelEssai } from './flairplus/RappelEssai';
+import { Lendemain } from './lendemain/Lendemain';
 import { NoterSerie } from './NoterSerie';
 import { reinitialiserNoter } from './noter/etat';
-import { bulleValeurSure, utilisateurAuth, visite } from './store';
+import { Pourtoi } from './pourtoi/Pourtoi';
+import { Profil } from './profil/Profil';
+import { bulleValeurSure, donnees, utilisateurAuth, visite } from './store';
 import { VisiteGuidee, visiteApresNote, visiteRelancer } from './VisiteGuidee';
 
 type Props = Record<string, string>;
@@ -25,6 +36,12 @@ const EN_PLACE: Record<string, ComponentType<Props>> = {
   'bandeau-verif': BandeauVerification as ComponentType<Props>,
   accueil: Accueil as ComponentType<Props>,
   garde: GardeProfil as ComponentType<Props>,
+  pourtoi: Pourtoi as ComponentType<Props>,
+  lendemain: Lendemain as ComponentType<Props>,
+  profil: Profil as ComponentType<Props>,
+  flairplus: Flairplus as ComponentType<Props>,
+  'flairplus-ligne': FlairplusLigne as ComponentType<Props>,
+  'rappel-essai': RappelEssai as ComponentType<Props>,
 };
 
 function Fixes() {
@@ -69,6 +86,10 @@ export function monterIlots(): void {
     /** Ouvre la bulle d'explication « Valeur sûre » pour un titre. */
     ouvrirValeurSure: (titreId: string, ecran = 'pour_toi') =>
       bulleValeurSure.set({ titreId, ecran }),
+    /** Les données ont changé : les îlots déjà montés (Pour toi) se mettent à jour sans être détruits. */
+    rafraichir: () => donnees.set(donnees.get() + 1),
+    /** Route #flairplus : ouverte si l'interrupteur est allumé ou si la personne est abonnée. */
+    flairplusOuvert,
     /** Déconnexion : vide l'état en mémoire des îlots (les clés locales sont effacées par l'ancien code). */
     reinitialiser: () => {
       reinitialiserNoter();
@@ -76,8 +97,10 @@ export function monterIlots(): void {
       visite.set(null);
       utilisateurAuth.set(null);
       repartirAccueil();
+      reinitialiserAbonnement();
     },
   };
   initialiserAccueil();
   monter(document);
+  demarrerAbonnement();
 }

@@ -53,20 +53,22 @@ test('cartes à un seul chiffre, Déjà vu, 5 onglets, actions', async ({ page }
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `${OUT}/pour-toi.png` });
 
-    // window.Flair.actions : les 8 fonctions
+    // window.Flair.actions : les 8 fonctions du lot 1 (le lot 3 en ajoute d'autres)
     const noms = await page.evaluate(() =>
       Object.keys((window as unknown as { Flair: { actions: object } }).Flair.actions).sort(),
     );
-    expect(noms).toEqual([
-      'annuler',
-      'fileNoter',
-      'marquer',
-      'noter',
-      'ouvrir',
-      'rendre',
-      'resume',
-      'valeurSurePerso',
-    ]);
+    expect(noms).toEqual(
+      expect.arrayContaining([
+        'annuler',
+        'fileNoter',
+        'marquer',
+        'noter',
+        'ouvrir',
+        'rendre',
+        'resume',
+        'valeurSurePerso',
+      ]),
+    );
 
     // Déjà vu depuis une carte : disparaît de Pour toi, de Noter et de la recherche, jamais compté comme note
     const notesAvant = await page.evaluate(

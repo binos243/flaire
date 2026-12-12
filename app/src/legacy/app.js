@@ -19,7 +19,7 @@
     if (r && r.getAttribute('data-row') === 'ensemble') return 'ensemble';
     return ORIG[S.route] || 'pour_toi';
   }
-  var ROUTES = ['pour-toi', 'noter', 'ensemble', 'chercher', 'liste', 'profil', 'admin'];
+  var ROUTES = ['pour-toi', 'noter', 'ensemble', 'chercher', 'liste', 'profil', 'admin', 'flairplus'];
   var FALLBACK = { titles: (F.SEED || []).slice(), settings: { plateformes: [], strict: true }, dbState: 'off', sampleState: 'off', busy: null };
 
   var S = {
@@ -263,7 +263,7 @@
     h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : 'Créer mon compte') + '</button></form>' + ATTR + '</div>';
     return h;
   }
-  var AUTH_ERR = { deja_inscrit: 'Cette adresse a déjà un compte.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais depuis cette connexion, réessaie dans une heure.', reseau: 'Pas de connexion au serveur.', identifiants: 'Mot de passe incorrect.', reserve: 'Cette action est réservée.', confirme: 'Les deux mots de passe ne sont pas identiques.' };
+  var AUTH_ERR = { deja_inscrit: 'Cette adresse a déjà un compte.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais depuis cette connexion, réessaie dans une heure.', reseau: 'Pas de connexion au serveur.', identifiants: 'Mot de passe incorrect.', reserve: 'Cette action est réservée.', confirme: 'Les deux mots de passe ne sont pas identiques.', abonnement_actif: 'Ton abonnement Flair+ est encore actif. Arrête-le d’abord dans Profil, puis supprime ton compte.' };
   function authErr(e) { return AUTH_ERR[e && e.code] || 'Une erreur est survenue. Réessaie dans un instant.'; }
   function doAuth() {
     if (S.aBusy || !D) return;
@@ -570,6 +570,8 @@
     return h;
   }
 
+  function viewFlairplus() { return '<div data-ilot="flairplus"></div>'; }
+
   /* ---------- Noter ---------- */
   function viewNoter() { return '<div data-ilot="noter"></div>'; }
 
@@ -645,7 +647,7 @@
 
   /* ---------- Ma liste ---------- */
   var SEGS = [['a_voir', 'À voir'], ['vu', 'Vus'], ['deja_vu', 'Déjà vus'], ['abandon', 'Abandonnés'], ['ecarte', 'Écartés']];
-  function inSeg(t, k) { return k === 'ecarte' ? (t.statut === 'refuse' || t.statut === 'passe') : t.statut === k; }
+  function inSeg(t, k) { return k === 'ecarte' ? (t.statut === 'refuse' || t.statut === 'passe' || t.statut === 'pas_pour_moi') : t.statut === k; }
   function viewListe() {
     var all = titles(), nq = E.norm(S.lq);
     var h = head('Ma liste', 'Tout ce que tu as mis de côté, noté ou écarté.');
@@ -778,7 +780,7 @@
       S.delBusy = false; S.delText = '';
       try { Object.keys(localStorage).forEach(function (k) { if (uid && k.indexOf('flair:v3:' + uid + ':') === 0) localStorage.removeItem(k); }); } catch (e) { }
       doLogout();
-    }, function (e) { S.delBusy = false; S.delErr = e && e.code === 'reseau' ? AUTH_ERR.reseau : 'Suppression impossible pour le moment. Réessaie.'; render(); });
+    }, function (e) { S.delBusy = false; S.delErr = e && e.code === 'reseau' ? AUTH_ERR.reseau : e && (e.code === 'deja_inscrit' || e.code === 'abonnement_actif') ? AUTH_ERR.abonnement_actif : 'Suppression impossible pour le moment. Réessaie.'; render(); });
   }
   /* ---------- tableau de bord administrateur ---------- */
   function checkAdmin() {
@@ -1049,7 +1051,7 @@
   }
   function indexOf(list) { var m = {}; list.forEach(function (t) { keysOf(t).forEach(function (k) { if (!m[k]) m[k] = t; }); }); return m; }
   function lookup(idx, t) { var ks = keysOf(t); for (var i = 0; i < ks.length; i++) if (idx[ks[i]]) return idx[ks[i]]; return null; }
-  var CLOSED = ['vu', 'abandon', 'refuse', 'passe', 'deja_vu'];
+  var CLOSED = ['vu', 'abandon', 'refuse', 'passe', 'deja_vu', 'pas_pour_moi'];
   function isOpen(t) { return t && (t.statut === 'candidat' || t.statut === 'a_voir'); }
   function partnerTitles() { var p = partner(); return p && Array.isArray(p.titles) ? p.titles.filter(function (t) { return t && t.statut !== 'retire'; }) : []; }
   var EPOQUES = [[2015, 'Depuis 2015'], [2010, 'Depuis 2010'], [2000, 'Depuis 2000'], [0, 'Toutes les époques']];
@@ -1181,10 +1183,12 @@
       if (gate != null) { $view.innerHTML = gate; if (!$root.hidden && !(demoOn() && S.dScreen === 'demo')) closeSheet(); return afterRender(fk, sy, rails); }
       checkAdmin(); visite();
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
-      else html = ({ 'pour-toi': viewPourToi, noter: viewNoter, ensemble: viewEnsemble, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
+      else html = ({ 'pour-toi': viewPourToi, flairplus: viewFlairplus, noter: viewNoter, ensemble: viewEnsemble, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
       if (D && ds().error === 'sauvegarde') html = banner('Une modification n’a pas pu être enregistrée. Vérifie ta connexion.', 'sauvegarde') + html;
       if (!D) html = '<div class="banner" role="alert"><span>La couche de données est introuvable : Flair affiche seulement la base de départ, sans enregistrement.</span></div>' + html;
-      $view.innerHTML = html;
+      var pt = S.route === 'pour-toi' && html.indexOf('data-ilot="pourtoi"') >= 0 && $view.querySelector('[data-ilot="pourtoi"][data-ilot-monte="1"]');
+      if (pt) { if (F.ilots && F.ilots.rafraichir) F.ilots.rafraichir(); } // l'îlot Pour toi n'est pas détruit : il est averti du changement de données
+      else $view.innerHTML = html;
       renderSheet();
     } catch (e) {
       if (window.console) console.error(e);
@@ -1213,6 +1217,7 @@
     if (ROUTES.indexOf(r) < 0) r = 'pour-toi';
     if (r === 'admin' && S.adminChecked === cp().userId && !S.isAdmin) { r = 'pour-toi'; if (location.hash !== '#pour-toi') location.hash = '#pour-toi'; }
     if (r === 'admin' && S.isAdmin && (!S.adm) && cp().etat === 'connecte') setTimeout(function () { if (S.route === 'admin' && !S.adm) loadAdmin(); }, 0);
+    if (r === 'flairplus' && !(F.ilots && F.ilots.flairplusOuvert && F.ilots.flairplusOuvert())) { r = 'pour-toi'; if (location.hash.split('?')[0] === '#flairplus') history.replaceState(null, '', '#pour-toi' + (location.hash.indexOf('?') >= 0 ? location.hash.slice(location.hash.indexOf('?')) : '')); }
     var changed = r !== S.route; S.route = r;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a, .loupe'), function (a) { if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = 'Flair';
@@ -1289,8 +1294,8 @@
     if (!E.isRated(t) && !t.prev && S.model) { extra.prev = E.snapshot(E.predict(S.model, t)); prev = extra.prev; fige = true; }
     S.ratedPending = true;
     var o = origine(el);
-    if (!E.isRated(t)) extra.origine = o; // gardé dans le titre : sert à mesurer la justesse des vraies recommandations (docs/indicateurs.md)
-    if (typeof patch.etoiles === 'number') { ev('note', { origine: o, etoiles: patch.etoiles, recommande: fige && !queue, sur: !!(prev && prev.sure) }); if (F.ilots && F.ilots.apresNote) F.ilots.apresNote(); }
+    if (!E.isRated(t) && !(t.statut === 'je_regarde' && t.origine)) extra.origine = o; // un « Je regarde » garde l'origine du clic d'origine (note du lendemain : pour_toi) ; gardé dans le titre : sert à mesurer la justesse des vraies recommandations (docs/indicateurs.md)
+    if (typeof patch.etoiles === 'number') { ev('note', { origine: o, etoiles: patch.etoiles, recommande: fige && !queue, sur: !!(prev && prev.sure) }); if (F.ilots && F.ilots.apresNote) F.ilots.apresNote(); if (fige) { try { window.dispatchEvent(new CustomEvent('flair:prediction-verifiee', { detail: { id: t.id } })); } catch (e) { } } }
     return persist(t, Object.assign(extra, patch));
   }
   function act(a, el) {
@@ -1516,6 +1521,54 @@
       var t = find(id); if (!t || ['deja_vu', 'passe', 'a_voir'].indexOf(statut) < 0) return Promise.resolve(undefined);
       return marquerTitre(t, statut, orig || 'noter');
     },
+    /* ---------- lot 3 (docs/lot3-plan.md, section 4) ---------- */
+    modele: function () { return S.model || null; },
+    /* Je regarde : prévision figée sur-le-champ, origine et jeRegardeLe écrits dans le titre. Refus sans modèle. */
+    jeRegarde: function (id, o) {
+      o = o || {}; var t = find(id);
+      if (!t || !S.model || !E) return Promise.resolve(undefined);
+      var avant = avantDe(t), orig = o.origine || 'pour_toi';
+      var patch = { statut: 'je_regarde', aNoter: false, origine: orig, jeRegardeLe: Date.now(), prev: t.prev || E.snapshot(E.predict(S.model, t)) };
+      if (o.aDeux) patch.aDeux = true;
+      ev('je_regarde', { zone: o.zone || orig, rang: o.rang == null ? undefined : o.rang, a_deux: !!o.aDeux });
+      return Promise.resolve(persist(t, patch)).then(function () { return avant; });
+    },
+    pasPourMoi: function (id, orig) {
+      var t = find(id); if (!t) return Promise.resolve(undefined);
+      var avant = avantDe(t); ev('pas_pour_moi', { origine: orig || 'pour_toi' });
+      return Promise.resolve(persist(t, { statut: 'pas_pour_moi', aNoter: false })).then(function () { return avant; });
+    },
+    /* « Trier mes prochains choix » : chaque titre reçoit Déjà vu (statut par défaut) ou Pas pour moi. */
+    trier: function (ids, statut) {
+      var st = statut === 'pas_pour_moi' ? 'pas_pour_moi' : 'deja_vu', list = (ids || []).map(find).filter(Boolean);
+      ev('tri_choix', { vus: list.length });
+      return Promise.all(list.map(function (t) { var avant = avantDe(t); return Promise.resolve(persist(t, { statut: st, aNoter: false })).then(function () { return { id: t.id, avant: avant }; }); }));
+    },
+    /* Question du lendemain remise à plus tard : la date repart de maintenant. */
+    reporter: function (id) { var t = find(id); return t ? Promise.resolve(persist(t, { jeRegardeLe: Date.now() })) : Promise.resolve(); },
+    /* « Pas regardé » : le titre redevient une proposition ; la prévision figée est retirée. */
+    pasRegarde: function (id) {
+      var t = find(id); if (!t) return Promise.resolve(undefined);
+      var avant = avantDe(t);
+      return Promise.resolve(persist(t, { statut: 'candidat', prev: null, origine: null, jeRegardeLe: null, aDeux: null })).then(function () { return avant; });
+    },
+    /* « J'ai arrêté » : abandon, la prévision figée reste. */
+    arrete: function (id) {
+      var t = find(id); if (!t) return Promise.resolve(undefined);
+      var avant = avantDe(t);
+      return Promise.resolve(persist(t, { statut: 'abandon', aNoter: false })).then(function () { return avant; });
+    },
+    /* Découverte : une seule à la fois (le plafond de 150 appels par minute est dans tmdb.js). */
+    decouvrir: function (o) {
+      o = o || {};
+      if (!D || !D.claude || busy()) return Promise.resolve([]);
+      S.busy = { kind: 'discover', since: Date.now() };
+      return Promise.resolve().then(function () { return D.claude.discover({ n: 24, focus: o.focus || undefined, depuisMois: o.depuisMois, rank: function (t) { return S.model ? E.predict(S.model, t).m : 0; } }); })
+        .catch(function () { return []; }).then(function (l) { S.busy = null; return l || []; });
+    },
+    choisirPlateformes: function (list) { return D ? Promise.resolve(D.saveSettings({ plateformes: (list || []).slice() })).then(function () { return true; }) : Promise.resolve(false); },
+    /* Relit les titres au serveur (statuts) ; rend le nombre de titres. */
+    relire: function () { return D && D.refresh ? Promise.resolve(D.refresh()).then(function () { return titles().length; }, function () { return titles().length; }) : Promise.resolve(titles().length); },
     annuler: function (id, avant) { var t = find(id); return t ? annulerTitre(t, avant) : Promise.resolve(); },
     resume: function () {
       try { refreshModel(); } catch (e) { }
@@ -1530,6 +1583,8 @@
     ouvrir: function (id) { ouvrirFiche(id, ORIG[S.route] || 'pour_toi'); },
     rendre: function () { render(); }
   };
+
+  window.addEventListener('flair:abonnement', function () { route(); render(); });
 
   /* Fin de l'accueil (îlot) : le compte est rechargé, on passe à Pour toi. */
   window.addEventListener('flair:accueil-fini', function () {

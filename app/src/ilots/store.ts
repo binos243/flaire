@@ -75,3 +75,7 @@ export function visiteConnue(uid: string): boolean {
 export const visite = boite<{ uid: string; etat: EtatVisite } | null>(null);
 /** Dernier utilisateur Auth lu (bandeau de vérification) ; null = pas de compte ou lecture impossible. */
 export const utilisateurAuth = boite<UtilisateurAuth | null>(null);
+
+// ---- Lot 3 : contrat avec l'ancien code ----
+/** Compteur de changements de données : l'ancien code l'incrémente (`Flair.ilots.rafraichir`), les îlots montés le lisent. */
+export const donnees = boite<number>(0);

@@ -9,7 +9,7 @@
   var CL = function () { return F.cloud; };
 
   var LS_T = 'flair:v1:titres', LS_R = 'flair:v1:reglages';   // ancienne version (import seulement)
-  var STATUTS = ['vu', 'abandon', 'a_voir', 'refuse', 'passe', 'deja_vu', 'candidat', 'retire'];
+  var STATUTS = ['vu', 'abandon', 'a_voir', 'refuse', 'passe', 'deja_vu', 'candidat', 'retire', 'je_regarde', 'pas_pour_moi'];
   var DAY = 86400000;
   var DEFAULTS = { plateformes: [], strict: true, toutAcces: true, epoque: 2010 };
 
@@ -490,7 +490,7 @@
     var now = Date.now(), since = iso(now - 120 * DAY);
     var jobs = [];   // { kind: 'cf'|'pool', run: fn -> Promise<light[]> }
     var ctl;
-    var opt = function () { return { signal: ctl.signal }; };
+    var opt = function () { return { signal: ctl.signal, decouverte: true }; };
 
     sources.forEach(function (s) {
       jobs.push({ kind: 'cf', y: srcScore(s), run: function () { return TM().recommendations(s.tmdb.media, s.tmdb.id, opt()); } });
@@ -579,7 +579,7 @@
       return pool(chosen, function (k) {
         if (out.length >= n) return null;
         var c = byKey[k];
-        return TM().details(c.tmdb.media, c.tmdb.id, { signal: ctl.signal }).then(function (full) {
+        return TM().details(c.tmdb.media, c.tmdb.id, { signal: ctl.signal, decouverte: true }).then(function (full) {
           tick(ctl);
           if (out.length >= n || !acceptable(full) || !releasedOrUnknown(full)) return;
           var cf = max > 0 ? Math.max(0, Math.min(1, (cfRaw[k] || 0) / max)) : 0;

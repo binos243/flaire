@@ -12,6 +12,19 @@
 
   var MAX = 4, running = 0, waiting = [];
 
+  /* Compteur d'appels au relais sur une minute glissante (lot 3, F0). Plafond de 150 pour la découverte seulement :
+     au-delà, une requête marquée { decouverte: true } attend ; la recherche et la bande-annonce passent toujours. */
+  var PLAFOND_DECOUVERTE = 150, FENETRE = 60000, appels = [];
+  function purge() { var lim = Date.now() - FENETRE; while (appels.length && appels[0] <= lim) appels.shift(); }
+  function compter() { appels.push(Date.now()); }
+  function appelsMinute() { purge(); return appels.length; }
+  function attendreQuota(signal) {
+    purge();
+    if (appels.length < PLAFOND_DECOUVERTE) return Promise.resolve();
+    var ms = Math.max(250, appels[0] + FENETRE - Date.now() + 50);
+    return sleep(ms, signal).then(function () { return attendreQuota(signal); });
+  }
+
   function err(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
   function norm(s) { return F.engine ? F.engine.norm(s) : String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 
@@ -61,7 +74,9 @@
     function attempt(n) {
       var tk = hasToken() ? F.cloud.token() : '';
       if (!tk) return Promise.reject(err('non_connecte', 'Non connecté'));
-      return schedule(function () {
+      var quota = opts.decouverte ? attendreQuota(signal) : Promise.resolve();
+      return quota.then(function () { return schedule(function () {
+        compter();
         var headers = { Accept: 'application/json', apikey: (F.CONFIG || {}).supabaseKey, Authorization: 'Bearer ' + tk };
         return fetch(buildUrl(path, params), { headers: headers, signal: signal }).then(function (r) {
           if (r.status === 401) throw err('non_connecte', 'Session expirée');
@@ -72,7 +87,7 @@
           if (e && (e.name === 'AbortError' || (signal && signal.aborted))) throw err('abort', 'Annulé');
           throw err('network', 'Réseau indisponible');
         });
-      }, signal).then(function (r) { return r && r.retry === true && Object.keys(r).length === 1 ? attempt(n + 1) : r; });
+      }, signal); }).then(function (r) { return r && r.retry === true && Object.keys(r).length === 1 ? attempt(n + 1) : r; });
     }
     return attempt(0);
   }
@@ -217,6 +232,6 @@
   F.tmdb = {
     setToken: setToken, hasToken: hasToken, check: check, get: get, search: search, searchMedia: searchMedia,
     details: details, recommendations: recommendations, discover: discover, keywordIds: keywordIds, trending: trending,
-    posterUrl: posterUrl, mapProvider: mapProvider
+    posterUrl: posterUrl, mapProvider: mapProvider, appelsMinute: appelsMinute
   };
 })();
