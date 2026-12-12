@@ -67,15 +67,16 @@ function filtresEnClair(f: Filtres): string[] {
   return l;
 }
 
-/** Envoie `deja_vu` avec la zone du carrousel : une seule mesure, celle de l'ancien code, complétée. */
-function avecZone<T>(nom: string, zone: string, faire: () => T): T {
+/** Envoie `deja_vu` avec la zone du carrousel : une seule mesure, celle de l'ancien code, complétée.
+ *  La mesure part après un `await` dans `marquer` : on garde le complément jusqu'à la fin de l'action. */
+async function avecZone<T>(nom: string, zone: string, faire: () => Promise<T>): Promise<T> {
   const m = (window as unknown as { Flair?: { mesure?: { ev?: (n: string, p?: object) => void } } })
     .Flair?.mesure;
   const ev0 = m?.ev;
   if (!m || !ev0) return faire();
   m.ev = (n, p) => ev0.call(m, n, n === nom ? { ...p, zone } : p);
   try {
-    return faire();
+    return await faire();
   } finally {
     m.ev = ev0;
   }
