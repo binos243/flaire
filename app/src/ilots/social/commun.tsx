@@ -1,5 +1,6 @@
 // Briques communes du social : droit d'accès, bandeaux d'erreur, avatars.
 import { useEffect, useState } from 'preact/hooks';
+import { mesurer } from '../globaux';
 import { boite } from '../store';
 import '../pourtoi/pourtoi.css';
 import './social.css';
@@ -93,4 +94,12 @@ export function estSocialReserve(e: unknown): boolean {
   return (
     e instanceof ErreurSocial && (e.code === 'social_reserve' || e.code === 'email_non_verifie')
   );
+}
+
+const vus = new Set<string>();
+/** Un événement d'affichage n'est envoyé qu'une fois par page, pas à chaque rendu. */
+export function uneFois(nom: string): void {
+  if (vus.has(nom)) return;
+  vus.add(nom);
+  mesurer(nom);
 }

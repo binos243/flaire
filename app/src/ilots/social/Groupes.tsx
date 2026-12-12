@@ -8,7 +8,7 @@ import { Feuille } from '../pourtoi/commun';
 import { contexte, lireDonnees } from '../pourtoi/logique';
 import { afficherToast } from '../pourtoi/toast';
 import { ecrire, lire } from '../store';
-import { Erreur, SocialFerme, useDroit, VerifieTonEmail } from './commun';
+import { Erreur, SocialFerme, uneFois, useDroit, VerifieTonEmail } from './commun';
 import { copier, partagerTexte } from './diffuser';
 import { ecartesGroupe, messageGroupe, normaliserCode, note1 } from './logique';
 import {

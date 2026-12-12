@@ -5,7 +5,7 @@ import { mesurer } from '../globaux';
 import { Feuille } from '../pourtoi/commun';
 import { afficherToast } from '../pourtoi/toast';
 import { ecrire, lire } from '../store';
-import { Av, SocialFerme, useDroit, VerifieTonEmail } from './commun';
+import { Av, SocialFerme, uneFois, useDroit, VerifieTonEmail } from './commun';
 import { copier, partagerTexte } from './diffuser';
 import { feuilleCarte, feuilleEnvoi, versionSocial } from './etat';
 import { FicheAmi } from './FicheAmi';
@@ -228,7 +228,7 @@ export function Amis() {
     );
   if (!soc) return <div aria-busy="true" />;
   if (!soc.verifie) {
-    mesurer('offre_100_vue');
+    uneFois('offre_100_vue');
     return <VerifieTonEmail places={soc.places_restantes} />;
   }
   if (fiche)
@@ -243,7 +243,7 @@ export function Amis() {
       />
     );
   if ((ferme || !soc.droit) && (amis ?? []).length === 0) {
-    mesurer('social_ferme_vu');
+    uneFois('social_ferme_vu');
     return <SocialFerme onPlusTard={ferme ? () => setFerme(false) : undefined} />;
   }
   const ouvrir = () => (soc.droit && !ferme ? setFeuille('ajouter') : setFerme(true));
