@@ -160,7 +160,7 @@ insert into res select 'paiement_droit : non vérifié et anonyme refusés', 'no
 -- ---------- 5. mon_flairplus : l'état de l'appelant, et de lui seul ----------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000401","role":"authenticated"}', true);
 set local role authenticated;
-insert into res select 'mon_flairplus : 4 clés exactement', 'actif,essai_possible,fin_periode,statut',
+insert into res select 'mon_flairplus : 5 clés exactement (debloque_jusqua, lot 3 B1)', 'actif,debloque_jusqua,essai_possible,fin_periode,statut',
   (select string_agg(k, ',' order by k) from jsonb_object_keys(public.mon_flairplus()) k);
 insert into res select '401 : actif, statut actif, fin de période rendue, pas d''essai', 'true,actif,t,false',
   concat_ws(',', public.mon_flairplus()->>'actif', public.mon_flairplus()->>'statut',

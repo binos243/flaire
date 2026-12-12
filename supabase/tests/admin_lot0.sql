@@ -83,14 +83,14 @@ do $$ begin perform count(*) from public.evenements; perform set_config('t.anon_
 exception when others then perform set_config('t.anon_lit_ev', sqlerrm, true); end $$;
 do $$ begin perform set_config('t.anon_reglages', (select count(*) from public.reglages_app)::text, true); end $$;
 -- Liste blanche et tailles (anon)
-select public.evenement('pirate', '{}', 'direct', 'app-test-liste');
-select public.evenement('visite', jsonb_build_object('x', repeat('a', 2100)), 'direct', 'app-test-liste');
-select public.evenement('visite', '{}', repeat('s', 65), 'app-test-liste');
-select public.evenement('visite', '[1,2]', 'direct', 'app-test-liste');
-select public.evenement('visite', '{"ref":"direct","installee":false}', 'direct', 'app-test-liste');
-select public.evenement('reserve_inconnu', '{}', 'direct', 'app-test-liste');
+select public.evenement('pirate', '{}', 'direct', 'b0b0b0b0-0000-4000-8000-0000000000e1');
+select public.evenement('visite', jsonb_build_object('x', repeat('a', 2100)), 'direct', 'b0b0b0b0-0000-4000-8000-0000000000e1');
+select public.evenement('visite', '{}', repeat('s', 65), 'b0b0b0b0-0000-4000-8000-0000000000e1');
+select public.evenement('visite', '[1,2]', 'direct', 'b0b0b0b0-0000-4000-8000-0000000000e1');
+select public.evenement('visite', '{"ref":"direct","installee":false}', 'direct', 'b0b0b0b0-0000-4000-8000-0000000000e1');
+select public.evenement('reserve_inconnu', '{}', 'direct', 'b0b0b0b0-0000-4000-8000-0000000000e1');
 -- Limite de débit : 605 appels sur un même appareil
-do $$ begin for i in 1..605 loop perform public.evenement('connexion', '{}', 'direct', 'app-test-limite'); end loop; end $$;
+do $$ begin for i in 1..605 loop perform public.evenement('visite', '{}', 'direct', 'b0b0b0b0-0000-4000-8000-0000000000e2'); end loop; end $$;
 reset role;
 
 -- non-admin (R1) en aal2
@@ -108,7 +108,7 @@ do $$ begin update public.reglages_app set valeur = true where cle = 'pub_active
 exception when others then perform set_config('t.user_ecrit_reglage', sqlerrm, true); end $$;
 do $$ begin insert into public.reglages_app (cle, valeur) values ('pirate', true); perform set_config('t.user_insere_reglage', 'accepté', true);
 exception when others then perform set_config('t.user_insere_reglage', sqlerrm, true); end $$;
-select public.evenement('note', '{"origine":"pour_toi","etoiles":3}', 'direct', 'app-test-r1');
+select public.evenement('note', '{"origine":"pour_toi","etoiles":3}', 'direct', 'b0b0b0b0-0000-4000-8000-0000000000e3');
 reset role;
 
 -- admin en aal1
@@ -142,7 +142,7 @@ select 'anon refusé sur admin_sante', 'permission denied', current_setting('t.a
 union all select 'anon refusé sur exiger_admin_fort', 'permission denied', current_setting('t.anon_garde')
 union all select 'anon refusé sur prive.admin_sante', 'permission denied', current_setting('t.anon_prive')
 union all select 'anon ne lit pas evenements', 'permission denied', current_setting('t.anon_lit_ev')
-union all select 'anon lit reglages_app (4 lignes)', '4', current_setting('t.anon_reglages')
+union all select 'anon lit reglages_app (toutes les lignes)', (select count(*)::text from public.reglages_app), current_setting('t.anon_reglages')
 union all select 'non-admin refusé (admin_requis)', 'admin_requis', current_setting('t.user_admin')
 union all select 'non-admin : admin_set_reglage refusé', 'admin_requis', current_setting('t.user_set')
 union all select 'utilisateur ne lit pas evenements', 'permission denied', current_setting('t.user_lit_ev')
@@ -152,10 +152,10 @@ union all select 'utilisateur n''écrit pas reglages_app (insert)', 'permission 
 union all select 'admin aal1 refusé (mfa_requise)', 'mfa_requise', current_setting('t.admin_aal1')
 union all select 'admin aal2 accepté (les 5 autres RPC répondent)', '1', (select autres::text from apres)
 -- Mesure
-union all select 'liste blanche, tailles : 1 seul événement gardé sur 6', '1', (select count(*)::text from public.evenements where appareil = 'app-test-liste')
-union all select 'événement gardé = visite anonyme', 'visite/anonyme', (select nom || '/' || coalesce(user_id::text, 'anonyme') from public.evenements where appareil = 'app-test-liste')
-union all select 'limite de débit : 600 gardés sur 605', '600', (select count(*)::text from public.evenements where appareil = 'app-test-limite')
-union all select 'événement connecté : user_id = auth.uid()', '00000000-0000-4000-8000-0000000000a1', (select user_id::text from public.evenements where appareil = 'app-test-r1')
+union all select 'liste blanche, tailles : 1 seul événement gardé sur 6', '1', (select count(*)::text from public.evenements where appareil = 'b0b0b0b0-0000-4000-8000-0000000000e1')
+union all select 'événement gardé = visite anonyme', 'visite/anonyme', (select nom || '/' || coalesce(user_id::text, 'anonyme') from public.evenements where appareil = 'b0b0b0b0-0000-4000-8000-0000000000e1')
+union all select 'limite de débit : 600 gardés sur 605', '600', (select count(*)::text from public.evenements where appareil = 'b0b0b0b0-0000-4000-8000-0000000000e2')
+union all select 'événement connecté : user_id = auth.uid()', '00000000-0000-4000-8000-0000000000a1', (select user_id::text from public.evenements where appareil = 'b0b0b0b0-0000-4000-8000-0000000000e3')
 -- Réglages et journal
 union all select 'admin_set_reglage renvoie la nouvelle valeur', 'true', (select reglage->>'valeur' from apres)
 union all select 'journal_admin : action écrite', 'reglage/pub_active', (select action || '/' || cible from public.journal_admin where admin = '00000000-0000-4000-8000-0000000000c1')
@@ -193,7 +193,7 @@ union all select 'controle doublons +1', '1', (select pg_temp.ctrl(a.controle, '
 union all select 'controle hors_echelle +1', '1', (select pg_temp.ctrl(a.controle, 'hors_echelle') - pg_temp.ctrl(b.controle, 'hors_echelle') from apres a, avant b)::text
 union all select 'controle vu_sans_note +1', '1', (select pg_temp.ctrl(a.controle, 'vu_sans_note') - pg_temp.ctrl(b.controle, 'vu_sans_note') from apres a, avant b)::text
 union all select 'controle pub_sans_consentement +1', '1', (select pg_temp.ctrl(a.controle, 'pub_sans_consentement') - pg_temp.ctrl(b.controle, 'pub_sans_consentement') from apres a, avant b)::text
-union all select 'controle ecart_abonnements indisponible', 'null', coalesce((select pg_temp.ctrl(controle, 'ecart_abonnements') from apres)::text, 'null')
+union all select 'controle ecart_abonnements calculé depuis le lot 3 : +0', '0', (select pg_temp.ctrl(a.controle, 'ecart_abonnements') - pg_temp.ctrl(b.controle, 'ecart_abonnements') from apres a, avant b)::text
 -- Utilisateurs : exclus marqués et listés après les vraies personnes
 union all select 'admin_utilisateurs : X1 exclu test', 'test', (select u->>'exclu' from apres, jsonb_array_elements(utilisateurs) u where u->>'email' = 'x1@example.com')
 union all select 'admin_utilisateurs : admin exclu admin', 'admin', (select u->>'exclu' from apres, jsonb_array_elements(utilisateurs) u where u->>'email' = 'ad@example.com')
