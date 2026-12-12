@@ -317,7 +317,7 @@ describe('carte sponsorisée', () => {
     const vs = page.rangees.findIndex((r) => r.id === 'valeurs_sures');
     expect(s.position).toBe(1 + (vs >= 0 ? 1 : 0) + 1);
     const vide = pagePourToi(
-      ctx({ titres: SEED, sponsorises: camps, abonne: false, consentement: true }),
+      ctx({ titres: SEED.filter((t) => E.isRated(t)), sponsorises: camps, abonne: false, consentement: true }),
     );
     expect(vide.carrousel).toHaveLength(0);
     expect(vide.sponsorise).toBeNull();

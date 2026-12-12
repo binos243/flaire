@@ -429,10 +429,19 @@ function nouveautes(pr: Prepa, maintenant: number): { items: Carte[]; fenetre: n
   return { items, fenetre };
 }
 
-/* Les 4 traits qui font le plus monter la note, sûrs (intervalle au-dessus de 0). */
+/* Les 4 traits qui font le plus monter la note, assez sûrs pour nommer une rangée : effet moins un écart-type
+   au-dessus de 0 (weights() rend l'intervalle à 95 %, soit ±1,96 écart-type). L'intervalle à 95 % entier au-dessus
+   de 0 est trop exigeant : sur les 82 notes de js/seed.js, un seul trait qui monte la note le passe. Sous 4 traits,
+   les rangées « Dans ton style » et « Un peu d'audace » les remplacent (lot3-textes.md, §1.6). */
+export const SIGMA_RANGEE = 1;
 export function traitsQuiMontent(model: Model): string[] {
   return E.weights(model)
-    .filter((w) => TRAITS_ADN.indexOf(w.k) >= 0 && !SANS_RANGEE.has(w.k) && w.mean > 0 && w.lo > 0)
+    .filter(
+      (w) =>
+        TRAITS_ADN.indexOf(w.k) >= 0 &&
+        !SANS_RANGEE.has(w.k) &&
+        w.mean - (SIGMA_RANGEE * (w.hi - w.lo)) / 3.92 > 0,
+    )
     .sort((a, b) => b.mean - a.mean)
     .slice(0, 4)
     .map((w) => w.k);
