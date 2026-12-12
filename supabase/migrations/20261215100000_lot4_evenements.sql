@@ -38,7 +38,7 @@ begin
                        'ecran', 'choix', 'langue', 'n', 'source_chiffre', 'notes', 'deja_vu', 'pas_vu', 'envie',
                        'titre_lien', 'integre', 'lien', 'n_resultats', 'bloc', 'duree_s', 'meme_navigateur', 'etape', 'action',
                        'zone', 'rang', 'a_deux', 'vues', 'vus', 'quoi', 'etat', 'depuis', 'fonction', 'formule', 'campagne', 'm',
-                       'raison', 'canal', 'modele', 'format', 'source', 'lus', 'reconnus', 'ajoutes'])
+                       'raison', 'canal', 'modele', 'format', 'source', 'lus', 'reconnus', 'ajoutes', 'via', 'duree'])
     and (jsonb_typeof(v) in ('number', 'boolean') or (jsonb_typeof(v) = 'string' and char_length(v #>> '{}') <= 40));
 
   if moi is null then
