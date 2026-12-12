@@ -86,6 +86,11 @@ export function relire(): Promise<EtatAbonnement> {
   return enCours;
 }
 
+/** Vrai tant que la première lecture de `mon_flairplus()` et des interrupteurs n'est pas terminée. */
+export function abonnementEnAttente(): boolean {
+  return !abonnement.get().charge;
+}
+
 /** La route #flairplus est ouverte : interrupteur allumé ou personne abonnée. */
 export function flairplusOuvert(): boolean {
   const e = abonnement.get();

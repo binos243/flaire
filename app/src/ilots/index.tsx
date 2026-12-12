@@ -4,6 +4,7 @@
 //   window.Flair.ilots.monter(racine) après chaque rendu ; chaque emplacement reçoit son composant.
 import { type ComponentType, render } from 'preact';
 import {
+  abonnementEnAttente,
   demarrer as demarrerAbonnement,
   flairplusOuvert,
   reinitialiserAbonnement,
@@ -90,6 +91,8 @@ export function monterIlots(): void {
     rafraichir: () => donnees.set(donnees.get() + 1),
     /** Route #flairplus : ouverte si l'interrupteur est allumé ou si la personne est abonnée. */
     flairplusOuvert,
+    /** Première lecture de l'abonnement pas finie : ne pas décider de la route #flairplus. */
+    abonnementEnAttente,
     /** Déconnexion : vide l'état en mémoire des îlots (les clés locales sont effacées par l'ancien code). */
     reinitialiser: () => {
       reinitialiserNoter();

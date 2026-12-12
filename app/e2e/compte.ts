@@ -29,10 +29,13 @@ export async function creerCompte(page: Page, email: string, mdp: string) {
 export async function supprimerCompte(page: Page) {
   await page.goto('/#profil');
   // Lot 3 : chaque réglage du Profil est une ligne repliée ; on ouvre celle qui contient la suppression du compte.
-  await page.locator('details:has(#del-t)').last().evaluate((d) => {
-    (d as HTMLDetailsElement).open = true;
-  });
-  await page.fill('#del-t', 'SUPPRIMER');
+  const champ = page.locator('#del-t');
+  await expect(async () => {
+    if (!(await champ.isVisible()))
+      await page.locator('details:has(#del-t) > summary').last().click();
+    await expect(champ).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 30000 });
+  await champ.fill('SUPPRIMER');
   await page.getByRole('button', { name: 'Supprimer définitivement mon compte' }).click();
   // Après suppression : écran de connexion ou démo sans compte, selon l'état de l'appareil.
   await expect(page.locator('[data-form="auth"], [data-act="dlogin"]').first()).toBeVisible({

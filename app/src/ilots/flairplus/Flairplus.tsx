@@ -403,6 +403,8 @@ export function Flairplus(_props: Record<string, string> = {}) {
     }
   }, [retour]);
 
+  // Rien à montrer avant la première lecture, ni quand la route est fermée (l'ancien code renvoie vers Pour toi).
+  if (!etat.charge || !(etat.flairplusActif || etat.abonne)) return null;
   const abonne = moi.actif;
   const enRetour = retour === 'merci' || retour === 'annule';
   const dejaEssaye = moi.statut !== null;

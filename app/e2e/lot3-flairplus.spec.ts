@@ -135,7 +135,8 @@ test('abonné : page Flair+ et ligne du Profil ; sans essai, deux prix', async (
     await expect(page.locator('[data-fp="barre"]')).toHaveCount(0);
     // Abonné : bandeau, gestion, liste.
     sim.moi = actif;
-    await page.goto('/#flairplus');
+    // Un simple changement de hash ne relit pas l'abonnement : on recharge, comme un retour dans l'appli.
+    await page.reload();
     await expect(page.locator('[data-fp="merci-abonne"]')).toContainText(
       "Merci d'être là. Tout est débloqué.",
       {
