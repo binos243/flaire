@@ -398,7 +398,11 @@ export function Grille({ redo }: { redo: boolean }) {
             : 'Choisis quelques titres que tu aimes. Flair devine la suite.'}
         </p>
         <div class="act">
-          <button type="button" class="ac-btn plein" onClick={() => defiler('ac-grille-h')}>
+          <button
+            type="button"
+            class="ac-btn plein ac-depart"
+            onClick={() => defiler('ac-grille-h')}
+          >
             {lienTitre ? 'Je continue' : 'Je commence'}
           </button>
           <p class="ac-petit">Pas de compte à créer.</p>

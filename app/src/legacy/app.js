@@ -594,7 +594,7 @@
     if (navigator.share) { S.canShare = true; render(); try { Promise.resolve(navigator.share({ text: msg })).catch(function () { }); } catch (e) { } }
     else { S.canShare = false; render(); }
   }
-  function copyMsg() { copyText(inviteMsg(), 'Message copié.'); }
+  function copyMsg() { ev('invitation_partenaire_envoyee'); copyText(inviteMsg(), 'Message copié.'); }
 
   /* ---------- Chercher ---------- */
   function lrow(t, opts) {

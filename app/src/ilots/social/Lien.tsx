@@ -1,12 +1,16 @@
 // Arrivée par un lien (#/ami/…, #/compare/…, #/i/…, #/groupe/…) : le code est gardé en attente, puis appliqué
 // dès que le compte est vérifié (docs/lot4-parcours.md §2 A3 et §4 C1 à C4 ; textes §2.3 et §4.2).
 import { useEffect, useState } from 'preact/hooks';
+import { integre } from '../../premier/integre';
+import { accueil } from '../accueil/store';
 import { mesurer } from '../globaux';
 import { afficherToast } from '../pourtoi/toast';
-import { ecrire, lire } from '../store';
+import { boite, ecrire, lire } from '../store';
+import { phrasePct } from './logique';
+import { goutsCommuns } from './serveur';
 import './social.css';
 import { segment, toucherSocial } from './etat';
-import { type LienEntrant, lireLien } from './logique';
+import { type LienEntrant, lireLien, type TypeLien } from './logique';
 import {
   ajouterAmi,
   codeDe,
@@ -42,12 +46,22 @@ export function capturerLien(): void {
 
 interface FlairData {
   lier?: (code: string) => Promise<string | undefined>;
-  state?: { partenaire?: { prenom?: string } | null; profil?: { code_partage?: string } | null };
+  state?: {
+    partenaire?: { prenom?: string; userId?: string } | null;
+    profil?: { code_partage?: string } | null;
+  };
 }
 const donnees = (): FlairData =>
   (window as unknown as { Flair?: { data?: FlairData } }).Flair?.data ?? {};
 
-async function appliquer(a: Attente): Promise<'fait' | 'echec' | 'attente'> {
+interface Resultat {
+  prenom: string;
+  id: string | null;
+  type: TypeLien;
+}
+const resultatInvite = boite<Resultat | null>(null);
+
+async function appliquer(a: Attente, montrer = false): Promise<'fait' | 'echec' | 'attente'> {
   try {
     if (a.type === 'groupe') {
       const r = await groupeRejoindre(a.code);
@@ -60,6 +74,12 @@ async function appliquer(a: Attente): Promise<'fait' | 'echec' | 'attente'> {
       mesurer('couple_lie');
       afficherToast(`Comptes liés${n ? ` avec ${n}` : ''}.`);
       segment.set('couple');
+      if (montrer)
+        resultatInvite.set({
+          prenom: n || a.prenom || '',
+          id: donnees().state?.partenaire?.userId ?? null,
+          type: a.type,
+        });
     } else {
       if (a.code === (await monCodeAmi())) {
         afficherToast("C'est ton propre lien.");
@@ -70,6 +90,7 @@ async function appliquer(a: Attente): Promise<'fait' | 'echec' | 'attente'> {
       mesurer('ami_ajoute', { via: 'lien' });
       afficherToast(r.deja ? 'Vous êtes déjà amis.' : `${r.prenom} est ton ami.`);
       segment.set('amis');
+      if (montrer) resultatInvite.set({ prenom: r.prenom, id: r.ami, type: a.type });
     }
     toucherSocial();
     return 'fait';
@@ -143,9 +164,31 @@ export function Lien() {
     if (!a || !verifie || !a.commence || invalide) return;
     garder(null);
     setA(null);
-    void appliquer(a);
+    void appliquer(a, true);
   }, [a, verifie, invalide]);
 
+  // événements du questionnaire d'un invité
+  useEffect(() => {
+    if (!a?.commence) return;
+    return accueil.ecouter((e) => {
+      const f = lire<Record<string, boolean>>('invite_evts', {});
+      const une = (n: string) => {
+        if (f[n]) return;
+        f[n] = true;
+        ecrire('invite_evts', f);
+        mesurer(n);
+      };
+      if (e.etape === 'revelation') une('invitation_questionnaire_termine');
+      if (e.email) une('invitation_garder_touche');
+    });
+  }, [a?.commence]);
+  const enCours = !!a?.commence;
+  useEffect(() => {
+    document.body.classList.toggle('so-invite', enCours);
+    return () => document.body.classList.remove('so-invite');
+  }, [enCours]);
+  const res = useBoite(resultatInvite);
+  if (res) return <ResultatInvite r={res} />;
   if (!a) return null;
   const nom = a.prenom || null;
   const ferme = () => {
@@ -184,6 +227,21 @@ export function Lien() {
               Commencer
             </button>
             <p class="pt-petit">Une minute. Sans compte.</p>
+            {integre(navigator.userAgent) !== 'non' ? (
+              <button
+                type="button"
+                class="pt-lien"
+                data-so="ouvrir-navigateur"
+                onClick={() => {
+                  mesurer('ouvrir_navigateur', { integre: integre(navigator.userAgent) });
+                  void navigator.clipboard
+                    ?.writeText(location.href)
+                    .then(() => afficherToast('Lien copié. Colle-le dans ton navigateur.'));
+                }}
+              >
+                Ouvrir dans le navigateur
+              </button>
+            ) : null}
           </>
         )}
         <button type="button" class="pt-lien" onClick={ferme}>
@@ -192,7 +250,13 @@ export function Lien() {
       </div>
     );
   }
-  // Questionnaire en cours (sous l'overlay) : rien à montrer, on attend la vérification.
+  // Questionnaire en cours (sous l'overlay) : un bandeau garde le prénom de la personne qui invite.
+  if (verifie === false && a.type !== 'groupe')
+    return (
+      <div class="so-bandeau" data-so="bandeau-invite">
+        {a.type === 'couple' ? 'Invitation de' : 'Invitation de'} {nom ?? 'un proche'}
+      </div>
+    );
   if (verifie === false || verifie === null) return null;
   if (a.type === 'groupe') return null; // appliqué sans question dès que « commence » vaut vrai
   // Compte vérifié, lien ouvert : demander avant d'agir.
@@ -254,6 +318,36 @@ export function Lien() {
         }}
       >
         Non merci
+      </button>
+    </div>
+  );
+}
+
+function useBoite<T>(b: { get(): T; ecouter(f: (v: T) => void): () => boolean | undefined }): T {
+  const [v, setV] = useState<T>(b.get());
+  useEffect(() => {
+    b.ecouter(setV);
+  }, [b.ecouter]);
+  return v;
+}
+
+function ResultatInvite({ r }: { r: Resultat }) {
+  const [txt, setTxt] = useState<string | null>(null);
+  useEffect(() => {
+    mesurer('invitation_resultat_vu');
+    if (!r.id) return setTxt('Pas encore assez de titres en commun.');
+    goutsCommuns(r.id)
+      .then((g) => setTxt(phrasePct(g.pct) ?? 'Pas encore assez de titres en commun.'))
+      .catch(() => setTxt('Pas encore assez de titres en commun.'));
+  }, [r.id]);
+  const pct = txt?.includes('%');
+  return (
+    <div class="so-pleine" role="dialog" aria-label="Résultat" data-so="resultat-invite">
+      <p class="pt-petit">Toi et {r.prenom}</p>
+      <h1 class="so-h1">{txt ?? '…'}</h1>
+      {!pct && txt ? <p>Plus vous notez, plus on trouve.</p> : null}
+      <button type="button" class="pt-btn pt-p" onClick={() => resultatInvite.set(null)}>
+        Continuer
       </button>
     </div>
   );

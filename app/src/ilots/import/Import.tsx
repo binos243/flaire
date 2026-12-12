@@ -370,7 +370,11 @@ export function Import() {
           {tronque ? <p class="pt-petit">On prend les 1 500 plus récents.</p> : null}
           {bilan.nonReconnus.length > 0 ? (
             <section class="so-carte">
-              <h2>{bilan.nonReconnus.length} titres non reconnus</h2>
+              <h2>
+                {bilan.nonReconnus.length === 1
+                  ? '1 titre non reconnu'
+                  : `${bilan.nonReconnus.length} titres non reconnus`}
+              </h2>
               <button
                 type="button"
                 class="pt-btn"
