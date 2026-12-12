@@ -380,9 +380,55 @@ export function UsageTab() {
             <Indicateur nom="Inscrits par invitation" ind={d.inscrits_invitation} />
             <Indicateur nom="Cartes partagées" ind={d.cartes} />
           </div>
+          <PourToiBloc />
         </>
       )}
     </Vue>
+  );
+}
+
+type PourToi = Record<
+  | 'je_regarde_notes_7j'
+  | 'deja_vu_carrousel'
+  | 'pubs_au_bout'
+  | 'deblocages'
+  | 'refus_sponsorise'
+  | 'essais'
+  | 'essais_payants',
+  Indic
+>;
+
+/** Indicateurs de Pour toi, de Flair+ et des cartes sponsorisées (rpc admin_pourtoi, mêmes cartes que les autres). */
+export function PourToiBloc() {
+  return (
+    <>
+      <h2>Pour toi et Flair+</h2>
+      <Vue<PourToi> nom="admin_pourtoi">
+        {(d) => (
+          <div class="grille">
+            <Indicateur
+              nom="Je regarde, noté sous 7 jours"
+              ind={d.je_regarde_notes_7j}
+              format="sur10"
+            />
+            <Indicateur nom="Déjà vu dans le carrousel" ind={d.deja_vu_carrousel} format="sur10" />
+            <Indicateur
+              nom="Pubs volontaires vues jusqu'au bout"
+              ind={d.pubs_au_bout}
+              format="sur10"
+            />
+            <Indicateur nom="Déblocages de 24 h" ind={d.deblocages} />
+            <Indicateur
+              nom="Cartes sponsorisées refusées"
+              ind={d.refus_sponsorise}
+              format="sur10"
+            />
+            <Indicateur nom="Essais Flair+" ind={d.essais} />
+            <Indicateur nom="Essais devenus payants" ind={d.essais_payants} format="pct" />
+          </div>
+        )}
+      </Vue>
+    </>
   );
 }
 
@@ -512,6 +558,7 @@ export function ReglagesTab() {
               </div>
             ))}
           </div>
+          <Campagnes />
           <h2>Offre des 100 premiers</h2>
           <div class="carte">
             <strong>{d.offre_100.verifies}</strong> comptes vérifiés sur {d.offre_100.limite}
@@ -535,5 +582,254 @@ export function ReglagesTab() {
         </>
       )}
     </Vue>
+  );
+}
+
+type Campagne = {
+  id: number;
+  annonceur: string;
+  titre: string;
+  media: 'movie' | 'tv';
+  tmdb_id: number;
+  debut: string;
+  fin: string;
+  active: boolean;
+  en_cours: boolean;
+  totaux: { personnes: number; vues: number; je_regarde: number; refus: number } | null;
+};
+type Sponsorises = { campagnes: Campagne[]; seuil_personnes: number; interrupteur: boolean };
+type Saisie = {
+  id: number | null;
+  annonceur: string;
+  titre: string;
+  media: 'movie' | 'tv';
+  tmdb_id: string;
+  debut: string;
+  fin: string;
+  active: boolean;
+};
+const VIDE: Saisie = {
+  id: null,
+  annonceur: '',
+  titre: '',
+  media: 'movie',
+  tmdb_id: '',
+  debut: '',
+  fin: '',
+  active: true,
+};
+
+/** Totaux montrés seulement à partir du seuil de personnes (« – » en dessous). */
+export function totauxCampagne(c: Campagne): string {
+  if (!c.totaux) return '–';
+  const t = c.totaux;
+  return `${t.personnes} personnes · ${t.vues} vues · ${t.je_regarde} Je regarde · ${t.refus} refus`;
+}
+
+const MESSAGES_CAMPAGNE: Record<string, string> = {
+  sponsorise_invalide:
+    'Campagne refusée : vérifie les champs (annonceur, titre, numéro du titre, dates de 366 jours au plus).',
+  sponsorise_inconnu: 'Cette campagne n’existe plus.',
+};
+
+/** Campagnes sponsorisées : liste, création, modification, arrêt (rpc admin_sponsorises et admin_sponsorise_ecrire). */
+export function Campagnes() {
+  const [saisie, setSaisie] = useState<Saisie | null>(null);
+  const [erreur, setErreur] = useState('');
+  const [occupe, setOccupe] = useState(false);
+  async function ecrire(c: Saisie, recharger: () => void) {
+    setOccupe(true);
+    setErreur('');
+    try {
+      await rpc('admin_sponsorise_ecrire', {
+        p_id: c.id,
+        p_annonceur: c.annonceur,
+        p_titre: c.titre,
+        p_media: c.media,
+        p_tmdb_id: Number(c.tmdb_id),
+        p_debut: c.debut,
+        p_fin: c.fin,
+        p_active: c.active,
+      });
+      setSaisie(null);
+      recharger();
+    } catch (e) {
+      const msg = String((e as { message?: string }).message ?? '');
+      const code = Object.keys(MESSAGES_CAMPAGNE).find((k) => msg.includes(k));
+      setErreur(code ? (MESSAGES_CAMPAGNE[code] as string) : messageErreur(e));
+    }
+    setOccupe(false);
+  }
+  return (
+    <>
+      <h2>Campagnes sponsorisées</h2>
+      <Vue<Sponsorises> nom="admin_sponsorises">
+        {(d, recharger) => (
+          <div class="carte" data-campagnes>
+            <div class="mu">
+              Interrupteur : {d.interrupteur ? 'activé' : 'désactivé'}. Totaux affichés à partir de{' '}
+              {d.seuil_personnes} personnes.
+            </div>
+            {erreur && <Erreur message={erreur} />}
+            {d.campagnes.length === 0 && <div class="mu">Aucune campagne.</div>}
+            {d.campagnes.map((c) => (
+              <div class="avis" key={c.id} data-campagne={c.id}>
+                <strong>{c.annonceur}</strong> · {c.titre}
+                <div class="mu">
+                  {dateCourte(c.debut)} au {dateCourte(c.fin)} ·{' '}
+                  {c.active ? (c.en_cours ? 'en cours' : 'programmée') : 'arrêtée'}
+                </div>
+                <div class="mu">{totauxCampagne(c)}</div>
+                <div class="pile" style={{ gridTemplateColumns: '1fr 1fr', marginTop: '8px' }}>
+                  <button
+                    type="button"
+                    class="sec"
+                    onClick={() =>
+                      setSaisie({
+                        id: c.id,
+                        annonceur: c.annonceur,
+                        titre: c.titre,
+                        media: c.media,
+                        tmdb_id: String(c.tmdb_id),
+                        debut: c.debut,
+                        fin: c.fin,
+                        active: c.active,
+                      })
+                    }
+                  >
+                    Modifier
+                  </button>
+                  {c.active && (
+                    <button
+                      type="button"
+                      class="sec"
+                      disabled={occupe}
+                      onClick={() =>
+                        ecrire(
+                          {
+                            id: c.id,
+                            annonceur: c.annonceur,
+                            titre: c.titre,
+                            media: c.media,
+                            tmdb_id: String(c.tmdb_id),
+                            debut: c.debut,
+                            fin: c.fin,
+                            active: false,
+                          },
+                          recharger,
+                        )
+                      }
+                    >
+                      Arrêter
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {saisie ? (
+              <form
+                class="pile"
+                style={{ marginTop: '12px' }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void ecrire(saisie, recharger);
+                }}
+              >
+                <h3>{saisie.id === null ? 'Nouvelle campagne' : 'Modifier la campagne'}</h3>
+                <div>
+                  <label for="sp-annonceur">Annonceur</label>
+                  <input
+                    id="sp-annonceur"
+                    type="text"
+                    maxLength={60}
+                    value={saisie.annonceur}
+                    onInput={(e) => setSaisie({ ...saisie, annonceur: e.currentTarget.value })}
+                  />
+                </div>
+                <div>
+                  <label for="sp-titre">Titre du film ou de la série</label>
+                  <input
+                    id="sp-titre"
+                    type="text"
+                    maxLength={120}
+                    value={saisie.titre}
+                    onInput={(e) => setSaisie({ ...saisie, titre: e.currentTarget.value })}
+                  />
+                </div>
+                <div>
+                  <label for="sp-media">Type</label>
+                  <select
+                    id="sp-media"
+                    value={saisie.media}
+                    onChange={(e) =>
+                      setSaisie({
+                        ...saisie,
+                        media: e.currentTarget.value === 'tv' ? 'tv' : 'movie',
+                      })
+                    }
+                  >
+                    <option value="movie">Film</option>
+                    <option value="tv">Série</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="sp-tmdb">Numéro du titre (TMDB)</label>
+                  <input
+                    id="sp-tmdb"
+                    type="text"
+                    inputMode="numeric"
+                    value={saisie.tmdb_id}
+                    onInput={(e) => setSaisie({ ...saisie, tmdb_id: e.currentTarget.value })}
+                  />
+                </div>
+                <div>
+                  <label for="sp-debut">Début (AAAA-MM-JJ)</label>
+                  <input
+                    id="sp-debut"
+                    type="text"
+                    placeholder="2026-12-20"
+                    value={saisie.debut}
+                    onInput={(e) => setSaisie({ ...saisie, debut: e.currentTarget.value })}
+                  />
+                </div>
+                <div>
+                  <label for="sp-fin">Fin (AAAA-MM-JJ)</label>
+                  <input
+                    id="sp-fin"
+                    type="text"
+                    placeholder="2027-01-20"
+                    value={saisie.fin}
+                    onInput={(e) => setSaisie({ ...saisie, fin: e.currentTarget.value })}
+                  />
+                </div>
+                <label class="case">
+                  <input
+                    type="checkbox"
+                    checked={saisie.active}
+                    onChange={(e) => setSaisie({ ...saisie, active: e.currentTarget.checked })}
+                  />{' '}
+                  Campagne active
+                </label>
+                <button type="submit" class="bouton" disabled={occupe}>
+                  Enregistrer
+                </button>
+                <button type="button" class="sec" onClick={() => setSaisie(null)}>
+                  Annuler
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                class="sec"
+                style={{ marginTop: '12px' }}
+                onClick={() => setSaisie({ ...VIDE })}
+              >
+                Nouvelle campagne
+              </button>
+            )}
+          </div>
+        )}
+      </Vue>
+    </>
   );
 }

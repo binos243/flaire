@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { actions, type Etoiles, mesure, type Resume, type Titre } from './actions';
 import { EmplacementPub } from './EmplacementPub';
+import { useAbonnement } from './flairplus/commun';
+import { lireMoi } from './flairplus/logique';
+import { OffreEssai, offreAFaire } from './flairplus/OffreEssai';
 import { assurerCompte, compterSerieFaite, etat, maj, seriesFaites } from './noter/etat';
 import {
   annuler,
@@ -355,6 +358,12 @@ function Recompense({ s, apres }: { s: Serie; apres: Resume | null }) {
   const utiles = s.reponses.filter((r) => r.genre === 'note').length;
   const c = comparer(s.avant, apres, utiles);
   const encore = file && file.length > 0 ? file : null;
+  // Offre d'essai à 30 notes (relance à 60) : à la place de la bannière pub ce jour-là, jamais avant 30 notes.
+  const { etat } = useAbonnement();
+  const palier =
+    etat.charge && etat.flairplusActif
+      ? offreAFaire(s.avant?.notes ?? null, apres?.notes ?? null, lireMoi(etat.brut).essaiPossible)
+      : null;
   return (
     <section class="nt-recompense" aria-labelledby="nt-rec">
       <h1 id="nt-rec" class="nt-h1">
@@ -387,7 +396,11 @@ function Recompense({ s, apres }: { s: Serie; apres: Resume | null }) {
         </button>
       </div>
       <div class="nt-pub">
-        <EmplacementPub lieu="recompense" />
+        {palier ? (
+          <OffreEssai palier={palier} />
+        ) : (
+          etat.charge && <EmplacementPub lieu="recompense" />
+        )}
       </div>
     </section>
   );

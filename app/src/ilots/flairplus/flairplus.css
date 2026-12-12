@@ -1,0 +1,311 @@
+/* Flair+ : page, feuille, ligne du Profil, rappel, offre. Maquettes docs/maquettes/lot3/flairplus*.html (390 px). */
+.fp-page {
+  padding: 0 0 190px;
+}
+.fp-haut {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  margin: -14px 0 0 -8px;
+}
+.fp-haut h1 {
+  margin: 0;
+  font: 800 26px / 1 var(--disp);
+  letter-spacing: 0.03em;
+}
+.fp-retour {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--tx);
+}
+.fp-ico {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.fp-carte {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  margin: 12px 0 0;
+}
+.fp-carte h2,
+.fp-feuille h2 {
+  margin: 0;
+  font: 700 20px / 1.25 var(--ui);
+}
+.fp-carte p,
+.fp-feuille p {
+  margin: 0;
+}
+.fp-petit {
+  font-size: 13px;
+  color: var(--mu);
+  line-height: 1.4;
+}
+.fp-liste {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.fp-liste li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  line-height: 1.35;
+}
+.fp-liste .fp-ico {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  stroke: var(--ok);
+}
+.fp-plus .fp-ico {
+  stroke: var(--ac);
+}
+.fp-liste a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  width: 100%;
+  text-decoration: none;
+  font-weight: 600;
+}
+.fp-bandeau {
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(76, 214, 138, 0.45);
+  background: rgba(76, 214, 138, 0.12);
+  font-weight: 700;
+}
+.fp-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--s2);
+  color: var(--tx);
+  font: 700 16px / 1.2 var(--ui);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.fp-btn small {
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+.fp-btn-p {
+  background: var(--ac);
+  color: var(--ac-d);
+  border-color: var(--ac);
+}
+.fp-btn[disabled] {
+  opacity: 0.55;
+}
+.fp-lien {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--mu);
+  font: 700 14px / 1.2 var(--ui);
+  cursor: pointer;
+}
+.fp-prix {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.fp-prix .fp-btn {
+  min-height: 60px;
+}
+.fp-prix-annuel {
+  position: relative;
+}
+.fp-badge {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  z-index: 1;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--ok);
+  color: #06180e;
+}
+.fp-erreur {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 79, 94, 0.5);
+  background: rgba(255, 79, 94, 0.1);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.fp-erreur .fp-btn,
+.fp-erreur .fp-lien {
+  margin-top: 8px;
+}
+.fp-barre {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  z-index: 25;
+  padding: 10px 16px;
+  background: rgba(14, 14, 17, 0.96);
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 760px) {
+  .fp-barre {
+    bottom: 0;
+  }
+}
+.fp-etat {
+  margin: 12px 0 0;
+}
+.fp-etat h2 {
+  margin-bottom: 8px;
+}
+.fp-etat .fp-btn {
+  margin-top: 14px;
+}
+.fp-pub {
+  margin-top: 16px;
+}
+.fp-pub .fp-petit {
+  text-align: center;
+  margin-top: 6px;
+}
+.fp-pastille {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(76, 214, 138, 0.14);
+  color: var(--ok);
+  border: 1px solid rgba(76, 214, 138, 0.45);
+}
+.fp-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fp-tete + .fp-btn {
+  margin-top: 12px;
+}
+.fp-btn + .fp-petit {
+  text-align: center;
+  margin-top: 6px;
+}
+
+/* Feuille d'une fonction */
+.fp-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.fp-feuille {
+  width: 100%;
+  max-width: 520px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  padding: 10px 16px calc(22px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 10px;
+}
+.fp-prise {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--s3);
+  margin: 0 auto 6px;
+}
+.fp-message {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 70;
+  margin: 0 auto;
+  max-width: 420px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--s3);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+}
+
+/* Ligne du Profil, rappel, offre */
+.fp-rappel {
+  margin: 12px 0;
+  padding: 14px 16px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+}
+.fp-rappel p {
+  margin: 0;
+}
+.fp-offre {
+  margin-top: 24px;
+  padding: 16px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+}
+.fp-offre h2 {
+  margin: 0;
+  font: 700 20px / 1.25 var(--ui);
+}
+.fp-offre p {
+  margin: 0;
+}
+.fp-fond {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+.fp-feuille {
+  position: relative;
+}

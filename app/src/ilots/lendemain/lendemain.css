@@ -1,0 +1,80 @@
+/* Question du lendemain : maquette docs/maquettes/lot3/lendemain.html (feuille du bas, 4 mots, 3 liens). */
+.ld {
+  padding-top: 10px;
+}
+.ld-x {
+  position: absolute;
+  right: 8px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: var(--tx);
+  padding: 0;
+}
+.ld-x svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.ld-tete {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding-right: 40px;
+}
+.ld-tete h2 {
+  font: 700 24px / 1.2 var(--ui);
+}
+.ld-aff {
+  width: 64px;
+  height: 94px;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ld-aff .pt-po {
+  font-size: 14px;
+  padding: 6px;
+}
+.ld-notes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 20px;
+}
+.ld-note {
+  min-height: 64px;
+  padding: 6px 2px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--s3);
+  color: var(--tx);
+  font: 700 16px / 1.2 var(--ui);
+}
+.ld-note.pt-p {
+  background: var(--ac);
+  color: var(--ac-d);
+  border-color: var(--ac);
+}
+.ld-liens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 6px;
+  margin-top: 10px;
+}
+.ld-apres {
+  margin-top: 20px;
+  min-height: 64px;
+}
+.ld-apres p:first-child {
+  font-weight: 700;
+  font-size: 18px;
+}

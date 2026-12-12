@@ -548,24 +548,12 @@
     return rows;
   }
   function viewPourToi() {
-    var st = settings(), h = head('Pour toi', 'Le chiffre sous chaque titre, c’est la note que Flair te voit lui mettre, sur 10.');
-    if (S.err.discover) h += banner(S.err.discover, 'discover');
-    h += loader('link');
+    /* Lot 3 : tout Pour toi vient des îlots rappel-essai, pourtoi et lendemain (ilots/pourtoi, ilots/lendemain). */
+    var h = '<h1 class="pt-h1">Pour toi</h1>';
     h += '<div data-ilot="bandeau-verif" data-ou="pourtoi"></div>';
-    h += '<div class="chips" role="group" aria-label="Type de titre">' + [['tout', 'Tout'], ['film', 'Films'], ['serie', 'Séries']].map(function (x) { return '<button class="chip" type="button" data-act="type" data-v="' + x[0] + '" aria-pressed="' + (S.type === x[0]) + '">' + x[1] + '</button>'; }).join('') +
-      '<button class="chip" type="button" data-act="mine" aria-pressed="' + S.mine + '">Sur mes abonnements</button></div>';
-    if (S.mine && !st.plateformes.length) h += '<p class="muted small" style="margin-top:10px">Tu n’as choisi aucune plateforme : <a href="#profil">choisis-les dans ton profil</a>.</p>';
-    var b = busy(), rows = homeRows();
-    var secRow = function (r) { return '<section class="sec" aria-label="' + esc(r.titre) + '"><div class="sec-h"><h2>' + esc(r.titre) + '</h2><p>' + esc(r.sous) + '</p></div>' + rail(r.id, r.titre, r.items) + '</section>'; };
-    var form = '<form class="panel" data-form="discover" style="margin:16px 0 0"><div class="lbl" style="margin-top:0" id="foc-l">Envie du moment</div><div class="chips" role="group" aria-labelledby="foc-l" style="margin-bottom:12px">' +
-      FOCI.map(function (x) { return '<button class="chip" type="button" data-act="focus" data-v="' + (x[0] || '') + '" aria-pressed="' + (S.focus === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
-      '<button class="btn btn-p" type="submit"' + (b || !sampleOn() ? ' disabled' : '') + '>Trouver de nouveaux titres</button></form>' + loader('discover');
-    if (!sampleOn()) form += '<div style="margin-top:8px">' + (ds().sampleState === 'loading' && D ? '<p class="muted small">Connexion à TMDB…</p>' : claudeNote()) + '</div>';
-    var plan = settings().toutAcces !== false ? '' : '<div class="sec">' + planCard() + '</div>'; // accès à tout : pas besoin de choisir un abonnement
-    if (rows.length) h += secRow(rows[0]) + '<div class="affw">' + affineLink() + '</div>' + form + plan;
-    else h += form + plan;
-    if (!rows.length) h += '<div class="empty"><h3>Aucune recommandation pour l’instant</h3><p>Il n’y a pas de titre à proposer' + (S.mine || S.type !== 'tout' ? ' avec ces filtres' : ' : tu as tout noté ou écarté') + '. Cherche de nouveaux titres, ils apparaîtront ici avec leur note prévue.</p></div>';
-    rows.slice(1).forEach(function (r) { h += secRow(r); });
+    h += '<div data-ilot="rappel-essai"></div>';
+    h += '<div data-ilot="pourtoi"></div>';
+    h += '<div data-ilot="lendemain"></div>';
     h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Flair ?</button></p>';
     return h;
   }
@@ -682,46 +670,32 @@
 
   /* ---------- Profil ---------- */
   function viewProfil() {
-    var ev = S.ev, st = settings(), d = ds();
-    var h = head('Profil', 'Ce que Flair a compris de ton goût, et à quel point il se trompe.');
-    if (ev.n < 10) h += '<div class="stats"><div class="stat"><b>' + ev.n + '</b><span>titre' + (ev.n > 1 ? 's' : '') + ' noté' + (ev.n > 1 ? 's' : '') + '</span></div><div class="stat" style="grid-column:span 2"><span style="margin:0;font-size:16px;color:var(--tx)">' + NOACC + '</span></div></div>';
-    else h += '<div class="stats">' + (ev.accSure != null ? '<div class="stat stat-sur"><b>' + Math.round(ev.accSure * 100) + ' %</b><span>de justesse quand Flair est sûr (' + Math.round(ev.cover * 100) + ' % des titres). Chaque titre est prédit sans connaître sa note</span></div>' : '') + '<div class="stat"><b>' + ev.n + '</b><span>titres notés</span></div>' +
-      '<div class="stat"><b>' + Math.round(ev.acc * 100) + ' %</b><span>de justesse sur tous les titres, contre ' + Math.round(ev.accBase * 100) + ' % sans modèle</span></div>' +
-      '<div class="stat"><b>' + fr1(ev.mae) + '</b><span>d’erreur moyenne sur 10, contre ' + fr1(ev.maeBase) + ' sans modèle</span></div></div>';
-    var ws = E.weights(S.model), sc = 3;
-    ws.forEach(function (w) { sc = Math.max(sc, Math.ceil(Math.max(Math.abs(w.lo), Math.abs(w.hi)))); });
-    h += '<section class="sec" aria-labelledby="dna-h"><div class="sec-h"><h2 id="dna-h">Ton ADN</h2><p>Effet de chaque trait sur ta note, en points sur 10. Le trait fin est l’intervalle à 95 %.</p></div><div class="panel dna" role="list">' +
-      ws.map(function (w) { return '<div class="dna-r" role="listitem"><span class="lb">' + esc(w.label) + '</span><span class="vl">' + sgn(w.mean) + '</span>' + dbar(w.mean, sc, w.lo, w.hi) + '</div>'; }).join('') + '</div></section>';
-    var ts = E.traitStats(titles());
-    h += '<section class="sec" aria-labelledby="ts-h"><div class="sec-h"><h2 id="ts-h">Par trait</h2><p>Parmi tes titres où le trait pèse (2 ou 3).</p></div><div class="panel" style="padding:8px 12px"><table class="tbl ts"><thead><tr><th scope="col">Trait</th><th scope="col">Titres</th><th scope="col">Adorés</th><th scope="col">Ratés</th></tr></thead><tbody>' +
-      ts.map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td class="num">' + r.n + '</td><td class="num">' + (r.n ? Math.round(r.love * 100) + ' %' : '–') + '</td><td class="num">' + (r.n ? Math.round(r.bad * 100) + ' %' : '–') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
-    var hon = E.honesty(titles());
-    h += '<section class="sec" aria-labelledby="hon-h"><div class="sec-h"><h2 id="hon-h">Prévisions contre réalité</h2><p>Le seul vrai test : ce que le modèle avait prévu avant que tu voies le titre.</p></div>';
-    if (!hon.n) h += '<div class="empty"><p>Aucune prévision figée pour l’instant. Note des titres proposés dans Noter : leur prévision est gardée avant ta note.</p></div>';
-    else h += '<p>' + hon.n + ' prévision' + (hon.n > 1 ? 's' : '') + ' vérifiée' + (hon.n > 1 ? 's' : '') + ' : erreur moyenne <b>' + fr1(hon.mae) + '</b>, bon côté du « j’aime » dans <b>' + Math.round(hon.acc * 100) + ' %</b> des cas.</p><ul class="pairs">' + hon.pairs.map(function (x) { return '<li><span>' + esc(x.titre) + '</span><span class="tabular">prévu ' + fr1(x.prevu) + ' · réel ' + fr1(x.reel) + '</span></li>'; }).join('') + '</ul>';
-    h += '</section>';
-    var sentences = isSeed() ? String(F.PROFILE_TEXT || '').split('. ').filter(Boolean) : [];
-    if (sentences.length) h += '<section class="sec" aria-labelledby="pt-h"><div class="sec-h"><h2 id="pt-h">Ton profil en phrases</h2></div><ul class="sent">' + sentences.map(function (s) { s = s.trim(); if (!/[.!?»)]$/.test(s)) s += '.'; return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
-    h += accountSection() + coupleSection();
-    h += avisSection();
+    var st = settings();
+    // Lot 3 : blocs 1 à 4 dans l'îlot « profil » ; réglages en lignes dépliables (une par ligne, sans jargon).
+    var ui = F.pfUi = F.pfUi || { open: {}, delAbo: false };
+    if (!F.pfToggle) { F.pfToggle = true; $view.addEventListener('toggle', function (e) { var dt = e.target, k = dt && dt.getAttribute && dt.getAttribute('data-k'); if (k && dt.tagName === 'DETAILS') F.pfUi.open[k] = dt.open; }, true); }
+    var chev = '<svg class="pf-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+    function ln(k, titre, corps, cls) { return '<details class="pf-ligne' + (cls ? ' ' + cls : '') + '" data-k="' + k + '"' + (ui.open[k] ? ' open' : '') + '><summary><span class="pf-ligne-t">' + titre + '</span>' + chev + '</summary><div class="pf-corps">' + corps + '</div></details>'; }
     var plats = F.PLATFORMS || [];
-    h += '<section class="sec set" aria-labelledby="set-h"><h2 id="set-h">Réglages</h2>' +
-      '<div><h3>Mes plateformes</h3><div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div></div>' +
-      '<div><h3>Époque des recommandations</h3><div class="chips" role="group" aria-label="Époque des recommandations">' + EPOQUES.map(function (x) { return '<button class="chip" type="button" data-act="epoque" data-v="' + x[0] + '" aria-pressed="' + (st.epoque === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="muted small" style="margin-top:8px">Les titres plus anciens ne sont plus proposés, ni dans « Pour toi » ni dans « Noter ». La recherche les trouve toujours.</p></div>' +
-      '<div><label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Grille stricte</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label></div>' +
-      '<div><label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Tout le catalogue m’est accessible</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label></div>' +
-      '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
-      (S.exportText != null ? '<p class="muted small" style="margin-top:10px">Le téléchargement n’est pas possible ici. Copie ce texte et garde-le :</p><textarea id="exp-text" readonly aria-label="Export JSON">' + esc(S.exportText) + '</textarea><button class="btn btn-s" type="button" data-act="copy">Copier dans le presse-papiers</button>' : '') + '</div>' +
-      '<div><h3>Importer</h3><div class="field"><label for="imp-file">Fichier JSON</label><input type="file" id="imp-file" accept="application/json,.json" data-act="importfile"></div><div class="field" style="margin-top:12px"><label for="imp-text">Ou colle le texte</label><textarea id="imp-text" data-bind="impText" placeholder="Colle ici un export Flair">' + esc(S.impText) + '</textarea></div><button class="btn" type="button" data-act="import" style="margin-top:10px">Importer le texte</button></div>' +
-      '<div class="status" role="status"><div><span class="dot ' + (d.sampleState === 'on' ? 'on' : d.sampleState === 'off' ? 'off' : '') + '"></span>' + esc(d.sampleState === 'on' ? 'TMDB : disponible.' : d.sampleState === 'off' ? UNAVAILABLE : d.sampleState === 'error' ? 'TMDB : erreur de connexion.' : 'TMDB : connexion en cours…') + '</div>' +
-      '<div><span class="dot on"></span>Tes notes sont enregistrées dans ton compte.</div></div>' +
-      '<div><h3>Questionnaire</h3><p class="muted small">Refais le questionnaire de départ. Tes notes ne sont pas effacées.</p><button class="btn" type="button" data-act="redo">Refaire le questionnaire</button></div>' +
-      '<div><h3>Visite guidée</h3><button class="btn" type="button" data-act="revisite">Revoir la visite</button></div>' +
-      '<div>' + ATTR + '</div></section>';
-    h += dangerSection();
+    var h = '<div class="pf-page"><h1>Profil</h1><div data-ilot="profil"></div>';
+    h += '<section class="pf-reglages" aria-labelledby="set-h"><h2 id="set-h">Réglages</h2><div class="pf-liste"><div class="pf-liste-in">' +
+      '<div data-ilot="flairplus-ligne"></div>' +
+      ln('plateformes', 'Mes plateformes', '<div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div>') +
+      ln('epoque', 'Époque', '<div class="chips" role="group" aria-label="Époque des recommandations">' + EPOQUES.map(function (x) { return '<button class="chip" type="button" data-act="epoque" data-v="' + x[0] + '" aria-pressed="' + (st.epoque === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="muted small">Les titres plus anciens ne sont plus proposés, ni dans « Pour toi » ni dans « Noter ». La recherche les trouve toujours.</p>') +
+      ln('stricte', 'Grille stricte', '<label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Grille stricte</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label>') +
+      ln('catalogue', 'Tout le catalogue', '<label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Tout le catalogue m’est accessible</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label>') +
+      ln('compte', 'Compte', accountSection() + coupleSection()) +
+      ln('avis', 'Avis', avisSection()) +
+      '<button class="pf-ligne pf-ligne-act" type="button" data-act="revisite"><span class="pf-ligne-t">Revoir la visite</span>' + chev + '</button>' +
+      ln('questionnaire', 'Refaire le questionnaire', '<p class="muted small">Refais le questionnaire de départ. Tes notes ne sont pas effacées.</p><button class="btn" type="button" data-act="redo">Refaire le questionnaire</button>') +
+      ln('export', 'Exporter / Importer', '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
+        (S.exportText != null ? '<p class="muted small" style="margin-top:10px">Le téléchargement n’est pas possible ici. Copie ce texte et garde-le :</p><textarea id="exp-text" readonly aria-label="Export JSON">' + esc(S.exportText) + '</textarea><button class="btn btn-s" type="button" data-act="copy">Copier dans le presse-papiers</button>' : '') + '</div>' +
+        '<div><h3>Importer</h3><div class="field"><label for="imp-file">Fichier JSON</label><input type="file" id="imp-file" accept="application/json,.json" data-act="importfile"></div><div class="field" style="margin-top:12px"><label for="imp-text">Ou colle le texte</label><textarea id="imp-text" data-bind="impText" placeholder="Colle ici un export Flair">' + esc(S.impText) + '</textarea></div><button class="btn" type="button" data-act="import" style="margin-top:10px">Importer le texte</button></div>') +
+      ln('suppr', 'Supprimer mon compte', '<div data-ilot="flairplus-ligne" data-mode="suppression"></div>' + dangerSection(), 'pf-ligne-danger') +
+      '</div></div></section>';
+    h += '<div class="pf-pied">' + ATTR + '</div></div>';
     return h;
   }
-
 
   function isSeed() { var p = ds().profil; return !!(p && p.reglages && p.reglages.seed); }
   function accountSection() {
@@ -780,7 +754,7 @@
       S.delBusy = false; S.delText = '';
       try { Object.keys(localStorage).forEach(function (k) { if (uid && k.indexOf('flair:v3:' + uid + ':') === 0) localStorage.removeItem(k); }); } catch (e) { }
       doLogout();
-    }, function (e) { S.delBusy = false; S.delErr = e && e.code === 'reseau' ? AUTH_ERR.reseau : e && (e.code === 'deja_inscrit' || e.code === 'abonnement_actif') ? AUTH_ERR.abonnement_actif : 'Suppression impossible pour le moment. Réessaie.'; render(); });
+    }, function (e) { S.delBusy = false; var abo = e && (e.code === 'deja_inscrit' || e.code === 'abonnement_actif'); if (abo) { F.pfUi = F.pfUi || { open: {}, delAbo: false }; F.pfUi.delAbo = true; F.pfUi.open.suppr = true; } S.delErr = abo ? null : e && e.code === 'reseau' ? AUTH_ERR.reseau : 'Suppression impossible pour le moment. Réessaie.'; render(); });
   }
   /* ---------- tableau de bord administrateur ---------- */
   function checkAdmin() {

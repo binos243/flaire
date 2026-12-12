@@ -175,3 +175,92 @@ export async function lancerSequence(
     }
   });
 }
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Pub volontaire (lot 3, F2) : « Regarde une pub, débloque Flair+ pendant 24 h ». Construite, mais ÉTEINTE.
+ *
+ * Rien n'est affiché tant que `pub_active` est faux. Aucun fournisseur d'annonce récompensée n'est branché : il
+ * attend Ad Manager sur le web, ou AdMob dans l'appli. Sans fournisseur, la personne ne voit aucun bouton ; seul
+ * l'événement « indisponible » part. En local, `?pubtest=1` simule une pub de quelques secondes.
+ * Le déblocage lui-même est décidé par le serveur (`pub_debloquer`, une fois par 24 h, refusé à un abonné).
+ * ------------------------------------------------------------------------------------------------------------ */
+export type ActionPubVolontaire =
+  | 'proposee'
+  | 'commencee'
+  | 'accordee'
+  | 'interrompue'
+  | 'indisponible';
+
+export interface FournisseurRecompense {
+  /** Charge une annonce ; faux si aucune n'est disponible. */
+  charger(): Promise<boolean>;
+  /** Montre l'annonce ; vrai si elle est allée jusqu'au bout. */
+  montrer(): Promise<boolean>;
+}
+
+/** Aucun fournisseur réel pour l'instant : seul le mode d'essai local en simule un. */
+export function fournisseurRecompense(): FournisseurRecompense | null {
+  if (!modeEssai()) return null;
+  const attente = Number(new URLSearchParams(location.search).get('pubduree') ?? 1500);
+  return {
+    charger: async () => true,
+    montrer: () => new Promise((r) => setTimeout(() => r(attente > 0), Math.max(0, attente))),
+  };
+}
+
+export interface ConditionsPubVolontaire {
+  pubActive: boolean;
+  flairplusActif: boolean;
+  /** Abonné, en essai ou impayé dans sa grâce. */
+  abonne: boolean;
+  /** Un déblocage de 24 h est déjà en cours. */
+  debloque: boolean;
+  /** Compte vérifié : le serveur refuse les comptes anonymes. */
+  compteVerifie: boolean;
+}
+
+/** Décision pure : faut-il envisager le bouton ? (le fournisseur est vérifié à part). */
+export function pubVolontaireAutorisee(c: ConditionsPubVolontaire): boolean {
+  return c.pubActive && c.flairplusActif && !c.abonne && !c.debloque && c.compteVerifie;
+}
+
+export function mesurerPubRecompense(action: ActionPubVolontaire): void {
+  mesurer('pub_recompense', { action });
+}
+
+interface ClientRpc {
+  rpc(n: string): PromiseLike<{ data: unknown; error: unknown }>;
+}
+
+export type IssuePubVolontaire =
+  | { issue: 'accordee'; jusqua: string | null }
+  | { issue: 'interrompue' | 'indisponible' | 'refusee' };
+
+/** Charge, montre, puis demande le déblocage au serveur. Ne lève jamais. */
+export async function lancerPubVolontaire(
+  f: FournisseurRecompense | null,
+  client: ClientRpc | null = (flair().cloud?.client as unknown as ClientRpc | undefined) ?? null,
+): Promise<IssuePubVolontaire> {
+  if (!f || !client || !(await f.charger().catch(() => false))) {
+    mesurerPubRecompense('indisponible');
+    return { issue: 'indisponible' };
+  }
+  mesurerPubRecompense('commencee');
+  const fini = await f.montrer().catch(() => false);
+  if (!fini) {
+    mesurerPubRecompense('interrompue');
+    return { issue: 'interrompue' };
+  }
+  try {
+    const r = await client.rpc('pub_debloquer');
+    const d = r.data as { debloque_jusqua?: unknown; refus?: unknown } | null;
+    if (r.error || !d || d.refus) return { issue: 'refusee' };
+    mesurerPubRecompense('accordee');
+    return {
+      issue: 'accordee',
+      jusqua: typeof d.debloque_jusqua === 'string' ? d.debloque_jusqua : null,
+    };
+  } catch {
+    return { issue: 'refusee' };
+  }
+}

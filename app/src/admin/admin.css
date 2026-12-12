@@ -279,7 +279,8 @@ button:disabled {
 input[type="email"],
 input[type="password"],
 input[type="text"],
-input[type="tel"] {
+input[type="tel"],
+select {
   width: 100%;
   background: var(--s2);
   color: var(--tx);
@@ -435,4 +436,16 @@ details ul {
   border-bottom: 1px solid var(--line);
   padding: 10px 0;
   font-size: 14px;
+}
+
+label.case {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tx);
+  font-size: 15px;
+}
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
 }
