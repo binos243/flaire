@@ -41,5 +41,16 @@ Aubin a demandé, le 12 décembre 2026, **une nouvelle conversation Claude Code 
 ## État
 
 - **Lots 0, 1, 2** : terminés, en ligne sur la préversion.
-- **Lot 3** (branche `lot3`) : textes, plan, maquettes faits ; F0 (contrat ancien code / îlots) fait ; M1 (moteur `pourtoi.ts`, `profil.ts`) et B1 (migration `20261214090000_lot3_pourtoi.sql`, `simuler.ts`) en cours au 12 décembre. Reste : appliquer et tester la migration B1, F1 (Pour toi, lendemain, carte sponsorisée) et F2 (Profil, Flair+, pub volontaire) selon `docs/lot3-plan.md` §5, un contrôle final unique (critères du §7 et 4 profils), revue de sécurité des fichiers serveur changés, nettoyage, préversion, rapport à Aubin.
+- **Lot 3** (branche `lot3`), état au 12 décembre :
+  - Fait : textes (`lot3-textes.md`), plan (`lot3-plan.md`), maquettes (`maquettes/lot3/`), F0 (contrat ancien code / îlots), M1 (moteur `engine/pourtoi.ts`, `engine/profil.ts`, 209 tests verts, golden identique), B1 (fichiers écrits et testés sur un PostgreSQL local).
+  - **À faire, dans cet ordre :**
+    1. **Appliquer** `supabase/migrations/20261214090000_lot3_pourtoi.sql` avec `apply_migration` (nom `lot3_pourtoi`), puis passer `supabase/tests/lot3_pourtoi.sql` (67 tests) et `lot3_recommandes.sql` (35 tests) dans une transaction annulée.
+    2. Mettre à jour deux anciens tests qui échoueront, c'est attendu : `lot3_flairplus.sql` (`mon_flairplus` a 5 clés au lieu de 4, `debloque_jusqua` en plus) et `admin_lot0.sql` (`ecart_abonnements` vaut 0 au lieu d'« indisponible »). Les repasser.
+    3. Conseillers de sécurité Supabase : seules les alertes déjà connues (connexion anonyme) sont acceptées.
+    4. F1 (Pour toi, question du lendemain, carte sponsorisée) et F2 (Profil, Flair+, offre d'essai, pub volontaire éteinte), en parallèle, sur Sonnet, selon `lot3-plan.md` §1, §5, §7 et les décisions de `maquettes/lot3/DECISIONS.md`. Contrat des événements fixé par B1 : `deja_vu.zone = 'carrousel'` pour un Déjà vu du carrousel ; `carrousel.vues` = nombre de cartes affichées ; `sponsorise.action` parmi `vue`, `je_regarde`, `pas_pour_moi`, `pourquoi`, avec `campagne` et `m`. Les écrans admin des campagnes sponsorisées et de `admin_pourtoi()` sont à ajouter (onglets existants de `app/src/admin/tabs.tsx`). Contrat F0 : `Flair.ilots.rafraichir` fait avancer la boîte `donnees` de `store.ts` ; `abonnement.ts` lit `mon_flairplus().actif`.
+    5. Un seul contrôle final (Sonnet, intensité basse) : critères du §7 de `lot3-plan.md`, les 4 profils sur la vraie version, chaque événement vu dans `evenements`.
+    6. Revue de sécurité (Opus) des seuls fichiers serveur changés au lot 3.
+    7. Nettoyage des comptes de test, préversion, vérification en ligne, rapport court à Aubin avec captures et sa liste ci-dessus.
+  - **Conditions avant d'allumer la pub volontaire** : `pub_debloquer()` ne vérifie pas encore que la pub a été vue ; il faut la vérification serveur de la régie (Ad Manager ou AdMob). Tant que `pub_active` est éteint, rien n'est exposé.
+  - Mesure « moins connus devant » (pour Sarah) : mesurée, sans gain, laissée débranchée (`docs/moteur-lot3.md`).
 - **Lots 4 et 5** : à faire, une conversation chacun, en mode économe.

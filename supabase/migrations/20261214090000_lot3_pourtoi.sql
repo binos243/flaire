@@ -97,19 +97,23 @@ grant execute on function prive.evenement(text, jsonb, text, text) to anon, auth
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 2. Écriture par le webhook : inchangée (rejeu, inconnu, ancien, ok ; impaye_depuis), plus un événement de mesure
---    quand l'écriture réussit ('ok'), daté de l'événement Stripe, props { avant : statut précédent ou null } :
+--    quand l'écriture réussit ('ok'), daté de l'événement Stripe, props { avant, apres_essai } : avant = statut
+--    précédent (null sans ligne) ; apres_essai = le dernier événement serveur du compte est flairplus_essai (essai
+--    ni payé ni terminé) :
 --      flairplus_essai : passage à « essai » (premier abonnement, autre statut ou autre abonnement avant) ;
---      achat           : passage à « actif » depuis rien, essai, incomplet ou annulé, ou sur un autre abonnement
---                        (pas une reprise après impayé ou pause) ; avant = 'essai' : essai devenu payant ;
+--      achat           : passage à « actif » depuis rien, essai, incomplet ou annulé, ou sur un autre abonnement ;
+--                        depuis impayé ou pause seulement après un essai (essai, 1er prélèvement refusé, puis payé) :
+--                        sinon c'est une reprise, pas un achat. apres_essai vrai = essai devenu payant ;
 --      desabonnement   : passage à « annule » depuis actif, essai, impayé ou pause (fin effective : l'annonce
 --                        cancel_at_period_end garde le statut actif, et l'écriture ne la reçoit pas).
+--                        apres_essai vrai = essai terminé sans paiement.
 --    Rien n'est écrit pour un rejeu, un compte inconnu ou un événement ancien.
 -- ---------------------------------------------------------------------------------------------------------------
 create or replace function prive.abonnement_appliquer(p_evenement text, p_user uuid, p_statut text, p_client text,
                                                       p_abonnement text, p_fin timestamptz, p_date timestamptz)
 returns text
 language plpgsql volatile security definer set search_path = '' as $$
-declare uid uuid := p_user; avant text; avant_abo text; premier boolean; nom text;
+declare uid uuid := p_user; avant text; avant_abo text; premier boolean; apres_essai boolean; nom text;
 begin
   if p_evenement is null or p_evenement !~ '^evt_[A-Za-z0-9]{1,251}$' then raise exception 'evenement_invalide'; end if;
   if p_abonnement is null or p_date is null then raise exception 'abonnement_invalide'; end if;
@@ -138,13 +142,19 @@ begin
                and a.statut in ('actif', 'essai') and a.fin_periode > now()
                and excluded.statut not in ('actif', 'essai'));
   if not found then return 'ancien'; end if;
+  select x.nom = 'flairplus_essai' into apres_essai from public.evenements x
+  where x.user_id = uid and x.nom in ('flairplus_essai', 'achat', 'desabonnement')
+  order by x.cree desc, x.id desc limit 1;
+  apres_essai := coalesce(apres_essai, false);
   nom := case
     when p_statut = 'essai' and (premier or avant <> 'essai' or avant_abo is distinct from p_abonnement) then 'flairplus_essai'
-    when p_statut = 'actif' and (premier or avant_abo is distinct from p_abonnement or avant in ('essai', 'incomplet', 'annule')) then 'achat'
+    when p_statut = 'actif' and (premier or avant_abo is distinct from p_abonnement or avant in ('essai', 'incomplet', 'annule')
+                                 or (avant in ('impaye', 'pause') and apres_essai)) then 'achat'
     when p_statut = 'annule' and not premier and avant in ('actif', 'essai', 'impaye', 'pause') then 'desabonnement'
   end;
   if nom is not null then
-    insert into public.evenements (user_id, nom, props, cree) values (uid, nom, jsonb_build_object('avant', avant), p_date);
+    insert into public.evenements (user_id, nom, props, cree)
+    values (uid, nom, jsonb_build_object('avant', avant, 'apres_essai', apres_essai), p_date);
   end if;
   return 'ok';
 end $$;
@@ -461,20 +471,20 @@ revoke all on function public.flair_controle() from public, anon, authenticated;
 -- 7. Indicateurs (format flair_ind { v, n, unite, personnes, fiable } ; fiable dès 30 et 20 personnes ; vraies
 --    personnes seulement ; événements de source test exclus).
 --    essais         : personnes ayant commencé un essai (événement serveur flairplus_essai) ;
---    essais_payants : essais terminés (commencés il y a plus de 8 jours, ou déjà payés ou annulés) suivis d'un
---                     achat dont avant = 'essai' / essais terminés.
+--    essais_payants : essais terminés (commencés il y a plus de 8 jours, ou suivis d'un achat ou d'une fin marqués
+--                     apres_essai) suivis d'un achat apres_essai / essais terminés.
 -- ---------------------------------------------------------------------------------------------------------------
 create or replace function prive.flair_essais() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with pop as (select public.population_reelle() as id),
-  ev as (select e.user_id, e.nom, e.cree, e.props->>'avant' as avant from public.evenements e
+  ev as (select e.user_id, e.nom, e.cree, coalesce(e.props->>'apres_essai', 'false') = 'true' as apres_essai from public.evenements e
          where e.nom in ('flairplus_essai', 'achat', 'desabonnement') and e.user_id in (select id from pop)),
   essais as (select ev.user_id, min(ev.cree) as debut from ev where ev.nom = 'flairplus_essai' group by ev.user_id),
   fins as (select s.user_id,
-             exists (select 1 from ev a where a.user_id = s.user_id and a.nom = 'achat' and a.avant = 'essai' and a.cree >= s.debut) as payant,
+             exists (select 1 from ev a where a.user_id = s.user_id and a.nom = 'achat' and a.apres_essai and a.cree >= s.debut) as payant,
              s.debut < now() - interval '8 days'
                or exists (select 1 from ev a where a.user_id = s.user_id and a.nom in ('achat', 'desabonnement')
-                          and a.avant = 'essai' and a.cree >= s.debut) as termine
+                          and a.apres_essai and a.cree >= s.debut) as termine
            from essais s)
   select jsonb_build_object(
     'essais', (select public.flair_ind(count(*)::numeric, count(*), 'personnes', 20, count(*)) from essais),

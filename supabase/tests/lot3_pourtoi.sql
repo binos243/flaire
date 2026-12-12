@@ -55,7 +55,8 @@ insert into res select 'abonnement_appliquer : service oui, authenticated non (i
 
 -- ---------- 1. Faux comptes ----------
 -- 501 : vérifié, sans abonnement (pub volontaire, mesure) ; 502 : essai puis achat puis annulation ; 503 : abonné
--- actif ; 504 : anonyme ; 505 : en essai ; 508 : vérifié sans rien ; 5c1 : admin. Tous @example.com (exclus).
+-- actif ; 504 : anonyme ; 505 : en essai ; 506 : essai, 1er prélèvement refusé, puis payé ; 508 : vérifié sans rien ;
+-- 5c1 : admin. Tous @example.com (exclus).
 -- 601 à 620 : la « foule » ; 621 à 634 : scénarios des contrôles et indicateurs (vraies personnes de test).
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at,
                         raw_app_meta_data, raw_user_meta_data, is_anonymous)
@@ -63,7 +64,8 @@ select '00000000-0000-0000-0000-000000000000'::uuid, pg_temp.u(v.n), 'authentica
        jsonb_build_object('prenom', 'Test' || v.n), v.a
 from (values ('501', 'pt501-lot3@example.com', now()::timestamptz, false), ('502', 'pt502-lot3@example.com', now(), false),
              ('503', 'pt503-lot3@example.com', now(), false), ('504', null::text, null::timestamptz, true),
-             ('505', 'pt505-lot3@example.com', now(), false), ('508', 'pt508-lot3@example.com', now(), false),
+             ('505', 'pt505-lot3@example.com', now(), false), ('506', 'pt506-lot3@example.com', now(), false),
+             ('508', 'pt508-lot3@example.com', now(), false),
              ('5c1', 'pt5c1-lot3@example.com', now(), false)) v(n, e, c, a)
 union all
 select '00000000-0000-0000-0000-000000000000'::uuid, pg_temp.u(g::text), 'authenticated', 'authenticated', 'pt' || g || '-lot3@exemple-test.invalid',
@@ -122,12 +124,21 @@ insert into res select '502 : essai, essai, actif, impayé, actif, annulé, reje
     public.abonnement_appliquer('evt_testpt502f', pg_temp.u('502'), 'annule', 'cus_testpt502', 'sub_testpt502', null, now() - interval '1 hour'),
     public.abonnement_appliquer('evt_testpt502f', pg_temp.u('502'), 'annule', 'cus_testpt502', 'sub_testpt502', null, now()),
     public.abonnement_appliquer('evt_testpt502g', pg_temp.u('502'), 'actif', 'cus_testpt502', 'sub_testpt502', now() + interval '20 days', now() - interval '20 days'));
-insert into res select '502 : un événement par passage (essai, essai payé, fin), ni reprise ni rejeu ni ancien', 'flairplus_essai:null,achat:essai,desabonnement:actif',
-  (select string_agg(nom || ':' || coalesce(props->>'avant', 'null'), ',' order by cree)
+insert into res select '502 : un événement par passage (essai, essai payé, fin), ni reprise ni rejeu ni ancien',
+  'flairplus_essai:null:false,achat:essai:true,desabonnement:actif:false',
+  (select string_agg(nom || ':' || coalesce(props->>'avant', 'null') || ':' || (props->>'apres_essai'), ',' order by cree)
    from public.evenements where user_id = pg_temp.u('502') and nom in ('flairplus_essai', 'achat', 'desabonnement'));
 insert into res select '502 : événements datés de Stripe, sans source ni appareil', 'true',
   (select bool_and(source is null and appareil is null) and min(cree) = now() - interval '10 days'
    from public.evenements where user_id = pg_temp.u('502'))::text;
+insert into res select '506 : essai, impayé (1er prélèvement refusé), payé', 'ok,ok,ok',
+  concat_ws(',',
+    public.abonnement_appliquer('evt_testpt506a', pg_temp.u('506'), 'essai', 'cus_testpt506', 'sub_testpt506', now() - interval '3 days', now() - interval '10 days'),
+    public.abonnement_appliquer('evt_testpt506b', pg_temp.u('506'), 'impaye', 'cus_testpt506', 'sub_testpt506', now() + interval '27 days', now() - interval '3 days'),
+    public.abonnement_appliquer('evt_testpt506c', pg_temp.u('506'), 'actif', 'cus_testpt506', 'sub_testpt506', now() + interval '27 days', now() - interval '1 day'));
+insert into res select '506 : le paiement après l''impayé compte comme achat d''un essai', 'flairplus_essai:null:false,achat:impaye:true',
+  (select string_agg(nom || ':' || coalesce(props->>'avant', 'null') || ':' || (props->>'apres_essai'), ',' order by cree)
+   from public.evenements where user_id = pg_temp.u('506'));
 insert into res select '503 abonné actif, 505 en essai', 'ok,ok',
   concat_ws(',',
     public.abonnement_appliquer('evt_testpt503a', pg_temp.u('503'), 'actif', 'cus_testpt503', 'sub_testpt503', now() + interval '30 days', now() - interval '1 hour'),
