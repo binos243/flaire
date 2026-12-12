@@ -442,7 +442,7 @@ insert into res select 'invitation_info (anon) : le prénom seulement, avec un c
 insert into res select 'invitation_info (anon) : accepte aussi un code d''ami ; inconnu = null', 'Bob,NULL,NULL',
   concat_ws(',', pg_temp.qn(format($$select (public.invitation_info(%L))->>'prenom'$$, (select v from kv where k = 'code702'))),
                  pg_temp.qn($$select public.invitation_info('INCONNU99')::text$$), pg_temp.qn($$select public.invitation_info('')::text$$));
-insert into res select 'anon : ne lit ni les profils ni les RPC d''amis, ne voit aucune table', 'ERR:permission denied,ERR:permission denied,ERR:permission denied',
+insert into res select 'anon : ne lit aucune ligne de profils (RLS) ni les RPC d''amis, ne voit aucune table', '0,ERR:permission denied,ERR:permission denied',
   concat_ws(',', left(pg_temp.qn($$select count(*)::text from public.profils$$), 21), left(pg_temp.qn($$select public.mes_amis()::text$$), 21),
                  left(pg_temp.qn($$select count(*)::text from public.amis$$), 21));
 delete from prive.social_limites where genre = 'invitation';
