@@ -64,7 +64,13 @@ function messageErreur(e: unknown): string {
   return 'Ça n’a pas marché. Réessaie dans quelques minutes.';
 }
 
+/** Bandeau « Vérifie ton e-mail » retiré pour l'instant (demande d'Aubin). Passer à true pour le remettre. */
+const VERIFICATION_ACTIVE = false;
 export function BandeauVerification(props: Record<string, string> = {}) {
+  return VERIFICATION_ACTIVE ? <BandeauVerificationActif {...props} /> : null;
+}
+
+function BandeauVerificationActif(props: Record<string, string> = {}) {
   const [u, setU] = useState(utilisateurAuth.get());
   const [, forcer] = useState(0);
   const [envoye, setEnvoye] = useState(false);
