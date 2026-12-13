@@ -13,6 +13,7 @@ import {
 } from '../../engine/pourtoi';
 import { abonnement } from '../abonnement';
 import { actions, type Etoiles, mesure } from '../actions';
+import { proposerValeursSures } from '../profil/emailSemaine';
 import { boite, donnees } from '../store';
 import {
   CarteSponsorisee,
@@ -187,6 +188,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
       );
       precedent.current = p.carrousel;
       setPage(p);
+      void proposerValeursSures(d.uid, p, d.plateformes); // e-mail de la semaine : 1 fois par 24 h, si la case est cochée
     }, 0);
     return () => clearTimeout(h);
   }, [sig]);

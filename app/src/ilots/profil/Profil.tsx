@@ -21,6 +21,7 @@ import { ouvrirFeuille } from '../flairplus/serveur';
 import { publierMonAdn } from '../social/partage';
 import { boite } from '../store';
 import { AvatarSvg } from './Avatar';
+import { CaseEmailSemaine } from './CaseEmailSemaine';
 import {
   arbitrer,
   etatProfil,
@@ -37,7 +38,11 @@ import './profil.css';
 installerSurcouche();
 
 interface FlairData {
-  state?: { titles?: Title[]; profil?: { reglages?: Record<string, unknown> } };
+  state?: {
+    titles?: Title[];
+    profil?: { reglages?: Record<string, unknown> };
+    compte?: { userId?: string | null };
+  };
   saveSettings?: (p: Record<string, unknown>) => PromiseLike<unknown>;
 }
 const donnees = (): FlairData => {
@@ -451,6 +456,9 @@ export function Profil(_props: Record<string, string> = {}) {
           </>
         )}
       </section>
+
+      {/* 4. E-mail de la semaine (lot 5) */}
+      <CaseEmailSemaine uid={donnees().state?.compte?.userId ?? null} />
     </div>
   );
 }
