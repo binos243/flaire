@@ -69,7 +69,7 @@ test.describe('accueil sans compte', () => {
   test('parcours complet en moins de 2 minutes, pauses comprises', async ({ page }) => {
     const debut = Date.now();
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /L.IA qui prédit ta note/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Flair prédit ta note/ })).toBeVisible();
     await expect(page.getByText('Pas de compte à créer.')).toBeVisible();
     await capture(page, 'arrivee');
     await page.getByRole('button', { name: 'Je commence' }).click();
@@ -170,7 +170,7 @@ test.describe('accueil sans compte', () => {
     // un titre inconnu ou faux est ignoré en silence
     await page.evaluate(() => localStorage.removeItem('flair2_accueil'));
     await page.goto('/?titre=tv-abc&src=tt-v12');
-    await expect(page.getByRole('heading', { name: /L.IA qui prédit ta note/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Flair prédit ta note/ })).toBeVisible();
     await expect(page.locator('.ac-tuile[data-etat="coeur"]')).toHaveCount(0);
   });
 

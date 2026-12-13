@@ -92,7 +92,7 @@ export function FicheAmi({
         )}
       </section>
       <section class="so-carte">
-        <h3>Votre ADN commun</h3>
+        <h3>Vos goûts en commun</h3>
         {cmp.communs.length ? (
           <p>Vous aimez tous les deux {attire(cmp.communs)}.</p>
         ) : (

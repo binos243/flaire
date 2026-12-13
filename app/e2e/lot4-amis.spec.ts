@@ -70,7 +70,7 @@ test('Amis : ajouter par code, fiche, envoyer un titre, titre reçu', async ({ b
     // Fiche : jamais de chiffre inventé sans pourcentage du serveur.
     await b.locator('[data-so="ami"]').click();
     await expect(b.locator('[data-so="fiche"]')).toBeVisible({ timeout: 20000 });
-    await expect(b.locator('[data-so="fiche"]')).toContainText('Votre ADN commun');
+    await expect(b.locator('[data-so="fiche"]')).toContainText('Vos goûts en commun');
     await b.screenshot({ path: `${CAPTURES}/fiche-ami.png` });
 
     // B envoie un titre avec un mot : texte brut, jamais en HTML.

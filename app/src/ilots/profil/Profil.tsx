@@ -303,7 +303,7 @@ export function Profil(_props: Record<string, string> = {}) {
         <p class="pf-petit">Ce qui fait monter ou baisser ta note.</p>
         {etatP === 'debutant' || forts.length === 0 ? (
           <p class="pf-vide" data-pf="adn-vide">
-            Note 10 titres pour voir ton ADN.
+            Note 10 titres pour voir tes goûts.
           </p>
         ) : (
           <>
