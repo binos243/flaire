@@ -11,6 +11,10 @@ export interface Titre {
   type?: 'film' | 'serie' | string;
   /** URL complète de l'affiche (TMDB), ou absente. */
   poster?: string | null;
+  /** Plateformes où le voir (noms connus de `LogoPlateforme`). */
+  plateformes?: string[];
+  /** Vrai si le titre est un « Déjà vu » sans note. */
+  dejaVu?: boolean;
 }
 
 export interface Trait {
@@ -57,6 +61,20 @@ export interface FlairActions {
   decouvrir(o?: { focus?: string; depuisMois?: number }): Promise<unknown[]>;
   choisirPlateformes(liste: string[]): Promise<boolean>;
   relire(): Promise<number>;
+  /** Note prévue figée du titre (sur 10), lue après la note ; null sans prévision. */
+  prevision(id: string): number | null | Promise<number | null>;
+  /** Le titre tel que l'affichent les feuilles (affiche, titre, année), ou null s'il est inconnu. */
+  titre(id: string): Titre | null;
+  /**
+   * « Déjà vu » partout : ouvre la feuille de note. `origine` est l'écran d'où l'on vient (`pour_toi`, `ma_liste`…).
+   * `'note'` : noté ; `'vu'` : « Je ne sais plus » (Déjà vu sans note) ; `'annule'` : rien n'a changé.
+   */
+  vuNoter(id: string, origine: string): Promise<'note' | 'vu' | 'annule'>;
+  /**
+   * Point d'entrée unique de l'e-mail : ouvre « Garde tes résultats » en feuille. `raison` : l'écran d'où l'on vient
+   * (`noter`, `pour_toi`, `ensemble`, `profil`…). Rend vrai quand le compte a son e-mail (tout se débloque sans recharger).
+   */
+  garder?(raison: string): Promise<boolean>;
 }
 
 interface FlairGlobal {

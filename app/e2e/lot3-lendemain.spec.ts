@@ -83,7 +83,7 @@ test('question du lendemain : 6 h après, une seule par visite, prévu contre r�
     const titreA = ((await etatDe(page, a)) as Etat).titre;
     const titre = titreA.length <= 17 ? `Alors, ${titreA} ?` : "Alors, il t'a plu ?";
     await expect(question.getByRole('heading')).toHaveText(titre);
-    for (const mot of ['Adoré', 'Bien', 'Bof', 'Rejeté'])
+    for (const mot of ['Adoré', 'Bien', 'Bof', 'Pas aimé'])
       await expect(question.getByRole('button', { name: mot, exact: true })).toBeVisible();
     await expect(question.getByRole('button', { name: 'Pas encore fini' })).toBeVisible();
     await expect(question.getByRole('button', { name: 'Finalement, pas regardé' })).toBeVisible();

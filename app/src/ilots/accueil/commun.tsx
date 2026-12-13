@@ -1,6 +1,7 @@
 // Accueil : petites briques partagées (affiche, jauge, logos, état).
 import { useEffect, useState } from 'preact/hooks';
 import type { Title } from '../../engine/engine';
+import { LogoPlateforme } from '../LogoPlateforme';
 import { PALIERS, palier } from './logique';
 import { accueil, type EtatAccueil } from './store';
 
@@ -40,30 +41,20 @@ export function Affiche({ t }: { t: Title }) {
   );
 }
 
-const LOGOS: Record<string, [string, string]> = {
-  Netflix: ['N', '#c0121f'],
-  'Prime Video': ['P', '#1a98ff'],
-  'Disney+': ['D', '#1b3b8f'],
-  'Canal+': ['C', '#222'],
-  'Apple TV+': ['A', '#444'],
-  'HBO Max': ['H', '#5a2ca0'],
-  'Paramount+': ['P', '#0064ff'],
-};
 export function Logo({ nom }: { nom: string }) {
-  const [l, c] = LOGOS[nom] ?? [nom.charAt(0).toUpperCase(), '#333'];
-  return (
-    <span class="ac-logo" style={{ background: c }} role="img" aria-label={nom}>
-      {l}
-    </span>
-  );
+  return <LogoPlateforme nom={nom} taille={26} />;
 }
 
 export function Jauge({ e }: { e: EtatAccueil }) {
   const p = palier(e);
   return (
-    <div class="ac-jauge" role="status" aria-label={`Justesse de ton profil : ${PALIERS[p]}`}>
+    <div
+      class="ac-jauge"
+      role="status"
+      aria-label={`Précision de tes recommandations : ${PALIERS[p]}`}
+    >
       <div class="r">
-        <span class="ac-petit">Justesse de ton profil</span>
+        <span class="ac-petit">Précision de tes recommandations</span>
         <b>{PALIERS[p]}</b>
       </div>
       <div class="ac-barre" aria-hidden="true">

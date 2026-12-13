@@ -54,7 +54,7 @@ const TEXTES: Record<Exclude<CasBandeau, 'aucun'>, { t: string; p: string; b?: s
   },
   'safari-iphone': {
     t: 'Garde Flair sur ton iPhone',
-    p: 'Touche Partager, puis « Sur l’écran d’accueil ».',
+    p: 'Appuie sur Partager, puis sur « Sur l’écran d’accueil ».',
   },
   integre: {
     t: 'Ouvre Flair dans ton navigateur',

@@ -133,7 +133,7 @@ export function CarteSponsorisee({
           onFermer={() => setPourquoi(false)}
         >
           <p>Un distributeur paie pour la montrer.</p>
-          <p>Flair ne te la propose que s'il prévoit au moins 7 sur 10 pour toi.</p>
+          <p>On ne te la propose que si on prévoit au moins 7 sur 10 pour toi.</p>
           <p>Le distributeur ne reçoit rien sur toi. Il voit seulement des totaux.</p>
           <p class="pt-petit">Tu peux changer ton choix dans Choix publicitaires.</p>
           <button type="button" class="pt-btn pt-p" onClick={() => setPourquoi(false)}>

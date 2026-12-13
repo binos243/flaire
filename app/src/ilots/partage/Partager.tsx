@@ -21,7 +21,7 @@ import {
 } from './cartes';
 
 const MODELES: [Modele, string][] = [
-  ['adn', 'Mon ADN'],
+  ['adn', 'Mon portrait'],
   ['compare', 'Compare-toi à moi'],
   ['couple', 'Nous deux'],
 ];

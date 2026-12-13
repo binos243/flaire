@@ -1,6 +1,7 @@
 // Feuilles du bas de Pour toi : « Trier mes prochains choix » et le choix des abonnements.
 import { useState } from 'preact/hooks';
 import type { Carte } from '../../engine/pourtoi';
+import { LogoPlateforme } from '../LogoPlateforme';
 import { Affiche, Feuille } from './commun';
 import { CHOIX_PLATEFORMES } from './logique';
 
@@ -29,9 +30,9 @@ export function FeuilleTrier({
       onFermer={onFermer}
       classe="pt-tri"
     >
-      <p class="pt-petit">Touche chaque titre que tu as déjà vu.</p>
+      <p class="pt-petit">Appuie sur chaque titre que tu as déjà vu.</p>
       <p class="pt-petit pt-compteur" role="status">
-        {calcul ? 'On recalcule tes choix.' : `${touches.length} touchés`}
+        {calcul ? 'On recalcule tes choix.' : `${touches.length} choisis`}
       </p>
       <div class="pt-grille">
         {cartes.map((c) => {
@@ -42,7 +43,7 @@ export function FeuilleTrier({
               key={c.id}
               class={`pt-tuile${on ? ' on' : ''}`}
               aria-pressed={on}
-              aria-label={on ? `Déjà vu : ${c.t.titre}. Touche pour annuler.` : String(c.t.titre)}
+              aria-label={on ? `Déjà vu : ${c.t.titre}. Appuie pour annuler.` : String(c.t.titre)}
               onClick={() => bascule(c.id)}
             >
               <Affiche t={c.t} />
@@ -82,21 +83,10 @@ export function FeuillePlateformes({
   };
   const pret = aucun || liste.length > 0;
   return (
-    <Feuille titre="Tu as quoi comme abonnements ?" nom="Mes plateformes" onFermer={onFermer}>
-      <p class="pt-petit">Plusieurs choix possibles. Tu pourras changer.</p>
+    <Feuille titre="Où regardes-tu ?" nom="Mes plateformes" onFermer={onFermer}>
+      <p class="pt-petit">Choisis tes plateformes. Tu pourras changer.</p>
       {/* biome-ignore lint/a11y/useSemanticElements: groupe de pastilles-boutons */}
       <div class="pt-choix" role="group" aria-label="Abonnements">
-        {CHOIX_PLATEFORMES.map((p) => (
-          <button
-            type="button"
-            key={p}
-            class="pt-pastille"
-            aria-pressed={!aucun && liste.includes(p)}
-            onClick={() => bascule(p)}
-          >
-            {p}
-          </button>
-        ))}
         <button
           type="button"
           class="pt-pastille"
@@ -106,8 +96,19 @@ export function FeuillePlateformes({
             setListe([]);
           }}
         >
-          Aucun
+          Toutes les plateformes
         </button>
+        {CHOIX_PLATEFORMES.map((p) => (
+          <button
+            type="button"
+            key={p}
+            class="pt-pastille"
+            aria-pressed={!aucun && liste.includes(p)}
+            onClick={() => bascule(p)}
+          >
+            <LogoPlateforme nom={p} taille={20} /> {p}
+          </button>
+        ))}
       </div>
       <button
         type="button"

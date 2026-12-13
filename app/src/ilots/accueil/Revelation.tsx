@@ -1,10 +1,11 @@
-// Accueil : la révélation (phrase de profil, « Garde tes résultats », 3 titres avec leur note prévue).
+// Accueil : la révélation (phrase de profil, 3 titres avec leur note prévue, un seul appel à l'action).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { actions } from '../actions';
 import { Affiche, Logo, useEtat } from './commun';
 import { type EcranCompte, Garde } from './Garde';
 import { compteOuvert, mesurer } from './legacy';
 import { type Carte, fr1, phraseProfil, revelation } from './logique';
-import { maj } from './store';
+import { accueil, maj } from './store';
 import { finir, synchro } from './sync';
 
 function platDe(c: Carte, plats: string[]): string | null {
@@ -64,7 +65,7 @@ function CarteTitre({
             aria-pressed={envie}
             onClick={onEnvie}
           >
-            Envie
+            À voir
           </button>
         </div>
       </div>
@@ -113,13 +114,28 @@ export function Revelation() {
       </div>
     );
 
-  const deja = (c: Carte) => {
+  const ecarter = (c: Carte) => {
     maj({ vus: [...e.vus, c.t.id] });
     mesurer('deja_vu', { origine: 'demo' });
     setAnnulable(c.t.id);
     clearTimeout(minuteur.current);
     minuteur.current = window.setTimeout(() => setAnnulable(null), 3000);
     void synchro();
+  };
+  /** « Déjà vu » ouvre la note quand le titre est connu de l'appli ; sinon il est écarté comme avant. */
+  const deja = (c: Carte) => {
+    const a = actions();
+    if (a?.vuNoter && a.titre?.(c.t.id)) {
+      mesurer('deja_vu', { origine: 'demo' });
+      void a.vuNoter(c.t.id, 'demo').then((r) => {
+        if (r !== 'annule') {
+          maj({ vus: [...accueil.get().vus, c.t.id] });
+          void synchro();
+        }
+      });
+      return;
+    }
+    ecarter(c);
   };
   const envie = (c: Carte) => {
     const on = e.envies.includes(c.t.id);
@@ -168,7 +184,7 @@ export function Revelation() {
   return (
     <div class="ac" data-ecran="revelation">
       <div class="ac-pad" style={{ paddingTop: '18px' }}>
-        <h1>Voilà ce qu’on a pour toi</h1>
+        <h1>Tes premières recommandations</h1>
         <div class="ac-profil">
           {phrase.map((l) => (
             <p key={l}>{l}</p>
@@ -176,13 +192,6 @@ export function Revelation() {
         </div>
       </div>
       <div class="ac-pad">
-        {e.confirme ? (
-          <div class="ac-confirme" role="status">
-            <p style={{ fontWeight: 700 }}>Ton compte est confirmé.</p>
-          </div>
-        ) : e.garde === 'plus_tard' || compteOuvert() ? null : (
-          <Garde ecran={ecran} setEcran={setEcran} />
-        )}
         {aucuneSurPlats ? (
           <p class="ac-petit" data-info="aucune-plateforme" style={{ marginTop: '12px' }}>
             Aucun de ces titres n’est sur tes abonnements pour l’instant. Les notes prévues restent
@@ -224,18 +233,37 @@ export function Revelation() {
             Pas pu enregistrer. Réessaie dans un instant.
           </p>
         ) : null}
-        <button
-          type="button"
-          class="ac-btn plein"
-          style={{ marginTop: '16px' }}
-          data-act="voir-toutes"
-          onClick={() => {
-            setEchec(false);
-            void finir().then((ok) => setEchec(!ok));
-          }}
-        >
-          Voir toutes mes recommandations
-        </button>
+        {e.confirme || compteOuvert() ? (
+          <>
+            {e.confirme ? (
+              <div class="ac-confirme" role="status" style={{ marginTop: '16px' }}>
+                <p style={{ fontWeight: 700 }}>Ton compte est confirmé.</p>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              class="ac-btn plein"
+              style={{ marginTop: '16px' }}
+              data-act="voir-toutes"
+              onClick={() => {
+                setEchec(false);
+                void finir().then((ok) => setEchec(!ok));
+              }}
+            >
+              Voir toutes mes recommandations
+            </button>
+          </>
+        ) : (
+          <Garde
+            variante="revelation"
+            ecran={ecran}
+            setEcran={setEcran}
+            onSans={() => {
+              setEchec(false);
+              void finir().then((ok) => setEchec(!ok));
+            }}
+          />
+        )}
       </div>
     </div>
   );

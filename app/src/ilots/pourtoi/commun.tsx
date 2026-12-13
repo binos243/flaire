@@ -2,7 +2,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Title } from '../../engine/engine';
-import { LOGOS, urlAffiche } from './logique';
+import { LogoPlateforme } from '../LogoPlateforme';
+import { urlAffiche } from './logique';
 
 function teinte(id: string): number {
   let h = 0;
@@ -33,12 +34,7 @@ export function Affiche({ t, texte = true }: { t: Title; texte?: boolean }) {
 }
 
 export function Logo({ nom }: { nom: string }) {
-  const [l, c] = LOGOS[nom] ?? [nom.charAt(0).toUpperCase(), '#333333'];
-  return (
-    <span class="pt-logo" style={{ background: c }} role="img" aria-label={`Plateforme ${nom}`}>
-      {l}
-    </span>
-  );
+  return <LogoPlateforme nom={nom} taille={26} />;
 }
 
 export const OEIL = (

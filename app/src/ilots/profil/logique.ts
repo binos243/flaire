@@ -66,7 +66,7 @@ export const fr1 = (v: number): string => (Math.round(v * 10) / 10).toString().r
 export function motReel(etoiles: number | null, reel: number | null): string {
   const e =
     etoiles ?? (reel === null ? null : reel >= 8.5 ? 4 : reel >= 6.5 ? 3 : reel >= 4 ? 2 : 1);
-  return e === 4 ? 'Adoré' : e === 3 ? 'Bien' : e === 2 ? 'Bof' : e === 1 ? 'Rejeté' : '';
+  return e === 4 ? 'Adoré' : e === 3 ? 'Bien' : e === 2 ? 'Bof' : e === 1 ? 'Pas aimé' : '';
 }
 
 /** Longueur de la barre de l'ADN en pixels (sur 60 de chaque côté du zéro). */
@@ -74,13 +74,9 @@ export function longueurBarre(effet: number): number {
   return Math.min(58, Math.max(6, Math.round(Math.abs(effet) * 30)));
 }
 
-/** Texte de justesse avant 10 prédictions vérifiées. */
-export function texteAvantJustesse(n: number): string {
-  if (n <= 0) return 'Touche Je regarde, puis note. Tu verras si Flair a vu juste.';
-  const reste = 10 - n;
-  return reste === 1
-    ? 'Flair a vu juste ? Encore 1 titre pour le mesurer.'
-    : `Flair a vu juste ? Encore ${reste} titres pour le mesurer.`;
+/** Titre du bloc avant 10 prévisions vérifiées. */
+export function texteAvantJustesse(_n: number): string {
+  return 'Note des titres que tu as vus : à chaque note, tu vois si on avait vu juste.';
 }
 
 /** Ligne de déception (3.7) : seulement avec 10 recommandés notés et un indicateur fiable. */

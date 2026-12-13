@@ -1,9 +1,20 @@
-// Logique pure de la visite guidée et du bandeau de vérification (docs/lot2-plan.md, section 5). Sans DOM.
+// Logique pure de la visite guidée et du bandeau de vérification (docs/ux-textes-parcours.md, section 6). Sans DOM.
 
-export const ETAPES = ['chiffre', 'noter', 'sure'] as const;
+/** Six bulles, une par écran : la note de la première carte, puis les cinq onglets. */
+export const ETAPES = ['chiffre', 'pour-toi', 'noter', 'ensemble', 'liste', 'profil'] as const;
 export type Ancre = (typeof ETAPES)[number];
 
-/** `etape` : index de la bulle en cours (0 = chiffre, 1 = noter, 2 = valeur sûre). `finie` : plus jamais de bulle. */
+/** Textes définitifs. `{note}` : la note réelle de la première carte. */
+export const TEXTES: Record<Ancre, string> = {
+  chiffre: "{note}, c'est la note qu'on pense que tu lui donneras, d'après tes goûts.",
+  'pour-toi': 'Pour toi : nos recommandations, faites pour toi, sur toutes les plateformes.',
+  noter: 'Noter : note ce que tu as déjà vu. Chaque note rend tes recommandations plus justes.',
+  ensemble: 'Ensemble : trouve quoi regarder à deux ou entre amis.',
+  liste: 'Ma liste : ce que tu veux voir, ce que tu regardes, ce que tu as noté.',
+  profil: 'Profil : ton portrait de spectateur, tes plateformes et tes réglages.',
+};
+
+/** `etape` : index de la bulle en cours. `finie` : plus jamais de bulle. */
 export interface EtatVisite {
   etape: number;
   finie: boolean;
@@ -24,7 +35,7 @@ export function ancre(e: EtatVisite): Ancre | null {
   return e.finie ? null : (ETAPES[e.etape] ?? null);
 }
 
-/** Bouton « Suivant » / « C'est parti » : la dernière bulle termine la visite. */
+/** Bouton « Suivant » (ou « Noter mes premiers titres » à la dernière bulle, qui termine la visite). */
 export function suivant(e: EtatVisite): EtatVisite {
   if (e.finie) return e;
   return e.etape >= ETAPES.length - 1
@@ -37,12 +48,7 @@ export function passer(e: EtatVisite): EtatVisite {
   return { etape: e.etape, finie: true };
 }
 
-/** Premier titre noté : ferme la bulle Noter et passe à la suivante. Sans effet ailleurs. */
-export function apresNote(e: EtatVisite): EtatVisite {
-  return !e.finie && ETAPES[e.etape] === 'noter' ? suivant(e) : e;
-}
-
-/** « Revoir la visite » (Profil). */
+/** « Revoir la visite » (Profil) : repart de la bulle 1, sur Pour toi. */
 export function relancer(): EtatVisite {
   return { ...DEBUT };
 }
@@ -51,6 +57,17 @@ export function relancer(): EtatVisite {
 export function actionSuivant(e: EtatVisite): 'vue' | 'finie' {
   return e.etape >= ETAPES.length - 1 ? 'finie' : 'vue';
 }
+
+/** Compteur « 1 sur 6 ». */
+export const compteur = (e: EtatVisite): string => `${e.etape + 1} sur ${ETAPES.length}`;
+
+/** Texte de la bulle ; `note` : la note affichée sur la première carte (« 9,2 »). */
+export function texteBulle(a: Ancre, note: string | null): string {
+  return TEXTES[a].replace('{note}', note ?? 'Cette note');
+}
+
+/** Délai (ms) pendant lequel une ancre absente est attendue (cartes encore grises) avant de passer à la bulle suivante. */
+export const PATIENCE_MS = 6000;
 
 // ---- Bandeau de vérification ----
 

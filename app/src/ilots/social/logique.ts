@@ -52,7 +52,7 @@ export const messageCouple = (code: string): string =>
 export const messageGroupe = (nom: string, code: string): string =>
   `Rejoins notre groupe « ${nom} » sur Flair : ${lienDe('groupe', code)}`;
 
-/** « X % de goûts communs » : arrondi à 5 près, jamais 0 ni 100 ; rien tant que le serveur ne rend pas de nombre. */
+/** Accord arrondi à 5 près, jamais 0 ni 100 ; rien tant que le serveur ne rend pas de nombre. */
 export function pourcentage(pct: number | null | undefined): number | null {
   if (typeof pct !== 'number' || !Number.isFinite(pct)) return null;
   return Math.max(5, Math.min(95, Math.round(pct / 5) * 5));

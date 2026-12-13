@@ -80,7 +80,11 @@ export function GrandeCarte(p: PropsGrande) {
       </div>
       <div class="pt-bb">
         <h3>{t.titre}</h3>
-        <p class="pt-note">
+        <p
+          class="pt-note"
+          data-visite={p.rang === 1 ? 'chiffre' : undefined}
+          data-note={p.rang === 1 ? note : undefined}
+        >
           Tu lui mettrais {note} sur 10
           {c.p.sure && !regarde ? (
             <button

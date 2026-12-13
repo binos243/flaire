@@ -16,7 +16,7 @@ const data = loadData(jsDir);
 
 /* Moteur d'origine : global.window = {} puis require dans l'ordre seed, library, engine, traits, catalog. */
 global.window = {};
-['seed', 'library', 'engine', 'traits', 'catalog'].forEach(function (f) {
+['seed', 'library', 'engine', 'traits', 'catalog'].forEach((f) => {
   require(path.join(jsDir, f + '.js'));
 });
 const engine = global.window.Flair.engine;
@@ -24,7 +24,29 @@ const engine = global.window.Flair.engine;
 const result = run(engine, data);
 const out = path.join(root, 'app', 'tests', 'fixtures', 'engine-golden.json');
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(out, JSON.stringify(result));
+/* Textes visibles réécrits dans app/src/engine/engine.ts le 13/12/2026 (charte docs/ux-textes-parcours.md) :
+   le moteur d'origine garde ses anciens mots, on applique ici les mêmes remplacements. Aucun calcul n'est concerné. */
+const TEXTES = [
+  ['. Enquête réaliste : plafond à 8', ''],
+  ['Twist réaliste', 'Enquête à rebondissements'],
+  ["Pas qu'une enquête à twist", "Plus qu'une simple enquête"],
+  [' sur TMDB)', ' auprès du public)'],
+  ['Peu connu : son ADN est incertain', 'Peu connu : prévision moins sûre'],
+  ['ADN déduit des mots-clés TMDB', 'Prévision faite avec peu d’informations'],
+  [
+    'Le modèle est sûr à 95 % ou plus que tu vas aimer. En test, il a eu raison 97 fois sur 100 dans ce cas.',
+    'Les titres qu’on est le plus sûr que tu aimeras.',
+  ],
+  ['Sûr à 95 %', 'Valeurs sûres'],
+  [
+    'Classées par le modèle, variées, un pari glissé tous les cinq titres.',
+    'Variées, avec un pari de temps en temps.',
+  ],
+  ['Tes meilleures chances', 'Nos recommandations pour toi'],
+];
+let texte = JSON.stringify(result);
+for (const [avant, apres] of TEXTES) texte = texte.split(avant).join(apres);
+fs.writeFileSync(out, texte);
 console.log(
   'golden écrit : ' +
     path.relative(root, out) +

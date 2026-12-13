@@ -33,8 +33,8 @@ export interface Bloc {
 export function textesCarte(s: SpecCarte): Bloc[] {
   const b: Bloc[] = [];
   if (s.modele === 'adn') {
-    b.push({ t: 'petit', texte: 'Mon ADN sur Flair' });
-    b.push({ t: 'grand', texte: s.archetype ?? 'Mon ADN' });
+    b.push({ t: 'petit', texte: 'Mon portrait de spectateur' });
+    b.push({ t: 'grand', texte: s.archetype ?? 'Mon portrait' });
     if (s.phrase && s.format === 'story') b.push({ t: 'corps', texte: s.phrase });
     for (const t of (s.traits ?? []).slice(0, 3))
       b.push({ t: 'corps', texte: `${t.nom} · ${t.force}` });

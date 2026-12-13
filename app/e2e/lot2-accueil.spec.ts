@@ -57,7 +57,7 @@ async function jusquaRevelation(page: Page) {
   for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
   await expect(page.locator('.ac-jauge b')).toHaveText('Premier aperçu');
   await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
-  await expect(page.getByRole('heading', { name: /Voilà ce qu.on a pour toi/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Tes premières recommandations/ })).toBeVisible();
   await expect(page.locator('.ac-titre')).toHaveCount(3);
 }
 
@@ -69,17 +69,23 @@ test.describe('accueil sans compte', () => {
   test('parcours complet en moins de 2 minutes, pauses comprises', async ({ page }) => {
     const debut = Date.now();
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Flair prédit ta note/ })).toBeVisible();
-    await expect(page.getByText('Pas de compte à créer.')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Note ce que tu as vu. Découvre ce que tu vas aimer.' }),
+    ).toBeVisible();
+    await expect(page.getByText('Gratuit, sans inscription.')).toBeVisible();
     await capture(page, 'arrivee');
     await page.getByRole('button', { name: 'Je commence' }).click();
     const tuiles = page.locator('.ac-tuile');
-    await expect(page.getByRole('button', { name: 'Encore 3 coups de cœur' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Encore 3 titres à choisir' })).toBeVisible();
     for (let i = 0; i < 3; i++) {
       await page.waitForTimeout(700); // pause humaine
       await tuiles.nth(i).click();
     }
     await expect(page.locator('.ac-jauge b')).toHaveText('Premier aperçu');
+    await expect(page.getByText('Où regardes-tu ?')).toBeVisible();
+    await expect(page.locator('.ac-plat').first()).toHaveText('Toutes les plateformes');
+    await expect(page.locator('.ac-plat img')).toHaveCount(7);
+    await expect(page.getByRole('button', { name: 'Aucun', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Depuis 2010' }).click();
     await page.getByRole('button', { name: 'Séries', exact: true }).click();
     await page.getByRole('button', { name: /Netflix/ }).click();
@@ -92,25 +98,36 @@ test.describe('accueil sans compte', () => {
       await page.waitForTimeout(400);
     }
     await capture(page, 'duels-fin');
-    await expect(page.getByText('Qu’est-ce qui t’a déçu récemment ?')).toBeVisible();
+    await expect(page.getByText('Un titre qui t’a déçu récemment ?')).toBeVisible();
     await page.getByRole('button', { name: 'Passer' }).click();
     await expect(page.locator('.ac-jauge b')).toHaveText('On te connaît bien');
     await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
-    await expect(page.getByRole('heading', { name: /Voilà ce qu.on a pour toi/ })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Tes premières recommandations/ }),
+    ).toBeVisible();
     await expect(page.locator('.ac-titre')).toHaveCount(3);
     await expect(page.locator('.ac-titre .ac-note b').first()).toHaveText(/^\d,\d$/);
+    await expect(page.locator('.ac-profil')).not.toContainText('Tu regardes surtout');
     await capture(page, 'revelation');
-    await expect(page.getByText('Continuer par e-mail')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Plus tard' })).toBeVisible();
-    // Déjà vu : remplacé aussitôt
+    // un seul appel à l'action : « Débloque toutes tes recommandations »
+    await expect(
+      page.getByRole('heading', { name: 'Débloque toutes tes recommandations' }),
+    ).toBeVisible();
+    await expect(page.getByText('Continuer avec mon e-mail')).toHaveCount(1);
+    await expect(page.getByText('Garde tes résultats')).toHaveCount(0);
+    await expect(page.locator('[data-act="voir-toutes"]')).toHaveCount(0);
+    // Déjà vu : la feuille de note s'ouvre quand le titre est connu, sinon il est remplacé aussitôt
     const avant = await page.locator('.ac-titre h2').allTextContents();
     await page.locator('[data-act="deja-vu"]').first().click();
-    await expect(page.getByText('Remplacé.')).toBeVisible();
+    const feuille = page.getByText(/Tu l.as vu \? Quelle note lui donnes-tu \?/);
+    await expect(feuille.or(page.getByText('Remplacé.'))).toBeVisible();
+    if (await feuille.isVisible())
+      await page.getByRole('button', { name: 'Je ne sais plus' }).click();
+    await expect(page.locator('.ac-titre h2').first()).not.toHaveText(avant[0] ?? '');
     const apres = await page.locator('.ac-titre h2').allTextContents();
     expect(apres).toHaveLength(3);
     expect(apres).not.toContain(avant[0]);
-    await page.getByRole('button', { name: 'Plus tard' }).click();
-    await page.locator('[data-act="voir-toutes"]').click();
+    await page.locator('[data-act="sans-email"]').click();
     await expect(page).toHaveURL(/#pour-toi/, { timeout: 30000 });
     await expect(page.locator('[data-ilot="accueil"]')).toHaveCount(0);
     await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 30000 });
@@ -166,11 +183,11 @@ test.describe('accueil sans compte', () => {
       page.getByRole('heading', { name: 'Tu viens pour Dark ? On part de là.' }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Je continue' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Encore 2 coups de cœur' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Encore 2 titres à choisir' })).toBeVisible();
     // un titre inconnu ou faux est ignoré en silence
     await page.evaluate(() => localStorage.removeItem('flair2_accueil'));
     await page.goto('/?titre=tv-abc&src=tt-v12');
-    await expect(page.getByRole('heading', { name: /Flair prédit ta note/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Note ce que tu as vu/ })).toBeVisible();
     await expect(page.locator('.ac-tuile[data-etat="coeur"]')).toHaveCount(0);
   });
 
@@ -197,7 +214,7 @@ test.describe('navigateur intégré', () => {
     await jusquaRevelation(page);
     await expect(page.getByRole('button', { name: /Ouvre dans ton navigateur/ })).toBeVisible();
     await expect(page.getByText(/Google/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Continuer par e-mail' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continuer avec mon e-mail' })).toBeVisible();
     const noms = await page.locator('.ac-garde .col button').allTextContents();
     expect(noms[0]).toMatch(/Ouvre dans ton navigateur/);
   });
@@ -259,7 +276,7 @@ test.describe('F3 : défauts des 4 profils', () => {
     const info = await page.locator('[data-info="aucune-plateforme"]').count();
     expect(hors < 3 || info === 1).toBe(true);
     if (info === 1) expect(hors).toBe(0);
-    await expect(page.locator('.ac-profil')).not.toContainText('Dis-nous tes abonnements');
+    await expect(page.locator('.ac-profil')).not.toContainText('Dis-nous où tu regardes');
     await expect(page.locator('.ac-profil')).not.toContainText('Tu fuis');
   });
 
@@ -267,8 +284,10 @@ test.describe('F3 : défauts des 4 profils', () => {
     page,
   }) => {
     await jusquaRevelation(page);
-    await page.getByRole('button', { name: 'Voir toutes mes recommandations' }).click();
-    await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 40000 });
+    await page.locator('[data-act="sans-email"]').click();
+    await expect(page.locator('[data-ilot="pourtoi"] .pt-big').first()).toBeVisible({
+      timeout: 40000,
+    });
     await expect(page.locator('nav.tabs')).toBeVisible();
   });
 
@@ -360,7 +379,7 @@ test.describe('réseau et e-mail', () => {
         }),
       });
     });
-    await page.getByRole('button', { name: 'Continuer par e-mail' }).click();
+    await page.getByRole('button', { name: 'Continuer avec mon e-mail' }).click();
     await expect(page.getByRole('heading', { name: 'Ton adresse e-mail' })).toBeVisible();
     await page.getByLabel('Ton adresse e-mail').fill('lea@exemple');
     await page.getByRole('button', { name: 'Envoyer le lien' }).click();
@@ -394,7 +413,7 @@ test.describe('réseau et e-mail', () => {
         }),
       });
     });
-    await page.getByRole('button', { name: 'Continuer par e-mail' }).click();
+    await page.getByRole('button', { name: 'Continuer avec mon e-mail' }).click();
     await page.getByLabel('Ton adresse e-mail').fill('lea@example.com');
     await page.getByRole('button', { name: 'Envoyer le lien' }).click();
     await expect(

@@ -642,3 +642,62 @@
 .pt-cards .ct {
   min-height: 44px;
 }
+/* compte sans e-mail : le reste est flouté sous un seul bloc (docs/ux-textes-parcours.md, section 5) */
+.pt-flouter {
+  position: relative;
+  min-height: 300px;
+  margin-top: 8px;
+}
+.pt-flou {
+  filter: blur(9px);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+  max-height: 520px;
+  overflow: hidden;
+}
+.pt-verrou {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: grid;
+  gap: 4px;
+  background: var(--s1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 18px 16px;
+  text-align: center;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+}
+.pt-verrou h2 {
+  font: 700 20px / 1.25 var(--ui);
+  margin: 0;
+}
+.pt-verrou p {
+  margin: 4px 0 0;
+  color: var(--mu);
+}
+.pt-verrou .pt-btn {
+  margin-top: 12px;
+}
+.pt-carte-noter {
+  margin-top: 20px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+.pt-carte-noter h2 {
+  font: 700 20px / 1.25 var(--ui);
+  margin: 0;
+}
+.pt-carte-noter p {
+  margin: 6px 0 0;
+  color: var(--mu);
+}
+.pt-carte-noter .pt-btn {
+  margin-top: 12px;
+  text-decoration: none;
+}

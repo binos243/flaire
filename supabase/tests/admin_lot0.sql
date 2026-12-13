@@ -169,7 +169,7 @@ union all select 'population : +3 vraies personnes, exclus absents', '3', ((sele
 union all select 'phare v : +3 visionnages réussis', '3', ((select (sante->'phare'->>'v')::int from apres) - (select (sante->'phare'->>'v')::int from avant))::text
 union all select 'phare n : +6 recommandés notés', '6', ((select (sante->'phare'->>'n')::int from apres) - (select (sante->'phare'->>'n')::int from avant))::text
 union all select 'phare personnes : +2', '2', ((select (sante->'phare'->>'personnes')::int from apres) - (select (sante->'phare'->>'personnes')::int from avant))::text
-union all select 'feu « Justesse » = justesse de l''onglet Moteur', 'oui', (select case when round((a.moteur->'justesse'->>'v')::numeric * 100, 1) = (select (f->>'v')::numeric from jsonb_array_elements(a.sante->'feux') f where f->>'cle' = 'reco') then 'oui' else 'non' end from apres a)
+union all select 'feu « Justesse » = prévisions de l''onglet Moteur', 'oui', (select case when round((a.moteur->'predictions'->>'v')::numeric * 100, 1) = (select (f->>'v')::numeric from jsonb_array_elements(a.sante->'feux') f where f->>'cle' = 'reco') then 'oui' else 'non' end from apres a)
 -- Moteur : écarts exacts (aimés 3/6, sûrs 1/2, déçus 2/6, découvertes 3/6)
 union all select 'justesse : +3 aimés / +6 recommandés', '3/6',
   (select (pg_temp.oui(a.moteur->'justesse') - pg_temp.oui(b.moteur->'justesse')) || '/' || ((a.moteur->'justesse'->>'n')::int - (b.moteur->'justesse'->>'n')::int) from apres a, avant b)

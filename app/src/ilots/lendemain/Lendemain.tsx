@@ -17,7 +17,7 @@ const MOTS: [Etoiles, string][] = [
   [4, 'Adoré'],
   [3, 'Bien'],
   [2, 'Bof'],
-  [1, 'Rejeté'],
+  [1, 'Pas aimé'],
 ];
 
 function prenomPartenaire(): string | null {

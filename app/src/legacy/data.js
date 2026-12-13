@@ -575,7 +575,7 @@
         chosen = cat.concat(live).slice(0, n + 6);
       }
       state.busy.total = jobs.length + Math.min(n, chosen.length); emit();
-      if (!chosen.length && failed && failed === jobs.length) throw err('network', 'TMDB injoignable');
+      if (!chosen.length && failed && failed === jobs.length) throw err('network', 'Service des titres injoignable');
       return pool(chosen, function (k) {
         if (out.length >= n) return null;
         var c = byKey[k];

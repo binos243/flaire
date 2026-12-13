@@ -106,6 +106,13 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
       expect(r.y + r.height).toBeLessThanOrEqual(tabs.y);
       expect(r.height).toBeGreaterThanOrEqual(44);
     }
+    await expect(page.getByRole('heading', { name: 'Nos recommandations pour toi' })).toBeVisible();
+    await expect(page.getByText('Tes meilleurs choix')).toHaveCount(0);
+    await expect(page.locator('[data-so="carte-import"]')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Plus tu notes, plus c’est juste' }),
+    ).toBeAttached();
+    expect(await page.locator('#view img.logo-pf').count()).toBeGreaterThan(0);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `${CAPTURES}pour-toi.png` });
     await passerLaVisite(page);
@@ -153,14 +160,27 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
       .poll(async () => (await etatDe(page, avant[1] as string))?.statut)
       .not.toBe('pas_pour_moi');
 
-    // 4. « Déjà vu » sur une grande carte : même remplacement, une seule mesure avec la zone du carrousel.
+    // 4. « Déjà vu » sur une grande carte : la feuille de note s'ouvre ; « Annuler » ne change rien ;
+    //    « Je ne sais plus » garde le Déjà vu sans note et remplace la carte, avec la zone du carrousel.
     const dv0 = visite().filter((e) => e.nom === 'deja_vu').length;
     const idDv = avant[2] as string;
-    await page
-      .locator('.pt-big:not(.pt-gris)')
-      .nth(2)
-      .getByRole('button', { name: 'Déjà vu', exact: true })
-      .click();
+    const boutonDv = () =>
+      page
+        .locator('.pt-big:not(.pt-gris)')
+        .nth(2)
+        .getByRole('button', { name: 'Déjà vu', exact: true });
+    await boutonDv().click();
+    const feuilleVu = page.getByRole('dialog', {
+      name: /Tu l.as vu \? Quelle note lui donnes-tu \?/,
+    });
+    await expect(feuilleVu).toBeVisible();
+    for (const mot of ['Adoré', 'Bien', 'Bof', 'Pas aimé'])
+      await expect(feuilleVu.getByRole('button', { name: mot })).toBeVisible();
+    await feuilleVu.getByRole('button', { name: 'Annuler' }).click();
+    await expect(feuilleVu).toHaveCount(0);
+    expect((await idsGrands(page))[2]).toBe(idDv);
+    await boutonDv().click();
+    await feuilleVu.getByRole('button', { name: 'Je ne sais plus' }).click();
     await expect.poll(async () => (await idsGrands(page))[2]).not.toBe(idDv);
     await expect.poll(async () => (await etatDe(page, idDv))?.statut).toBe('deja_vu');
     await expect.poll(() => visite().filter((e) => e.nom === 'deja_vu').length).toBe(dv0 + 1);
@@ -192,6 +212,7 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
       .nth(3)
       .getByRole('button', { name: 'Déjà vu', exact: true })
       .click();
+    await feuilleVu.getByRole('button', { name: 'Je ne sais plus' }).click();
     await expect.poll(async () => (await etatDe(page, idDv2))?.statut).toBe('deja_vu');
     await expect(page.getByRole('heading', { name: 'Trier mes prochains choix' })).toBeVisible({
       timeout: 15000,
@@ -205,7 +226,7 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
     const t1 = await tuiles.nth(0).getAttribute('aria-label');
     await tuiles.nth(0).click();
     await tuiles.nth(1).click();
-    await expect(feuille).toContainText('2 touchés');
+    await expect(feuille).toContainText('2 choisis');
     expect(t1).toBeTruthy();
     await feuille.getByRole('button', { name: "C'est bon" }).click();
     await expect(feuille).toHaveCount(0);
@@ -380,7 +401,7 @@ test('carte sponsorisée : absente interrupteur éteint ; présente seulement av
     const bulle = page.getByRole('dialog', { name: 'Pourquoi cette carte ?' });
     await expect(bulle).toContainText('Un distributeur paie pour la montrer.');
     await expect(bulle).toContainText(
-      "Flair ne te la propose que s'il prévoit au moins 7 sur 10 pour toi.",
+      'On ne te la propose que si on prévoit au moins 7 sur 10 pour toi.',
     );
     await page.screenshot({ path: `${CAPTURES}pour-toi-sponsorise-pourquoi.png` });
     await bulle.getByRole('button', { name: 'Compris' }).click();
@@ -429,6 +450,56 @@ test('carte sponsorisée : absente interrupteur éteint ; présente seulement av
     await expect(page.getByText('Sponsorisé')).toHaveCount(0);
     expect(sponsorises).toBe(0);
     expect(erreurs).toEqual([]);
+  } finally {
+    await supprimerAnonyme(page, ORPHELINS);
+  }
+});
+
+test('Pour toi sans e-mail : cartes ouvertes, reste flouté, tout se débloque dès que le compte a son e-mail', async ({
+  page,
+}) => {
+  test.setTimeout(240000);
+  try {
+    await page.goto('/');
+    const tuiles = page.locator('.ac-tuile');
+    await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+    for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
+    await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
+    await page.locator('[data-act="sans-email"]').click();
+    await attendrePage(page);
+    // le carrousel et la première rangée sont ouverts, le reste est flouté sous un seul bloc
+    const verrou = page.locator('[data-verrou="pour_toi"]');
+    await expect(verrou).toBeVisible({ timeout: 30000 });
+    await expect(verrou).toContainText('Tes autres recommandations t’attendent');
+    await expect(verrou).toContainText('Ajoute ton e-mail pour toutes les voir.');
+    await expect(page.locator('.pt-flou')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('.pt-big:not(.pt-gris)').first()).toBeVisible();
+    await expect(page.locator('.pt-depliees')).toHaveCount(0);
+    await expect(page.getByText('Plus tu notes, plus c’est juste')).toHaveCount(0);
+    // le bouton ouvre « Garde tes résultats » (Flair.actions.garder)
+    await verrou.getByRole('button', { name: 'Ajouter mon e-mail' }).click();
+    const feuille = page.getByRole('dialog', { name: 'Garde tes résultats' });
+    await expect(feuille).toBeVisible();
+    await expect(feuille.getByRole('button', { name: 'Continuer avec mon e-mail' })).toBeVisible();
+    // dès que le compte a son e-mail : la feuille se ferme, tout se débloque, sans recharger
+    await page.evaluate(() => {
+      const F = (
+        window as unknown as {
+          Flair: {
+            data: { state: { compte: { anonyme: boolean } } };
+            ilots: { rafraichir(): void };
+          };
+        }
+      ).Flair;
+      F.data.state.compte.anonyme = false;
+      F.ilots.rafraichir();
+    });
+    await expect(feuille).toHaveCount(0);
+    await expect(verrou).toHaveCount(0);
+    await expect(page.locator('.pt-flou')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Plus tu notes, plus c’est juste' }),
+    ).toBeVisible();
   } finally {
     await supprimerAnonyme(page, ORPHELINS);
   }

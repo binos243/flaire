@@ -25,12 +25,18 @@ export type EcranCompte = 'choix' | 'email';
 interface Props {
   /** Dans Profil : pas de « Plus tard », phrase d'accompagnement différente. */
   profil?: boolean;
+  /** `revelation` : bloc « Débloque toutes tes recommandations » avec « Continuer sans e-mail ». */
+  variante?: 'revelation';
+  /** Revelation : « Continuer sans e-mail ». */
+  onSans?: () => void;
+  /** Feuille ouverte par `Flair.actions.garder` : appelé quand la personne a fini (compte confirmé). */
+  onFini?: () => void;
   ecran: EcranCompte;
   setEcran: (e: EcranCompte) => void;
 }
 
 /** Une carte, ou l'écran de l'e-mail, du code ou de la confirmation. */
-export function Garde({ profil, ecran, setEcran }: Props) {
+export function Garde({ profil, variante, onSans, onFini, ecran, setEcran }: Props) {
   const e = useEtat();
   const ua = navigator.userAgent;
   const dedans = integre(ua) !== 'non';
@@ -67,7 +73,7 @@ export function Garde({ profil, ecran, setEcran }: Props) {
     return () => document.removeEventListener('visibilitychange', relire);
   }, [e.email, e.confirme]);
 
-  if (e.email && e.confirme) return <Confirme profil={!!profil} />;
+  if (e.email && e.confirme) return <Confirme profil={!!profil} onFini={onFini} />;
   if (e.email) return <Envoye />;
   if (ecran === 'email') return <Email retour={() => setEcran('choix')} />;
 
@@ -135,7 +141,7 @@ export function Garde({ profil, ecran, setEcran }: Props) {
         setEcran('email');
       }}
     >
-      Continuer par e-mail
+      Continuer avec mon e-mail
     </button>
   );
   const ordre = dedans
@@ -145,13 +151,17 @@ export function Garde({ profil, ecran, setEcran }: Props) {
       : [bGoogle, bEmail, bApple];
   return (
     <div class="ac-garde" data-garde="choix">
-      <h2>{dedans ? 'Ouvre dans ton navigateur' : 'Garde tes résultats'}</h2>
+      <h2>
+        {dedans
+          ? 'Ouvre dans ton navigateur'
+          : variante === 'revelation'
+            ? 'Débloque toutes tes recommandations'
+            : 'Garde tes résultats'}
+      </h2>
       <p class="ac-mu" style={{ marginTop: '2px', fontSize: '14px' }}>
         {dedans
           ? 'Ici, la connexion ne marche pas toujours.'
-          : profil
-            ? 'Garde tes résultats pour ne rien perdre.'
-            : 'Pour les retrouver sur tous tes appareils.'}
+          : 'Ajoute ton e-mail : tu gardes tes notes et tu les retrouves sur tous tes appareils.'}
       </p>
       <div class="col">
         {dedans ? (
@@ -175,8 +185,8 @@ export function Garde({ profil, ecran, setEcran }: Props) {
       {dedans && copie ? (
         <div class="ac-note-bulle">
           <p style={{ fontWeight: 700, lineHeight: 1.4 }}>
-            Lien copié. Touche <span style={{ letterSpacing: '.1em' }}>···</span> puis « Ouvrir dans
-            le navigateur ».
+            Lien copié. Appuie sur <span style={{ letterSpacing: '.1em' }}>···</span> puis « Ouvrir
+            dans le navigateur ».
           </p>
           <p class="ac-petit" style={{ marginTop: '8px' }}>
             Colle-le dans ton navigateur.
@@ -188,16 +198,17 @@ export function Garde({ profil, ecran, setEcran }: Props) {
           {erreur}
         </p>
       ) : null}
-      {profil ? null : (
+      {variante === 'revelation' ? (
         <button
           type="button"
           class="ac-lien"
           style={{ marginTop: '2px' }}
-          onClick={() => maj({ garde: 'plus_tard' })}
+          data-act="sans-email"
+          onClick={onSans}
         >
-          Plus tard
+          Continuer sans e-mail
         </button>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -401,10 +412,10 @@ function Envoye() {
   );
 }
 
-function Confirme({ profil }: { profil: boolean }) {
+function Confirme({ profil, onFini }: { profil: boolean; onFini?: () => void }) {
   return (
     <div class="ac-pad" style={{ paddingTop: '22px' }} data-garde="confirme">
-      <h1>Regarde tes e-mails</h1>
+      <h1>C’est confirmé</h1>
       <div class="ac-confirme">
         {COCHE}
         <div>
@@ -420,7 +431,8 @@ function Confirme({ profil }: { profil: boolean }) {
         style={{ marginTop: '16px' }}
         onClick={() => {
           maj({ email: null });
-          if (profil) window.dispatchEvent(new CustomEvent('flair:accueil-fini'));
+          if (onFini) onFini();
+          else if (profil) window.dispatchEvent(new CustomEvent('flair:accueil-fini'));
         }}
       >
         Voir mes résultats

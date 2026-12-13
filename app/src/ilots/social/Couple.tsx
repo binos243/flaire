@@ -5,6 +5,7 @@ import { actions } from '../actions';
 import { flair, mesurer } from '../globaux';
 import { Affiche } from '../pourtoi/commun';
 import { afficherToast } from '../pourtoi/toast';
+import { useAnonyme } from '../verrou';
 import {
   choisirTour,
   garderTour,
@@ -16,6 +17,7 @@ import {
   tourFini,
 } from './balayage';
 import { partagerTexte } from './diffuser';
+import { ExempleEnsemble } from './Exemple';
 import { lienDe, note1, titreEnvoye } from './logique';
 import { etat, mesTitres, notePrevue } from './partage';
 import { coupleMatchs, type TitreEnvoye } from './serveur';
@@ -125,7 +127,18 @@ function Balayage({
       .catch(() => setMatchs([]));
   }, [fini, tour]);
 
-  const repondre = (a: Reponse) => {
+  /** « Déjà vu » ouvre la note : la réponse compte seulement si la personne a noté ou répondu « Je ne sais plus ». */
+  const repondre = async (a: Reponse) => {
+    if (!tour) return;
+    const ac0 = actions();
+    const idDv = tour.ids.find((x) => !tour.reponses[x]);
+    if (a === 'deja_vu' && idDv && ac0?.vuNoter) {
+      if ((await ac0.vuNoter(idDv, 'couple_balayage')) === 'annule') return;
+      return repondreSuite(a, true);
+    }
+    return repondreSuite(a, false);
+  };
+  const repondreSuite = (a: Reponse, dejaTraite: boolean) => {
     if (!tour) return;
     const id = tour.ids.find((x) => !tour.reponses[x]);
     const t = id ? cartes[id] : undefined;
@@ -137,7 +150,7 @@ function Balayage({
     setTour(n);
     const ac = actions();
     const avant: Promise<unknown> =
-      t && a === 'deja_vu'
+      t && a === 'deja_vu' && !dejaTraite
         ? Promise.resolve(ac?.marquer(id, 'deja_vu', 'couple_balayage'))
         : Promise.resolve(undefined);
     if (t && a !== 'deja_vu')
@@ -303,7 +316,7 @@ function ChacunBalaie({ prenom, uid }: { prenom: string; uid: string }) {
     <>
       <section class="so-carte" data-so="chacun-balaie">
         <h2>Chacun balaie</h2>
-        <p>Réponds à 20 titres. Flair montre ceux que vous voulez tous les deux.</p>
+        <p>Réponds à 20 titres. On montre ceux que vous voulez tous les deux.</p>
         <button type="button" class="pt-btn pt-p" data-so="balayer" onClick={() => setOuvert(true)}>
           {reste !== null ? `Reprendre : ${reste} sur 20` : 'Balayer'}
         </button>
@@ -335,11 +348,13 @@ export function Couple() {
     const w = window as unknown as { Flair?: { ilots?: { monter?: (r: ParentNode) => void } } };
     if (ref.current) w.Flair?.ilots?.monter?.(ref.current);
   });
+  const anonyme = useAnonyme();
   const e = etat();
   const prenom = e.partenaire?.prenom || 'ton ou ta partenaire';
   const uid = e.compte?.userId ?? null;
   return (
     <>
+      {e.partenaire ? null : <ExempleEnsemble onglet="couple" sansEmail={anonyme} />}
       <div ref={ref} data-so="couple" dangerouslySetInnerHTML={{ __html: html }} />
       {e.partenaire && uid ? <ChacunBalaie prenom={prenom} uid={uid} /> : null}
     </>

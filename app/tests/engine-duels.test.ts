@@ -46,6 +46,20 @@ afterAll(() => {
 });
 
 describe('choix des duels', () => {
+  it('exemples récents seulement : aucun titre d’avant l’année voulue, jamais « à twist »', () => {
+    const ds = choisirDuels(modeleAccueil(picks), POOL, [], { exclure, minYear: 2010 });
+    expect(ds.length).toBeGreaterThanOrEqual(DUELS_MIN);
+    ds.forEach((d) => {
+      [d.titreA, d.titreB].forEach((t) => {
+        expect(Number(t.annee)).toBeGreaterThanOrEqual(2010);
+      });
+    });
+    expect(AMBIANCES.map((x) => x.texte).join(' ')).not.toMatch(/twist/);
+    expect(AMBIANCES.find((x) => x.k === 'real')?.texte).toBe(
+      'Les thrillers réalistes à rebondissements',
+    );
+  });
+
   it('3 à 5 duels, deux ambiances différentes, chacune avec un titre court du catalogue', () => {
     const ds = choisirDuels(modeleAccueil(picks), POOL, [], { exclure });
     expect(ds.length).toBeGreaterThanOrEqual(DUELS_MIN);

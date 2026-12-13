@@ -3,44 +3,55 @@ import {
   actionSuivant,
   adresseEnAttente,
   ancre,
-  apresNote,
+  compteur,
   DEBUT,
+  ETAPES,
   lireEtat,
   nonVerifie,
   passer,
   relancer,
   renvoiPossible,
   suivant,
+  texteBulle,
   typeRenvoi,
 } from '../src/ilots/visite/logique';
 
 describe('visite guidée', () => {
-  it('parcourt les 3 bulles puis se termine', () => {
+  it('parcourt les 6 bulles, une par écran, puis se termine', () => {
+    expect(ETAPES).toEqual(['chiffre', 'pour-toi', 'noter', 'ensemble', 'liste', 'profil']);
     let e = { ...DEBUT };
-    expect(ancre(e)).toBe('chiffre');
-    e = suivant(e);
-    expect(ancre(e)).toBe('noter');
-    e = suivant(e);
-    expect(ancre(e)).toBe('sure');
-    expect(actionSuivant(e)).toBe('finie');
-    e = suivant(e);
+    for (const nom of ETAPES) {
+      expect(ancre(e)).toBe(nom);
+      e = suivant(e);
+    }
     expect(e.finie).toBe(true);
     expect(ancre(e)).toBeNull();
     expect(suivant(e)).toEqual(e);
   });
+  it('la dernière bulle termine la visite', () => {
+    expect(actionSuivant({ etape: 4, finie: false })).toBe('vue');
+    expect(actionSuivant({ etape: 5, finie: false })).toBe('finie');
+  });
   it('Passer termine la visite, à toute bulle', () => {
     expect(passer({ etape: 0, finie: false }).finie).toBe(true);
-    expect(ancre(passer({ etape: 1, finie: false }))).toBeNull();
+    expect(ancre(passer({ etape: 3, finie: false }))).toBeNull();
   });
-  it("la bulle Noter ne se ferme qu'à la première note", () => {
-    expect(apresNote({ etape: 0, finie: false })).toEqual({ etape: 0, finie: false });
-    expect(apresNote({ etape: 1, finie: false })).toEqual({ etape: 2, finie: false });
-    expect(apresNote({ etape: 2, finie: false })).toEqual({ etape: 2, finie: false });
-    expect(apresNote({ etape: 1, finie: true }).finie).toBe(true);
+  it('compteur et textes définitifs', () => {
+    expect(compteur({ etape: 0, finie: false })).toBe('1 sur 6');
+    expect(compteur({ etape: 5, finie: false })).toBe('6 sur 6');
+    expect(texteBulle('chiffre', '9,2')).toBe(
+      "9,2, c'est la note qu'on pense que tu lui donneras, d'après tes goûts.",
+    );
+    expect(texteBulle('noter', null)).toBe(
+      'Noter : note ce que tu as déjà vu. Chaque note rend tes recommandations plus justes.',
+    );
+    expect(texteBulle('profil', null)).toBe(
+      'Profil : ton portrait de spectateur, tes plateformes et tes réglages.',
+    );
   });
   it('reprend à la même bulle après un rechargement, jamais après Passer', () => {
-    expect(lireEtat(JSON.parse(JSON.stringify({ etape: 1, finie: false })))).toEqual({
-      etape: 1,
+    expect(lireEtat(JSON.parse(JSON.stringify({ etape: 4, finie: false })))).toEqual({
+      etape: 4,
       finie: false,
     });
     expect(lireEtat({ etape: 0, finie: true }).finie).toBe(true);
@@ -48,7 +59,7 @@ describe('visite guidée', () => {
     expect(lireEtat({ etape: 9 })).toEqual(DEBUT);
     expect(lireEtat('x')).toEqual(DEBUT);
   });
-  it('« Revoir la visite » repart du début', () => {
+  it('« Revoir la visite » repart de la bulle 1', () => {
     expect(relancer()).toEqual({ etape: 0, finie: false });
   });
 });

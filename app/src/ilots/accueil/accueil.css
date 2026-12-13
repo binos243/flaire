@@ -664,3 +664,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* « Toutes les plateformes » : une ligne entière, avant les logos */
+.ac-plat-toutes {
+  grid-column: 1 / -1;
+  justify-content: center;
+}

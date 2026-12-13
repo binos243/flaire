@@ -34,6 +34,8 @@ export interface OptionsDuels {
   total?: number;
   /* identifiants à ne jamais montrer en exemple (coups de cœur, titres déjà montrés) */
   exclure?: string[];
+  /* exemples récents seulement : aucun titre sorti avant cette année (0 ou absent : pas de limite) */
+  minYear?: number;
 }
 
 /* Les 12 goûts du questionnaire d'origine (QDEF de js/app.js), sans les exemples : le titre vient du catalogue. */
@@ -48,7 +50,7 @@ export const AMBIANCES: readonly Ambiance[] = [
   { k: 'proc', texte: 'Une enquête bouclée à chaque épisode' },
   { k: 'lent', texte: 'Les histoires lentes et contemplatives' },
   { k: 'ryt', texte: 'Un retournement à chaque épisode' },
-  { k: 'real', texte: 'Les thrillers réalistes à twist' },
+  { k: 'real', texte: 'Les thrillers réalistes à rebondissements' },
   { k: 'fin', texte: 'Une histoire qui a une vraie fin' },
 ];
 export const DUELS_MIN = 3;
@@ -72,6 +74,7 @@ export function titreRepresentatif(
   k: string,
   pool: Title[],
   exclure?: Record<string, boolean>,
+  minYear?: number,
 ): Title | null {
   let best: Title | null = null,
     bestS = -1e9;
@@ -80,6 +83,7 @@ export function titreRepresentatif(
     if (v < 2 || !t.titre || t.titre.length > TITRE_COURT) return;
     if (exclure && (exclure[t.id] || exclure[E.cleOf(t) as string])) return;
     if (t.votes != null && t.votes < 300) return;
+    if (minYear && (t.annee == null || t.annee < minYear)) return;
     const gid = t.genreIds || [];
     if (gid.indexOf(16) >= 0 || gid.indexOf(10762) >= 0) return; // pas d'animation en exemple
     let autres = 0;
@@ -137,7 +141,7 @@ export function choisirDuels(
   });
   const classes = AMBIANCES.filter((x) => !vues[x.k])
     .map((x) => {
-      const t = titreRepresentatif(x.k, pool, exclus);
+      const t = titreRepresentatif(x.k, pool, exclus, o.minYear);
       return { x: x, t: t, g: t ? E.infoGain(model, t) : -1 };
     })
     .filter((c) => c.t)
@@ -149,7 +153,7 @@ export function choisirDuels(
     let tb = cb.t as Title;
     if (tb.id === (ca.t as Title).id) {
       const ex = Object.assign({}, exclus, { [tb.id]: true });
-      const autre = titreRepresentatif(cb.x.k, pool, ex);
+      const autre = titreRepresentatif(cb.x.k, pool, ex, o.minYear);
       if (!autre) continue;
       tb = autre;
     }

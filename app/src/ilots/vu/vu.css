@@ -1,0 +1,60 @@
+/* Feuille « Déjà vu » (hérite des variables et de .pt-feuille de Pour toi). */
+.vu-tete {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 4px 0 14px;
+}
+.vu-affiche {
+  flex: none;
+  width: 64px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--s3);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  text-align: center;
+  padding: 2px;
+}
+.vu-affiche img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vu-titre {
+  font: 800 22px / 1.15 var(--disp);
+}
+.vu-question {
+  font-weight: 700;
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+.vu-notes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.vu-note {
+  min-height: 60px;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--s2);
+  color: var(--tx);
+  font: 700 15px / 1.15 var(--ui);
+  cursor: pointer;
+}
+.vu-note:disabled {
+  opacity: 0.6;
+}
+.vu-verdict {
+  font: 700 19px / 1.3 var(--ui);
+  margin: 10px 0 8px;
+}
+.vu-annuler {
+  display: block;
+  margin: 10px auto 0;
+  min-height: 44px;
+}

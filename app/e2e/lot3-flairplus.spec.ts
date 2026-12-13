@@ -187,14 +187,18 @@ test('offre d’essai : aucune avant 30 notes, une à 30 notes à la place de la
       w.Flair.actions.resume = () => ({ notes: w.__notes, fiabilite: null, traits: [] });
     });
     const serie = async (apres: number) => {
-      await page.getByRole('button', { name: /^Noter \d+ titres de plus$/ }).click();
+      // La liste de 10 titres s'affiche à l'arrivée : plus de bouton avant la série.
+      await expect(page.locator('.nt-ligne').first()).toBeVisible({ timeout: 90000 });
       for (let i = 0; i < 10; i++) {
         if (i === 9)
           await page.evaluate(
             (n) => ((window as unknown as { __notes: number }).__notes = n),
             apres,
           );
-        await page.locator('.nt-note[data-etoiles="3"]').click();
+        await page
+          .locator('.nt-ligne:not(.nt-ligne-faite) .nt-note[data-etoiles="3"]')
+          .first()
+          .click();
       }
       await expect(page.locator('.nt-recompense')).toBeVisible({ timeout: 30000 });
     };
@@ -209,10 +213,14 @@ test('offre d’essai : aucune avant 30 notes, une à 30 notes à la place de la
       .getByRole('button', { name: /^Noter \d+ titres de plus$/ })
       .first()
       .click();
+    await expect(page.locator('.nt-ligne').first()).toBeVisible({ timeout: 90000 });
     for (let i = 0; i < 10; i++) {
       if (i === 9)
         await page.evaluate(() => ((window as unknown as { __notes: number }).__notes = 35));
-      await page.locator('.nt-note[data-etoiles="3"]').click();
+      await page
+        .locator('.nt-ligne:not(.nt-ligne-faite) .nt-note[data-etoiles="3"]')
+        .first()
+        .click();
     }
     const offre = page.locator('[data-fp="offre"]');
     await expect(offre).toBeVisible({ timeout: 30000 });

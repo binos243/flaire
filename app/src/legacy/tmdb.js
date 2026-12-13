@@ -81,7 +81,7 @@
         return fetch(buildUrl(path, params), { headers: headers, signal: signal }).then(function (r) {
           if (r.status === 401) throw err('non_connecte', 'Session expirée');
           if (r.status === 429 && n < 3) return sleep(1500, signal).then(function () { return { retry: true }; });
-          if (!r.ok) throw err('http_' + r.status, 'Erreur TMDB ' + r.status);
+          if (!r.ok) throw err('http_' + r.status, 'Erreur du service des titres ' + r.status);
           return r.json();
         }, function (e) {
           if (e && (e.name === 'AbortError' || (signal && signal.aborted))) throw err('abort', 'Annulé');
