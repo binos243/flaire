@@ -24,6 +24,14 @@ export async function creerCompte(page: Page, email: string, mdp: string) {
   await expect(page.locator('.ac-titre')).toHaveCount(3);
   await page.locator('[data-act="voir-toutes"]').click();
   await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 40000 });
+  await passerLaVisite(page, true);
+}
+
+/** La visite guidée (bulle ancrée sur un onglet) peut recouvrir un bouton : on la passe, comme le ferait la personne. */
+export async function passerLaVisite(page: Page, attendre = false): Promise<void> {
+  const passer = page.getByTestId('visite-bulle').getByRole('button', { name: 'Passer' });
+  if (attendre) await passer.waitFor({ state: 'visible', timeout: 15000 }).catch(() => undefined);
+  if (await passer.isVisible().catch(() => false)) await passer.click();
 }
 
 export async function supprimerCompte(page: Page) {
@@ -31,6 +39,7 @@ export async function supprimerCompte(page: Page) {
   // Lot 3 : chaque réglage du Profil est une ligne repliée ; on ouvre celle qui contient la suppression du compte.
   const champ = page.locator('#del-t');
   await expect(async () => {
+    await passerLaVisite(page);
     if (!(await champ.isVisible()))
       await page.locator('details:has(#del-t) > summary').last().click();
     await expect(champ).toBeVisible({ timeout: 1500 });

@@ -10,7 +10,7 @@ const TEXTES: Record<
   { titre: string; texte: string; duo: [string, string]; bouton: string }
 > = {
   couple: {
-    titre: 'Regarder à deux',
+    titre: 'Choisir à deux',
     texte: 'Invite ton ou ta partenaire : on te montre les titres que vous aimerez tous les deux.',
     duo: ['Léa', 'Tom'],
     bouton: 'Inviter',

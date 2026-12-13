@@ -40,7 +40,9 @@ test('Invité par lien de couple : prénom gardé, un seul départ, résultats �
     await expect(tuiles.first()).toBeVisible({ timeout: 30000 });
     for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
     await c.getByRole('button', { name: 'Voir mes recommandations' }).click();
-    await expect(c.getByRole('heading', { name: 'Garde tes résultats' })).toBeVisible({
+    await expect(
+      c.getByRole('heading', { name: 'Débloque toutes tes recommandations' }),
+    ).toBeVisible({
       timeout: 30000,
     });
     await expect(c.locator('[data-so="bandeau-invite"]')).toContainText('Testeur');

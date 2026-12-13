@@ -167,7 +167,9 @@ test('Profil débutant et provisoire : pas d’archétype avant 3 notes, premier
     await expect(bloc).toHaveAttribute('data-etat', 'debutant', { timeout: 30000 });
     await expect(bloc).toContainText('Pas encore assez de notes pour te cerner.');
     await expect(bloc.getByRole('link', { name: 'Note 10 titres' })).toBeVisible();
-    await expect(bloc).toContainText('Note 10 titres pour voir ce qui fait monter ou baisser ta note.');
+    await expect(bloc).toContainText(
+      'Note 10 titres pour voir ce qui fait monter ou baisser ta note.',
+    );
     await expect(bloc).toContainText(
       'Note des titres que tu as vus : à chaque note, tu vois si on avait vu juste.',
     );

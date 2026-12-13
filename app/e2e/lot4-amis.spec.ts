@@ -93,6 +93,11 @@ test('Amis : ajouter par code, fiche, envoyer un titre, titre reçu', async ({ b
     expect(await a.locator('[data-so="titre-recu"] img').count()).toBe(0);
     await a.screenshot({ path: `${CAPTURES}/amis-recu.png` });
     await recu.getByRole('button', { name: 'Déjà vu' }).click();
+    // « Déjà vu » ouvre la feuille de note
+    await a
+      .getByRole('dialog', { name: /Tu l.as vu \? Quelle note lui donnes-tu \?/ })
+      .getByRole('button', { name: 'Je ne sais plus' })
+      .click();
     await expect(recu).toHaveCount(0, { timeout: 20000 });
 
     // Tout reste dans la page : pas de défilement horizontal, zones tactiles d'au moins 44 px.

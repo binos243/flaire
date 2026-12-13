@@ -81,8 +81,13 @@ test('cartes à un seul chiffre, Déjà vu, 5 onglets, actions', async ({ page }
     const id = await premiere.locator('.eyeb').getAttribute('data-id');
     const titre = (await premiere.locator('.ct').innerText()).trim();
     await premiere.locator('.eyeb').click();
-    await expect(page.locator('.toast-act')).toContainText('Déjà vu');
-    await expect(page.locator('.toast-act button', { hasText: 'Annuler' })).toBeVisible();
+    // « Déjà vu » ouvre la feuille de note ; « Je ne sais plus » garde le Déjà vu sans note
+    const feuilleVu = page.getByRole('dialog', {
+      name: /Tu l.as vu \? Quelle note lui donnes-tu \?/,
+    });
+    await expect(feuilleVu).toBeVisible();
+    await feuilleVu.getByRole('button', { name: 'Je ne sais plus' }).click();
+    await expect(feuilleVu).toHaveCount(0);
     await expect(page.locator(`#view .card [data-id="${id}"]`)).toHaveCount(0);
     const file = await page.evaluate(async () => {
       const a = (
@@ -92,7 +97,7 @@ test('cartes à un seul chiffre, Déjà vu, 5 onglets, actions', async ({ page }
       ).Flair.actions;
       return (await a.fileNoter(60)).map((t) => t.id);
     });
-    expect(file).not.toContain(id);
+    expect(file).toContain(id); // un Déjà vu sans note passe en tête de Noter (« Tu l'as vu : quelle note ? »)
     await page.goto('/#chercher');
     await page.fill('#q', titre.slice(0, 12));
     await page.getByRole('button', { name: 'Chercher', exact: true }).click();
