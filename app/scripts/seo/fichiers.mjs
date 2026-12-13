@@ -23,8 +23,9 @@ export function sitemap(base, pages, date) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-export function llms(base, pages) {
+export function llms(base, pages, infos = []) {
   const liste = pages.map((p) => `- [${p.h1}](${base}${p.slug}/) : ${p.meta}`).join('\n');
+  const liste2 = infos.map((p) => `- [${p.h1}](${base}${p.slug}/) : ${p.meta}`).join('\n');
   return `# Flair
 
 > Flair prédit la note que tu donnerais à un film ou une série avant que tu le regardes.
@@ -36,5 +37,5 @@ Chaque page ci-dessous est un classement expliqué, en français.
 ## Pages
 
 ${liste}
-`;
+${liste2 ? `\n## Informations\n\n${liste2}\n` : ''}`;
 }

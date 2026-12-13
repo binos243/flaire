@@ -9,7 +9,7 @@ import { Av, SocialFerme, uneFois, useDroit, VerifieTonEmail } from './commun';
 import { copier, partagerTexte } from './diffuser';
 import { feuilleCarte, feuilleEnvoi, versionSocial } from './etat';
 import { FicheAmi } from './FicheAmi';
-import { messageAmi, normaliserCode, phrasePct } from './logique';
+import { messageAmi, normaliserCode, phraseGouts } from './logique';
 import { etat, publierMonAdn } from './partage';
 import {
   type AmiLigne,
@@ -196,7 +196,10 @@ export function Amis() {
       await Promise.all(
         l.slice(0, 50).map(async (a) => {
           try {
-            r[a.ami] = phrasePct((await goutsCommuns(a.ami)).pct);
+            {
+              const g = await goutsCommuns(a.ami);
+              r[a.ami] = phraseGouts(g.pct, g.n);
+            }
           } catch {
             r[a.ami] = null;
           }

@@ -6,7 +6,7 @@ import { afficherToast } from '../pourtoi/toast';
 import { Av } from './commun';
 import { Envoyer } from './Envoyer';
 import { toucherSocial } from './etat';
-import { attire, comparerAdn, note1, pourcentage } from './logique';
+import { attire, comparerAdn, note1, phraseGouts, pourcentage } from './logique';
 import { mesTitres, monPortrait, notePrevue, type Portrait } from './partage';
 import { type AmiLigne, amiFiche, type FicheAmiDonnees, retirerAmi } from './serveur';
 
@@ -71,7 +71,7 @@ export function FicheAmi({
         </div>
         {pct !== null ? (
           <>
-            <p class="so-grand">{pct} % de goûts communs</p>
+            <p class="so-grand">{phraseGouts(f.accord_pct, f.communs)}</p>
             <p class="pt-petit">
               Calculé sur {f.communs} titres que vous avez tous les deux notés.
             </p>
@@ -92,7 +92,7 @@ export function FicheAmi({
         )}
       </section>
       <section class="so-carte">
-        <h3>Votre ADN commun</h3>
+        <h3>Vos goûts en commun</h3>
         {cmp.communs.length ? (
           <p>Vous aimez tous les deux {attire(cmp.communs)}.</p>
         ) : (

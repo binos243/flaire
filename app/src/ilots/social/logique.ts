@@ -57,9 +57,21 @@ export function pourcentage(pct: number | null | undefined): number | null {
   if (typeof pct !== 'number' || !Number.isFinite(pct)) return null;
   return Math.max(5, Math.min(95, Math.round(pct / 5) * 5));
 }
-export const phrasePct = (pct: number | null | undefined): string | null => {
-  const p = pourcentage(pct);
-  return p === null ? null : `${p} % de goûts communs`;
+/** Mesure du lot 6 (docs/moteur-gouts-communs.md) : le pourcentage est trop instable pour être affiché en chiffre.
+ *  Sous 20 titres en commun : seulement le fait ; à partir de 20 et 85 % : « Vos goûts se ressemblent », sans chiffre. */
+export const SEUIL_COMMUNS = 20;
+export const SEUIL_ACCORD = 85;
+export const ressemblance = (
+  pct: number | null | undefined,
+  n: number | null | undefined,
+): boolean =>
+  typeof pct === 'number' && typeof n === 'number' && n >= SEUIL_COMMUNS && pct >= SEUIL_ACCORD;
+export const phraseGouts = (
+  pct: number | null | undefined,
+  n: number | null | undefined,
+): string | null => {
+  if (typeof n !== 'number' || n < 1) return null;
+  return ressemblance(pct, n) ? 'Vos goûts se ressemblent' : `${n} titres en commun`;
 };
 
 /** Note à la française : 8,2. */

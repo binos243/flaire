@@ -415,3 +415,16 @@ button.pf-ligne-act {
   margin: 0;
   accent-color: var(--accent, #ff4f5e);
 }
+
+/* Lot 6 : zones tactiles d'au moins 44 x 44 px (liens TMDB / JustWatch, cases des réglages). */
+.pf-pied a,
+p.muted.small a[rel~="noopener"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+.sw input {
+  flex: none;
+}

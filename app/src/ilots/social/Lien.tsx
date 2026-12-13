@@ -6,7 +6,7 @@ import { accueil } from '../accueil/store';
 import { mesurer } from '../globaux';
 import { afficherToast } from '../pourtoi/toast';
 import { boite, ecrire, lire } from '../store';
-import { phrasePct } from './logique';
+import { phraseGouts } from './logique';
 import { goutsCommuns } from './serveur';
 import './social.css';
 import { segment, toucherSocial } from './etat';
@@ -337,7 +337,7 @@ function ResultatInvite({ r }: { r: Resultat }) {
     mesurer('invitation_resultat_vu');
     if (!r.id) return setTxt('Pas encore assez de titres en commun.');
     goutsCommuns(r.id)
-      .then((g) => setTxt(phrasePct(g.pct) ?? 'Pas encore assez de titres en commun.'))
+      .then((g) => setTxt(phraseGouts(g.pct, g.n) ?? 'Pas encore assez de titres en commun.'))
       .catch(() => setTxt('Pas encore assez de titres en commun.'));
   }, [r.id]);
   const pct = txt?.includes('%');

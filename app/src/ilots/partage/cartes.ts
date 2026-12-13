@@ -49,7 +49,7 @@ export function textesCarte(s: SpecCarte): Bloc[] {
       t: 'petit',
       texte: s.prenoms ? `${s.prenoms[0]} et ${s.prenoms[1]} sur Flair` : 'Nous deux sur Flair',
     });
-    b.push({ t: 'grand', texte: `${s.pct ?? ''} % de goûts communs`.trim() });
+    b.push({ t: 'grand', texte: s.pct != null ? 'Vos goûts se ressemblent' : 'On regarde à deux' });
     if (s.attire && s.format === 'story')
       b.push({ t: 'corps', texte: `On aime tous les deux ${s.attire}.` });
     if (s.titres?.length) {
@@ -72,9 +72,10 @@ export function messagePartage(s: SpecCarte, lien: string): string {
   if (s.modele === 'adn') return `Voilà mes goûts de films et séries sur Flair. Et toi ? ${lien}`;
   if (s.modele === 'compare')
     return `Compare-toi à moi : combien de goûts a-t-on en commun ? ${lien}`;
+  const phrase = s.pct != null ? 'nos goûts se ressemblent' : 'on cherche quoi regarder à deux';
   return s.prenoms
-    ? `${s.prenoms[0]} et moi : ${s.pct} % de goûts communs sur Flair. ${lien}`
-    : `Nous deux : ${s.pct} % de goûts communs sur Flair. ${lien}`;
+    ? `${s.prenoms[0]} et moi : ${phrase} sur Flair. ${lien}`
+    : `Nous deux : ${phrase} sur Flair. ${lien}`;
 }
 
 const POLICES = {

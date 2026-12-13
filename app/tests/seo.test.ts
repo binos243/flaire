@@ -16,6 +16,23 @@ beforeAll(() => {
   slugs = genererSeo(dir, BASE).map((p: { slug: string }) => p.slug);
 });
 
+describe('pages statiques', () => {
+  test('comment ça marche et mentions légales', () => {
+    for (const s of ['comment-ca-marche', 'mentions-legales']) {
+      const html = lire(s);
+      expect(html).toContain(`<link rel="canonical" href="${BASE}${s}/">`);
+      expect(html).toContain('"@type":"BreadcrumbList"');
+      expect(html).not.toMatch(/<script(?![^>]*ld\+json)/i);
+      expect(html.replace(/<!doctype html>/i, '')).not.toContain('!');
+      expect(html).toContain(`href="${BASE}comment-ca-marche/"`);
+      expect(html).toContain(`href="${BASE}mentions-legales/"`);
+      expect(readFileSync(join(dir, 'sitemap.xml'), 'utf8')).toContain(`${BASE}${s}/`);
+      expect(readFileSync(join(dir, 'llms.txt'), 'utf8')).toContain(`${BASE}${s}/`);
+    }
+    expect(lire('mentions-legales')).toContain('[À compléter');
+  });
+});
+
 describe('pages SEO', () => {
   test('14 pages', () => {
     expect(slugs).toHaveLength(14);
