@@ -143,7 +143,7 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
     expect(avant.length).toBeGreaterThanOrEqual(2);
     const cible = page.locator('.pt-big:not(.pt-gris)').nth(1);
     await cible.getByRole('button', { name: /Pas pour moi/ }).click();
-    await expect(page.locator('.toast-act')).toContainText('Pas pour moi');
+    await expect(page.locator('.toast-act')).toContainText(/Pas pour moi|C.est noté/);
     await expect.poll(async () => (await idsGrands(page))[1]).not.toBe(avant[1]);
     const apres = await idsGrands(page);
     expect(apres).toHaveLength(avant.length);

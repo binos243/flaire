@@ -60,7 +60,7 @@ async function capture(page: Page, nom: string) {
 
 async function etatVisite(page: Page) {
   return page.evaluate(() => {
-    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:'));
+    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:') && x !== 'flair2_visite:appareil');
     return k ? JSON.parse(localStorage.getItem(k) as string) : null;
   });
 }
@@ -164,7 +164,7 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
 
   // Une ancre introuvable laisse la place à la bulle suivante : la note de la carte n'existe pas hors de Pour toi.
   await page.evaluate(() => {
-    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:')) as string;
+    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:') && x !== 'flair2_visite:appareil') as string;
     localStorage.setItem(k, JSON.stringify({ etape: 0, finie: false }));
   });
   await page.goto('/#liste');

@@ -63,3 +63,22 @@ export function urlIntegration(cle: string): string {
 export function urlYoutube(cle: string): string {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(cle)}`;
 }
+
+/** Appelle `arreter` quand on quitte : changement de route ou page en arrière-plan. Renvoie le désabonnement. */
+export function surveillerDepart(
+  fen: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
+  doc: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> & { hidden?: boolean },
+  arreter: () => void,
+): () => void {
+  const vis = () => {
+    if (doc.hidden) arreter();
+  };
+  fen.addEventListener('hashchange', arreter);
+  fen.addEventListener('pagehide', arreter);
+  doc.addEventListener('visibilitychange', vis);
+  return () => {
+    fen.removeEventListener('hashchange', arreter);
+    fen.removeEventListener('pagehide', arreter);
+    doc.removeEventListener('visibilitychange', vis);
+  };
+}

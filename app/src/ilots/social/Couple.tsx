@@ -50,6 +50,18 @@ async function ecrireReponse(uid: string, t: Title, oui: boolean): Promise<boole
   }
 }
 
+/** Descriptif d'un titre en une ligne : nature, année, genres, durée ou saisons. */
+function descriptif(t: Title): string {
+  const serie = t.type === 'serie' || t.type === 'tv';
+  const parts: string[] = [serie ? 'Série' : 'Film'];
+  if (t.annee) parts.push(String(t.annee));
+  if (t.genres?.length) parts.push(t.genres.slice(0, 2).join(', '));
+  if (serie && t.saisons) parts.push(t.saisons === 1 ? '1 saison' : `${t.saisons} saisons`);
+  else if (!serie && t.duree)
+    parts.push(`${Math.floor(t.duree / 60)} h ${String(t.duree % 60).padStart(2, '0')}`);
+  return parts.join(' · ');
+}
+
 function Balayage({
   uid,
   prenom,
@@ -176,7 +188,7 @@ function Balayage({
   const note = courant ? notePrevue(courant) : null;
   const message = `J'ai fini mes ${TOUR} titres sur Seriiz. À ton tour : ${lienDe('couple', '').replace(/#.*/, '#ensemble')}`;
   return (
-    <div class="so-pleine" role="dialog" aria-label="Chacun balaie" data-so="balayage">
+    <div class="so-pleine" role="dialog" aria-label="Choisir à deux" data-so="balayage">
       <button type="button" class="so-retour" onClick={onFermer}>
         ‹ Couple
       </button>
@@ -196,6 +208,9 @@ function Balayage({
           <article class="so-bal" data-so="carte">
             <Affiche t={t} />
             <h2>{t.titre}</h2>
+            <p class="pt-petit" data-so="descriptif">
+              {descriptif(t)}
+            </p>
             {note !== null ? <p class="so-note">Tu lui mettrais {note1(note)} sur 10</p> : null}
             <p class="pt-petit">{prenom} ne voit jamais tes refus.</p>
           </article>
@@ -315,10 +330,13 @@ function ChacunBalaie({ prenom, uid }: { prenom: string; uid: string }) {
   return (
     <>
       <section class="so-carte" data-so="chacun-balaie">
-        <h2>Chacun balaie</h2>
-        <p>Réponds à 20 titres. On montre ceux que vous voulez tous les deux.</p>
+        <h2>Choisir à deux</h2>
+        <p>
+          Réponds à 20 titres : envie, pas envie ou déjà vu. À la fin, on te montre ceux que vous
+          avez envie de regarder tous les deux.
+        </p>
         <button type="button" class="pt-btn pt-p" data-so="balayer" onClick={() => setOuvert(true)}>
-          {reste !== null ? `Reprendre : ${reste} sur 20` : 'Balayer'}
+          {reste !== null ? `Reprendre : ${reste} sur 20` : 'Commencer'}
         </button>
         <p class="pt-petit">{prenom} ne voit jamais tes refus.</p>
       </section>

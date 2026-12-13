@@ -96,6 +96,9 @@ function useBoite<T>(b: { get(): T; ecouter(f: (v: T) => void): unknown }): T {
   return v;
 }
 
+/** E-mail de la semaine coupé pour l'instant (demande d'Aubin). */
+const ENVOI_EMAILS = false;
+
 export function Profil(_props: Record<string, string> = {}) {
   const { etat } = useAbonnement();
   const ui = useBoite(UI);
@@ -367,7 +370,7 @@ export function Profil(_props: Record<string, string> = {}) {
       )}
 
       {/* 4. E-mail de la semaine (lot 5) */}
-      <CaseEmailSemaine uid={donnees().state?.compte?.userId ?? null} />
+      {ENVOI_EMAILS && <CaseEmailSemaine uid={donnees().state?.compte?.userId ?? null} />}
 
       {/* 5. Compte : déconnexion bien visible, et accès à l'espace admin pour l'administrateur seulement */}
       <section class="pf-carte pf-compte" aria-label="Compte">

@@ -135,7 +135,7 @@ test('Groupes, invitation du partenaire par lien, chacun balaie, cartes', async 
     await expect(c.getByRole('button', { name: 'Commencer' })).toBeVisible();
     await c.screenshot({ path: `${CAPTURES}/invitation-recue.png` });
 
-    // B (compte vérifié) accepte : comptes liés, puis Chacun balaie chez les deux.
+    // B (compte vérifié) accepte : comptes liés, puis Choisir à deux chez les deux.
     await b.goto(lien);
     await expect(b.locator('[data-so="invitation"]')).toBeVisible({ timeout: 30000 });
     await b.locator('[data-so="accepter"]').click();
