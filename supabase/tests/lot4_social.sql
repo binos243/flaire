@@ -250,7 +250,7 @@ select pg_temp.qa('702', format($$select public.publier_partage(%L)::text$$,
 -- ami_fiche : phase 1 (3 titres communs : pas de pourcentage).
 insert into res select 'ami_fiche : clés rendues (prenom, partage, adores, communs, accord_pct)', 'accord_pct,adores,communs,partage,prenom',
   (select string_agg(k, ',' order by k) from jsonb_object_keys(pg_temp.qa('701', format($$select public.ami_fiche(%L)::text$$, pg_temp.u('702')))::jsonb) k);
-insert into res select 'ami_fiche : sous 5 titres communs, accord_pct nul et communs = 3 (même clé TMDB, ids différents)', 'NULL,3',
+insert into res select 'ami_fiche : sous 5 titres communs, accord_pct nul et communs arrondi à 5 (3 -> 0)', 'NULL,0',
   concat_ws(',', pg_temp.qa('701', format($$select (public.ami_fiche(%L))->>'accord_pct'$$, pg_temp.u('702'))),
                  pg_temp.qa('701', format($$select (public.ami_fiche(%L))->>'communs'$$, pg_temp.u('702'))));
 insert into res select 'ami_fiche : partage publié, sans clé inconnue ni notes', 'adn,archetype,avatar,phrase',
@@ -278,10 +278,10 @@ insert into public.titres (user_id, id, doc) values
   (pg_temp.u('702'), 'c4', '{"id":"c4","titre":"Commun 4","statut":"vu","etoiles":4}'),
   (pg_temp.u('702'), 'c5', '{"id":"c5","titre":"Commun 5","statut":"vu","etoiles":3}'),
   (pg_temp.u('702'), 'c6', '{"id":"c6","titre":"Commun 6","statut":"vu","etoiles":2}');
-insert into res select 'ami_fiche : 6 communs, accord 83 %', '6,83',
+insert into res select 'ami_fiche : 6 communs arrondis à 5, accord arrondi à 5 % (83 -> 85)', '5,85',
   concat_ws(',', pg_temp.qa('701', format($$select (public.ami_fiche(%L))->>'communs'$$, pg_temp.u('702'))),
                  pg_temp.qa('701', format($$select (public.ami_fiche(%L))->>'accord_pct'$$, pg_temp.u('702'))));
-insert into res select 'gouts_communs entre amis : n = 6, pct = 83', '6,83',
+insert into res select 'gouts_communs entre amis : n arrondi à 5, pct arrondi à 5 (83 -> 85)', '5,85',
   concat_ws(',', pg_temp.qa('701', format($$select (public.gouts_communs(%L))->>'n'$$, pg_temp.u('702'))),
                  pg_temp.qa('702', format($$select (public.gouts_communs(%L))->>'pct'$$, pg_temp.u('701'))));
 
@@ -363,6 +363,11 @@ insert into res select 'groupes : écriture directe refusée (insert groupe, del
   concat_ws(',', left(pg_temp.qa('705', $$insert into public.groupes (nom, code) values ('x', 'PIRATE12') returning 'x'$$), 21),
                  left(pg_temp.qa('701', $$delete from public.groupe_membres returning 'x'$$), 21),
                  left(pg_temp.qa('701', $$update public.groupe_titres set titre = '{}' returning 'x'$$), 21));
+-- Sous 3 membres, les listes sont vides (D1 : sinon on déduit « qui » par différence).
+insert into res select 'groupe_contraintes : sous 3 membres, a_eviter et deja_vus vides', '[],[]',
+  concat_ws(',', pg_temp.qa('701', format($$select (public.groupe_contraintes(%L))->'a_eviter'$$, (select v from kv where k = 'g1'))),
+                 pg_temp.qa('701', format($$select (public.groupe_contraintes(%L))->'deja_vus'$$, (select v from kv where k = 'g1'))));
+select pg_temp.qa('704', format($$select public.groupe_rejoindre(%L)::text$$, (select v from kv where k = 'g1code')));
 -- Contraintes : 701 refuse x1 (movie:10), 702 déteste y1 (1 étoile). Le titre détesté w1 d'un non-membre (709) n'apparaît pas.
 insert into res select 'groupe_contraintes : a_eviter exact (refuse ou 1 étoile des membres, dont r1 « refuse »), sans w1', '["movie:10", "r1", "x1", "y1"]',
   pg_temp.qa('701', format($$select (public.groupe_contraintes(%L))->'a_eviter'$$, (select v from kv where k = 'g1')));
@@ -384,7 +389,7 @@ insert into res select 'groupe_ajouter_titre : un non-membre refusé (pas_membre
                  pg_temp.qa('702', format($$select public.groupe_ajouter_titre(%L, '{"id":"a"}')::text$$, (select v from kv where k = 'g1'))));
 select pg_temp.qa('702', format($$select public.groupe_ajouter_titre(%L, '{"id":"ga","titre":"Titre de Bob","raisons":["x"]}')::text$$, (select v from kv where k = 'g1')));
 select pg_temp.qa('701', format($$select public.groupe_ajouter_titre(%L, '{"id":"gb","titre":"Titre d Alice"}')::text$$, (select v from kv where k = 'g1')));
-insert into res select 'mes_groupes : membres, titres (réduits), code', '2,2,Alice,titre-id',
+insert into res select 'mes_groupes : membres, titres (réduits), code', '3,2,Alice,titre-id',
   (select concat_ws(',', jsonb_array_length(g->'membres')::text, jsonb_array_length(g->'titres')::text, g->'membres'->0->>'prenom',
                     case when (g->'titres'->0->'titre') ? 'raisons' then 'raisons' else 'titre-id' end)
    from (select pg_temp.qa('701', $$select public.mes_groupes()::text$$)::jsonb->0 as g) x);
@@ -445,11 +450,11 @@ insert into res select 'invitation_info (anon) : accepte aussi un code d''ami ; 
 insert into res select 'anon : ne lit aucune ligne de profils (RLS) ni les RPC d''amis, ne voit aucune table', '0,ERR:permission denied,ERR:permission denied',
   concat_ws(',', left(pg_temp.qn($$select count(*)::text from public.profils$$), 21), left(pg_temp.qn($$select public.mes_amis()::text$$), 21),
                  left(pg_temp.qn($$select count(*)::text from public.amis$$), 21));
-delete from prive.social_limites where genre = 'invitation';
-insert into res select 'invitation_info : 300 appels par 10 min acceptés (null), le 301e refusé (trop_de_demandes)', '300,ERR:trop_de_demandes',
-  (select count(*)::text from (select pg_temp.qn($$select public.invitation_info('ABCDEFGH')::text$$) as r from generate_series(1, 300) offset 0) z where r = 'NULL')
+delete from prive.social_limites where genre in ('invitation', 'invitation_ip');
+insert into res select 'invitation_info : 30 appels par 10 min et par adresse acceptés (null), le 31e refusé (trop_de_demandes)', '30,ERR:trop_de_demandes',
+  (select count(*)::text from (select pg_temp.qn($$select public.invitation_info('ABCDEFGH')::text$$) as r from generate_series(1, 30) offset 0) z where r = 'NULL')
   || ',' || pg_temp.qn($$select public.invitation_info('ABCDEFGH')::text$$);
-delete from prive.social_limites where genre = 'invitation';
+delete from prive.social_limites where genre in ('invitation', 'invitation_ip');
 
 -- ---------- 8. Mode couple ----------
 update public.profils set partenaire = pg_temp.u('702') where user_id = pg_temp.u('701');
