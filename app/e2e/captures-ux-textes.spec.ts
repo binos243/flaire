@@ -3,7 +3,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { aimerTrois, supprimerAnonyme } from './compte';
+import { supprimerAnonyme } from './compte';
 
 test.skip(!process.env.PW_CAPTURES, 'captures : définir PW_CAPTURES=1');
 test.use({ deviceScaleFactor: 2 });
@@ -24,7 +24,10 @@ test('captures ux-textes', async ({ page }) => {
   };
   try {
     await page.goto('/');
-    await aimerTrois(page);
+    await expect(page.locator('.ac-tuile').first()).toBeVisible({ timeout: 20000 });
+    await photo('arrivee');
+    for (let i = 0; i < 3; i++) await page.locator('.ac-tuile').nth(i).click();
+    await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
     await expect(page.locator('.ac-titre')).toHaveCount(3);
     await page.waitForTimeout(800);
     await photo('revelation');
