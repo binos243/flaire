@@ -1,4 +1,6 @@
-// Visite guidée : 3 bulles ancrées sur [data-visite="chiffre|noter|sure"] (docs/lot2-textes.md, section F).
+// Visite guidée : un écran, une bulle (docs/ux-textes-parcours.md, section 6). Six bulles ancrées sur [data-visite] :
+// la note de la première grande carte, puis les cinq onglets. Aucune bulle ne change d'écran, ne reste ouverte sur un
+// autre écran ni ne bloque : une ancre introuvable laisse la place à la bulle suivante.
 // L'état { etape, finie } vit dans store.ts, avec une clé par compte ; la visite reprend à la même bulle après un rechargement.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { mesurer } from './globaux';
@@ -7,18 +9,15 @@ import { chargerVisite, gardeVisite, idCompte, visite, visiteConnue } from './st
 import {
   actionSuivant,
   ancre,
-  apresNote,
+  compteur,
+  ETAPES,
   type EtatVisite,
+  PATIENCE_MS,
   passer,
   relancer,
   suivant,
+  texteBulle,
 } from './visite/logique';
-
-const TEXTES: Record<string, string> = {
-  chiffre: "C'est la note que tu lui mettrais. Flair la devine avant que tu regardes.",
-  noter: 'Note quelques titres ici. Flair vise de plus en plus juste.',
-  sure: "Ce badge, c'est un titre qu'on est très sûr que tu aimes.",
-};
 
 function routeCourante(): string {
   return location.hash.replace(/^#/, '').split(/[/?]/)[0] || 'pour-toi';
@@ -37,15 +36,8 @@ function enregistrer(uid: string, etat: EtatVisite): void {
   visite.set({ uid, etat });
 }
 
-/** Appelé par l'ancien code après chaque première note (rate) : ferme la bulle Noter. */
-export function visiteApresNote(): void {
-  const v = visite.get();
-  if (!v) return;
-  const e = apresNote(v.etat);
-  if (e === v.etat) return;
-  mesurer('visite_guidee', { etape: 2, action: 'suivant' });
-  enregistrer(v.uid, e);
-}
+/** Gardé pour l'ancien code : la visite ne dépend plus d'aucune note. */
+export function visiteApresNote(): void {}
 
 /** « Revoir la visite » (Profil). */
 export function visiteRelancer(): void {
@@ -65,6 +57,7 @@ interface Pos {
   fleche: number;
   dessus: boolean;
   sansFleche: boolean;
+  note: string | null;
 }
 
 export function VisiteGuidee(_props: Record<string, string> = {}) {
@@ -105,6 +98,7 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
   }, []);
 
   const nom = v && !v.etat.finie ? ancre(v.etat) : null;
+  const absentDepuis = useRef<number>(0);
 
   // Position de la bulle : recalculée à chaque défilement, redimensionnement et re-rendu de l'ancien code.
   useEffect(() => {
@@ -112,24 +106,39 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
       setPos(null);
       return;
     }
+    absentDepuis.current = 0;
     const calcule = () => {
+      const bare = document.body.classList.contains('bare');
       const surPourToi = routeCourante() === 'pour-toi';
-      if ((nom === 'chiffre' || nom === 'sure') && !surPourToi) return setPos(null);
-      if (document.body.classList.contains('bare')) return setPos(null);
+      if (bare) return setPos(null);
       const el = cible(nom);
-      if (!el) return setPos(null);
+      if (!el) {
+        setPos(null);
+        // Ancre absente : la bulle suivante. Hors de Pour toi, la note de la première carte ne se fait pas attendre.
+        const cur = visite.get();
+        if (!cur || cur.etat.finie) return;
+        if (nom === 'chiffre' && !surPourToi) {
+          mesurer('visite_guidee', { etape: cur.etat.etape + 1, action: 'passee_auto' });
+          enregistrer(cur.uid, suivant(cur.etat));
+          return;
+        }
+        absentDepuis.current ||= Date.now();
+        const patience = nom === 'chiffre' ? PATIENCE_MS : 1500;
+        if (Date.now() - absentDepuis.current > patience) {
+          mesurer('visite_guidee', { etape: cur.etat.etape + 1, action: 'passee_auto' });
+          enregistrer(cur.uid, suivant(cur.etat));
+        }
+        return;
+      }
+      absentDepuis.current = 0;
       let r = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      if (nom !== 'noter' && (r.bottom < 70 || r.top > vh - 190) && defile.current !== nom) {
+      if (nom === 'chiffre' && (r.bottom < 70 || r.top > vh - 190) && defile.current !== nom) {
         defile.current = nom;
         el.scrollIntoView({ block: 'center' });
         r = el.getBoundingClientRect();
       }
-      // Sur l'écran Noter, la bulle va en haut : elle ne couvre ni le bouton collé en bas ni les réponses.
-      const enHaut = nom === 'noter' && routeCourante() === 'noter';
-      const entete =
-        document.querySelector<HTMLElement>('header.top')?.getBoundingClientRect().bottom ?? 56;
-      const place = enHaut || vh - r.bottom >= 190;
+      const place = vh - r.bottom >= 190;
       const vw = document.documentElement.clientWidth;
       const largeur = Math.min(520, vw - 32);
       const gauche = Math.max(16, (vw - largeur) / 2);
@@ -139,11 +148,12 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
         gauche: r.left - 3,
         largeur: r.width + 6,
         hauteur: r.height + 6,
-        bulleHaut: enHaut ? entete + 8 : place ? r.bottom + 14 : null,
-        sansFleche: enHaut,
+        bulleHaut: place ? r.bottom + 14 : null,
+        sansFleche: false,
         bulleBas: place ? null : vh - r.top + 14,
         fleche: Math.max(18, Math.min(largeur - 34, centre - gauche - 8)),
         dessus: !place,
+        note: el.getAttribute('data-note'),
       });
     };
     calcule();
@@ -168,30 +178,30 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
 
   if (!v || !nom || !pos) return null;
   const etape = v.etat.etape;
-  const fin = etape >= 2;
+  const derniere = etape >= ETAPES.length - 1;
   const largeurBulle = Math.min(520, document.documentElement.clientWidth - 32);
 
   const valider = () => {
-    if (nom === 'noter') {
-      // La bulle Noter reste ouverte jusqu'au premier titre noté : « Suivant » mène à l'écran Noter.
-      if (routeCourante() !== 'noter') location.hash = '#noter';
-      return;
-    }
     mesurer('visite_guidee', {
       etape: etape + 1,
       action: actionSuivant(v.etat) === 'finie' ? 'finie' : 'suivant',
     });
     enregistrer(v.uid, suivant(v.etat));
+    // La dernière bulle mène à Noter : c'est la personne qui le demande, jamais la visite seule.
+    if (derniere) location.hash = '#noter';
   };
   const passe = () => {
     mesurer('visite_guidee', { etape: etape + 1, action: 'passee' });
     enregistrer(v.uid, passer(v.etat));
   };
+  const texte = texteBulle(nom, pos.note);
+  const i = texte.indexOf(' : ');
+  const tete = nom !== 'chiffre' && i > 0 ? texte.slice(0, i) : null;
 
   return (
     <div class="vg" data-testid="visite-bulle" data-etape={nom}>
       <div
-        class={`vg-halo${nom === 'noter' ? ' sans-voile' : ''}`}
+        class="vg-halo"
         style={{
           top: `${pos.haut}px`,
           left: `${pos.gauche}px`,
@@ -214,17 +224,24 @@ export function VisiteGuidee(_props: Record<string, string> = {}) {
         {!pos.sansFleche && (
           <i class={`vg-fleche${pos.dessus ? ' bas' : ''}`} style={{ left: `${pos.fleche}px` }} />
         )}
-        <p class="vg-texte">{TEXTES[nom]}</p>
+        <p class="vg-texte">
+          {tete ? (
+            <>
+              <b>{tete}</b>
+              {texte.slice(i)}
+            </>
+          ) : (
+            texte
+          )}
+        </p>
         <div class="vg-pied">
-          <span class="vg-prog">{etape + 1} sur 3</span>
+          <span class="vg-prog">{compteur(v.etat)}</span>
           <button type="button" class="vg-passer" onClick={passe}>
             Passer
           </button>
-          {!(nom === 'noter' && route === 'noter') && (
-            <button type="button" class="vg-ok" onClick={valider}>
-              {fin ? "C'est parti" : 'Suivant'}
-            </button>
-          )}
+          <button type="button" class="vg-ok" onClick={valider}>
+            {derniere ? 'Noter mes premiers titres' : 'Suivant'}
+          </button>
         </div>
       </div>
     </div>

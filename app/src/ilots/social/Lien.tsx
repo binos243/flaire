@@ -304,7 +304,7 @@ export function Lien() {
       <p>
         {a.type === 'couple'
           ? 'Vous verrez les titres que vous aimerez tous les deux.'
-          : "Vous verrez chacun ce que l’autre aime et ses titres adorés."}
+          : 'Vous verrez chacun ce que l’autre aime et ses titres adorés.'}
       </p>
       <button type="button" class="pt-btn pt-p" data-so="accepter" onClick={accepter}>
         {a.type === 'couple' ? 'Lier nos comptes' : 'Devenir amis'}

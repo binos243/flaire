@@ -2,7 +2,14 @@
 // Lot 2, F3 : phrase de profil, contenu d'une reprise, état gardé sur l'appareil.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TYPES_LIEN } from '../src/ilots/accueil/entree';
-import { decoderReprise, phraseProfil, repriseSure } from '../src/ilots/accueil/logique';
+import {
+  decoderReprise,
+  libelleBouton,
+  noterQuestionnaireVus,
+  phraseProfil,
+  questionnaireVus,
+  repriseSure,
+} from '../src/ilots/accueil/logique';
 import { etatValide, neuf } from '../src/ilots/accueil/store';
 
 beforeAll(() => {
@@ -23,15 +30,46 @@ describe('phrase de profil', () => {
     expect(p).not.toMatch(/Tu fuis/);
     expect(p).toContain('Tu préfères l’action à la comédie.');
   });
-  it('ne redit pas « Dis-nous tes abonnements » quand des plateformes sont cochées', () => {
+  it('ne redemande pas où la personne regarde quand des plateformes sont cochées', () => {
     const e = neuf();
     e.plats = ['Canal+'];
     e.duels = [{ a: 'com', b: 'act', choix: 'a' }];
-    expect(phraseProfil(e, []).join(' ')).not.toMatch(/Dis-nous tes abonnements/);
+    expect(phraseProfil(e, []).join(' ')).not.toMatch(/Dis-nous où tu regardes/);
     e.plats = [];
-    expect(phraseProfil(e, []).join(' ')).toContain('Pas d’abonnement');
+    expect(phraseProfil(e, []).join(' ')).toContain('Toutes les plateformes');
     e.plats = null;
-    expect(phraseProfil(e, []).join(' ')).toContain('Dis-nous tes abonnements');
+    expect(phraseProfil(e, []).join(' ')).toContain('Dis-nous où tu regardes');
+  });
+  it('dit « Films et séries, depuis 2010. » ou « Surtout des séries, depuis 2010. »', () => {
+    const e = neuf();
+    e.format = 'les deux';
+    e.epoque = 2010;
+    expect(phraseProfil(e, []).join(' ')).toContain('Films et séries, depuis 2010.');
+    e.format = 'series';
+    expect(phraseProfil(e, []).join(' ')).toContain('Surtout des séries, depuis 2010.');
+    expect(phraseProfil(e, []).join(' ')).not.toMatch(/Tu regardes surtout/);
+  });
+  it('le texte du bouton collé suit la charte', () => {
+    expect(libelleBouton(0)).toBe('Encore 3 titres à choisir');
+    expect(libelleBouton(2)).toBe('Encore 1 titre à choisir');
+    expect(libelleBouton(3)).toBe('Voir mes recommandations');
+  });
+});
+
+describe('titres du questionnaire', () => {
+  it('sont gardés sans doublon dans flair2-questionnaire-vus', () => {
+    const mem: Record<string, string> = {};
+    (globalThis as unknown as { localStorage: unknown }).localStorage = {
+      getItem: (k: string) => mem[k] ?? null,
+      setItem: (k: string, v: string) => {
+        mem[k] = v;
+      },
+    };
+    expect(questionnaireVus()).toEqual([]);
+    noterQuestionnaireVus(['a', 'b', null, undefined]);
+    noterQuestionnaireVus(['b', 'c']);
+    expect(questionnaireVus()).toEqual(['a', 'b', 'c']);
+    expect(JSON.parse(mem['flair2-questionnaire-vus'] as string)).toEqual(['a', 'b', 'c']);
   });
 });
 

@@ -1137,13 +1137,7 @@
   }
 
   /* ---------- rendu ---------- */
-  /* Ancres de la visite guidée : le premier chiffre et le premier badge « Valeur sûre » de Pour toi ([data-visite], docs/lot2-textes.md). */
-  function marquerVisite() {
-    if (S.route !== 'pour-toi') return;
-    var a = $view.querySelector('.track .nb'), b = $view.querySelector('.track .bdg');
-    if (a) a.setAttribute('data-visite', 'chiffre');
-    if (b) b.setAttribute('data-visite', 'sure');
-  }
+  /* Ancres de la visite guidée : la note de la première grande carte (îlot Pour toi) et les onglets (index.html) portent [data-visite]. */
   function monterIlots() { try { if (window.Flair && window.Flair.ilots && window.Flair.ilots.monter) { window.Flair.ilots.monter($view); window.Flair.ilots.monter($sbody); } } catch (e) { if (window.console) console.error(e); } }
   function focusKey(el) {
     if (!el || !el.getAttribute || el === document.body) return null;
@@ -1187,7 +1181,6 @@
     }
     if (S.focusAvis && S.route === 'profil') { S.focusAvis = false; var av = document.getElementById('avis'); if (av) av.scrollIntoView(); }
     updateTick();
-    marquerVisite();
     monterIlots();
     if (S.route === 'admin') initCharts();
   }

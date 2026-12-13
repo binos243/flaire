@@ -5,7 +5,10 @@ import { Av } from './commun';
 
 export type Onglet = 'couple' | 'amis' | 'groupes';
 
-const TEXTES: Record<Onglet, { titre: string; texte: string; duo: [string, string]; bouton: string }> = {
+const TEXTES: Record<
+  Onglet,
+  { titre: string; texte: string; duo: [string, string]; bouton: string }
+> = {
   couple: {
     titre: 'Regarder à deux',
     texte: 'Invite ton ou ta partenaire : on te montre les titres que vous aimerez tous les deux.',

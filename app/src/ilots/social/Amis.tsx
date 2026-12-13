@@ -7,8 +7,8 @@ import { afficherToast } from '../pourtoi/toast';
 import { ecrire, lire } from '../store';
 import { useAnonyme } from '../verrou';
 import { Av, SocialFerme, uneFois, useDroit, VerifieTonEmail } from './commun';
-import { ExempleEnsemble } from './Exemple';
 import { copier, partagerTexte } from './diffuser';
+import { ExempleEnsemble } from './Exemple';
 import { feuilleCarte, feuilleEnvoi, versionSocial } from './etat';
 import { FicheAmi } from './FicheAmi';
 import { messageAmi, normaliserCode, phrasePct } from './logique';
@@ -150,8 +150,7 @@ function TitreRecu({ e, onFait }: { e: Envoi; onFait: (id: number) => void }) {
         if (ac.vuNoter) {
           if ((await ac.vuNoter(r.id, 'ami')) === 'annule') return;
         } else await ac.marquer(r.id, 'deja_vu', 'ami');
-      }
-      else await ac.pasPourMoi(r.id, 'ami');
+      } else await ac.pasPourMoi(r.id, 'ami');
     }
     try {
       await envoiLu(e.id);

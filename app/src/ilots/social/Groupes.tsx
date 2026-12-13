@@ -3,15 +3,15 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Model } from '../../engine/engine';
 import { type Carte, pagePourToi, prochains } from '../../engine/pourtoi';
 import { actions } from '../actions';
-import { useAnonyme } from '../verrou';
-import { ExempleEnsemble } from './Exemple';
 import { mesurer } from '../globaux';
 import { Feuille } from '../pourtoi/commun';
 import { contexte, lireDonnees } from '../pourtoi/logique';
 import { afficherToast } from '../pourtoi/toast';
 import { ecrire, lire } from '../store';
+import { useAnonyme } from '../verrou';
 import { Erreur, SocialFerme, uneFois, useDroit, VerifieTonEmail } from './commun';
 import { copier, partagerTexte } from './diffuser';
+import { ExempleEnsemble } from './Exemple';
 import { ecartesGroupe, messageGroupe, normaliserCode, note1 } from './logique';
 import {
   type CodeErreur,
@@ -365,7 +365,12 @@ export function Groupes() {
     <div data-so="groupes">
       {liste && liste.length === 0 ? (
         <>
-          <ExempleEnsemble onglet="groupes" sansEmail={false} bouton={creer} dataSo="creer-groupe" />
+          <ExempleEnsemble
+            onglet="groupes"
+            sansEmail={false}
+            bouton={creer}
+            dataSo="creer-groupe"
+          />
           <button type="button" class="pt-lien" onClick={() => setFeuille('code')}>
             J'ai un code de groupe
           </button>

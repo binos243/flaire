@@ -325,7 +325,11 @@ export function MoteurTab() {
     <Vue<Moteur> nom="admin_moteur">
       {(d) => (
         <>
-          <Indicateur nom="Justesse des prévisions : vu juste à 1,5 point près, sur chaque note" ind={d.predictions} format="sur10" />
+          <Indicateur
+            nom="Justesse des prévisions : vu juste à 1,5 point près, sur chaque note"
+            ind={d.predictions}
+            format="sur10"
+          />
           <Indicateur nom="Justesse : aimés sur regardés" ind={d.justesse} format="sur10" />
           <Indicateur nom="Valeur sûre : fiabilité" ind={d.valeur_sure} format="sur10" />
           <Indicateur nom="Déception" ind={d.deception} format="sur10" />

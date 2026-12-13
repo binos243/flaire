@@ -5,6 +5,7 @@ import { actions } from '../actions';
 import { flair, mesurer } from '../globaux';
 import { Affiche } from '../pourtoi/commun';
 import { afficherToast } from '../pourtoi/toast';
+import { useAnonyme } from '../verrou';
 import {
   choisirTour,
   garderTour,
@@ -15,7 +16,6 @@ import {
   type Tour,
   tourFini,
 } from './balayage';
-import { useAnonyme } from '../verrou';
 import { partagerTexte } from './diffuser';
 import { ExempleEnsemble } from './Exemple';
 import { lienDe, note1, titreEnvoye } from './logique';

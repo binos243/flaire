@@ -185,8 +185,8 @@ export function Garde({ profil, variante, onSans, onFini, ecran, setEcran }: Pro
       {dedans && copie ? (
         <div class="ac-note-bulle">
           <p style={{ fontWeight: 700, lineHeight: 1.4 }}>
-            Lien copié. Appuie sur <span style={{ letterSpacing: '.1em' }}>···</span> puis « Ouvrir dans
-            le navigateur ».
+            Lien copié. Appuie sur <span style={{ letterSpacing: '.1em' }}>···</span> puis « Ouvrir
+            dans le navigateur ».
           </p>
           <p class="ac-petit" style={{ marginTop: '8px' }}>
             Colle-le dans ton navigateur.

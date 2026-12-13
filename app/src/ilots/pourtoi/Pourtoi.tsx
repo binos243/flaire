@@ -646,7 +646,11 @@ export function Pourtoi(_props: Record<string, string> = {}) {
       )}
 
       {!anonyme && page && modele ? (
-        <section class="pt-carte-noter" data-pt="incitation-noter" aria-label="Plus tu notes, plus c’est juste">
+        <section
+          class="pt-carte-noter"
+          data-pt="incitation-noter"
+          aria-label="Plus tu notes, plus c’est juste"
+        >
           <h2>Plus tu notes, plus c’est juste</h2>
           <p>
             {nbNotes === 0
