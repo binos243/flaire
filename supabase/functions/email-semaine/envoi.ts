@@ -74,9 +74,9 @@ export async function envoyer(
   for (let i = 0; i < prets.length; i += TAILLE_LOT) {
     const lot = prets.slice(i, i + TAILLE_LOT);
     const res = await Promise.allSettled(
-      lot.map(({ c, p }) => {
+      lot.map(async ({ c, p }) => {
         const r = requeteBrevo({ vers: c.email, prenom: c.prenom, sujet: p.rendu.sujet, html: p.rendu.html, texte: p.rendu.texte, urlDesabo: p.urlDesabo }, cfg);
-        return http(r.url, r.init);
+        return await http(r.url, r.init);
       }),
     );
     const ok = res.filter((x) => x.status === 'fulfilled' && x.value.ok).length;
