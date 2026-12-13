@@ -399,3 +399,19 @@ button.pf-ligne-act {
 .pf-corps .chips {
   margin-top: 0;
 }
+
+/* E-mail de la semaine (lot 5) : case de 44 px de haut au moins. */
+.pf-case {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.pf-case input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent, #ff4f5e);
+}

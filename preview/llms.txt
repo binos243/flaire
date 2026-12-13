@@ -1,0 +1,24 @@
+# Flair
+
+> Flair prédit la note que tu donnerais à un film ou une série avant que tu le regardes.
+Il explique pourquoi, en « X fois sur 10 », sans jargon.
+Il dit aussi où voir chaque titre, toutes plateformes confondues.
+Les affiches et les données viennent de TMDB ; Flair n'est ni approuvé ni certifié par TMDB.
+Chaque page ci-dessous est un classement expliqué, en français.
+
+## Pages
+
+- [Séries comme Black Mirror : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-black-mirror/) : Tu as aimé Black Mirror ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Séries comme Mr. Robot : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-mr-robot/) : Tu as aimé Mr. Robot ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Séries comme Hannibal : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-hannibal/) : Tu as aimé Hannibal ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Séries comme Slow Horses : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-slow-horses/) : Tu as aimé Slow Horses ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Séries comme The Boys : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-the-boys/) : Tu as aimé The Boys ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Séries comme The Leftovers : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-the-leftovers/) : Tu as aimé The Leftovers ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Séries comme The Night Manager : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-the-night-manager/) : Tu as aimé The Night Manager ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Séries comme Adolescence : 8 à voir ensuite](https://binos243.github.io/flaire/preview/series-comme-adolescence/) : Tu as aimé Adolescence ? Voici 8 séries qui lui ressemblent, avec la raison pour chacune et où les regarder.
+- [Films comme Seven : 8 thrillers à voir ensuite](https://binos243.github.io/flaire/preview/films-comme-seven/) : Tu as aimé Seven ? Voici 8 films qui lui ressemblent, avec la raison pour chacun et où les voir.
+- [Films comme Interstellar : 8 à voir ensuite](https://binos243.github.io/flaire/preview/films-comme-interstellar/) : Tu as aimé Interstellar ? Voici 8 films qui lui ressemblent, avec la raison pour chacun et où les voir.
+- [Films comme Dune : 8 à voir ensuite](https://binos243.github.io/flaire/preview/films-comme-dune/) : Tu as aimé Dune ? Voici 8 films qui lui ressemblent, avec la raison pour chacun et où les voir.
+- [Quoi regarder en couple : 8 idées qui plaisent à deux](https://binos243.github.io/flaire/preview/quoi-regarder-en-couple/) : Une soirée à deux sans dispute sur le choix : 8 films et séries bien notés, avec la raison de chaque idée et où les voir.
+- [Séries qui se finissent vraiment : 8 histoires bouclées](https://binos243.github.io/flaire/preview/series-courtes-histoire-bouclee/) : Des séries qui se terminent vraiment, sans attendre dix saisons : 8 histoires bouclées, avec la raison et la plateforme.
+- [Quoi regarder ce soir sans prise de tête : 8 valeurs sûres](https://binos243.github.io/flaire/preview/quoi-regarder-ce-soir-sans-prise-de-tete/) : Pas envie de réfléchir ? 8 valeurs sûres bien notées, qui se regardent facilement, avec la plateforme pour chacune.

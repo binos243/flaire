@@ -18,8 +18,10 @@ import { actions, mesure } from '../actions';
 import { installerSurcouche, useAbonnement } from '../flairplus/commun';
 import { aFlairplus, lireMoi } from '../flairplus/logique';
 import { ouvrirFeuille } from '../flairplus/serveur';
+import { publierMonAdn } from '../social/partage';
 import { boite } from '../store';
 import { AvatarSvg } from './Avatar';
+import { CaseEmailSemaine } from './CaseEmailSemaine';
 import {
   arbitrer,
   etatProfil,
@@ -36,7 +38,11 @@ import './profil.css';
 installerSurcouche();
 
 interface FlairData {
-  state?: { titles?: Title[]; profil?: { reglages?: Record<string, unknown> } };
+  state?: {
+    titles?: Title[];
+    profil?: { reglages?: Record<string, unknown> };
+    compte?: { userId?: string | null };
+  };
   saveSettings?: (p: Record<string, unknown>) => PromiseLike<unknown>;
 }
 const donnees = (): FlairData => {
@@ -163,8 +169,10 @@ export function Profil(_props: Record<string, string> = {}) {
     if (!choix) return;
     recalculDemande = false;
     if (choix.change) NOUVEAU.set(choix.cle ? ARCHETYPES[choix.cle].nom : null);
-    if (choix.sauver && donnees().saveSettings)
+    if (choix.sauver && donnees().saveSettings) {
       void donnees().saveSettings?.({ archetype: choix.sauver });
+      void publierMonAdn(); // les amis voient le nouvel archétype (jamais de notes)
+    }
   }, [choix?.cle, choix?.sauver?.n, choix?.sauver?.cle]);
 
   const etatP = notes === null ? null : etatProfil(notes);
@@ -448,6 +456,9 @@ export function Profil(_props: Record<string, string> = {}) {
           </>
         )}
       </section>
+
+      {/* 4. E-mail de la semaine (lot 5) */}
+      <CaseEmailSemaine uid={donnees().state?.compte?.userId ?? null} />
     </div>
   );
 }

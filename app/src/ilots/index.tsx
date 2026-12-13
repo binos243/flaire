@@ -21,11 +21,15 @@ import { EmplacementPub } from './EmplacementPub';
 import { Flairplus } from './flairplus/Flairplus';
 import { FlairplusLigne } from './flairplus/FlairplusLigne';
 import { RappelEssai } from './flairplus/RappelEssai';
+import { CarteImport, LignesProfil } from './import/Cartes';
 import { Lendemain } from './lendemain/Lendemain';
 import { NoterSerie } from './NoterSerie';
 import { reinitialiserNoter } from './noter/etat';
 import { Pourtoi } from './pourtoi/Pourtoi';
 import { Profil } from './profil/Profil';
+import { Ensemble } from './social/Ensemble';
+import { FeuillesSociales } from './social/Feuilles';
+import { TitreSocial } from './social/TitreSocial';
 import { bulleValeurSure, donnees, utilisateurAuth, visite } from './store';
 import { VisiteGuidee, visiteApresNote, visiteRelancer } from './VisiteGuidee';
 
@@ -40,6 +44,10 @@ const EN_PLACE: Record<string, ComponentType<Props>> = {
   pourtoi: Pourtoi as ComponentType<Props>,
   lendemain: Lendemain as ComponentType<Props>,
   profil: Profil as ComponentType<Props>,
+  ensemble: Ensemble as ComponentType<Props>,
+  'carte-import': CarteImport as ComponentType<Props>,
+  'lignes-profil': LignesProfil as ComponentType<Props>,
+  'titre-social': TitreSocial as ComponentType<Props>,
   flairplus: Flairplus as ComponentType<Props>,
   'flairplus-ligne': FlairplusLigne as ComponentType<Props>,
   'rappel-essai': RappelEssai as ComponentType<Props>,
@@ -51,6 +59,7 @@ function Fixes() {
       <BulleValeurSure />
       <BandeauInstall />
       <VisiteGuidee />
+      <FeuillesSociales />
     </>
   );
 }
