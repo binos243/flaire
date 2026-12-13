@@ -171,7 +171,7 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
         .getByRole('button', { name: 'Déjà vu', exact: true });
     await boutonDv().click();
     const feuilleVu = page.getByRole('dialog', {
-      name: 'Tu l’as vu ? Quelle note lui donnes-tu ?',
+      name: /Tu l.as vu \? Quelle note lui donnes-tu \?/,
     });
     await expect(feuilleVu).toBeVisible();
     for (const mot of ['Adoré', 'Bien', 'Bof', 'Pas aimé'])

@@ -119,7 +119,7 @@ test.describe('accueil sans compte', () => {
     // Déjà vu : la feuille de note s'ouvre quand le titre est connu, sinon il est remplacé aussitôt
     const avant = await page.locator('.ac-titre h2').allTextContents();
     await page.locator('[data-act="deja-vu"]').first().click();
-    const feuille = page.getByText('Tu l’as vu ? Quelle note lui donnes-tu ?');
+    const feuille = page.getByText(/Tu l.as vu \? Quelle note lui donnes-tu \?/);
     await expect(feuille.or(page.getByText('Remplacé.'))).toBeVisible();
     if (await feuille.isVisible())
       await page.getByRole('button', { name: 'Je ne sais plus' }).click();

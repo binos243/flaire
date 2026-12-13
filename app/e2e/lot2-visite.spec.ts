@@ -208,7 +208,7 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   await page.getByRole('button', { name: 'Ajouter mon e-mail' }).click();
   await expect(page.getByRole('dialog', { name: 'Garde tes résultats' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Garde tes résultats' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.locator('.pt-voile').click({ position: { x: 5, y: 5 } });
   await expect(page.getByRole('dialog', { name: 'Garde tes résultats' })).toHaveCount(0);
   // Compte non anonyme dont l'e-mail n'est pas confirmé : le formulaire revient, avec le bandeau.
   await page.evaluate(() => {

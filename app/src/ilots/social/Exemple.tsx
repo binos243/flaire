@@ -54,7 +54,7 @@ export function ExempleEnsemble({
     <section class="so-exemple" data-so="exemple" data-onglet={onglet} aria-label={t.titre}>
       <h2>{t.titre}</h2>
       <p>{t.texte}</p>
-      <div class="so-ex-carte" aria-label="Exemple">
+      <div class="so-ex-carte">
         <span class="so-ex-badge">Exemple</span>
         <div class="so-ex-duo">
           <Av nom={t.duo[0]} n={0} grand />

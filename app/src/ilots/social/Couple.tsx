@@ -127,7 +127,18 @@ function Balayage({
       .catch(() => setMatchs([]));
   }, [fini, tour]);
 
-  const repondre = (a: Reponse) => {
+  /** « Déjà vu » ouvre la note : la réponse compte seulement si la personne a noté ou répondu « Je ne sais plus ». */
+  const repondre = async (a: Reponse) => {
+    if (!tour) return;
+    const ac0 = actions();
+    const idDv = tour.ids.find((x) => !tour.reponses[x]);
+    if (a === 'deja_vu' && idDv && ac0?.vuNoter) {
+      if ((await ac0.vuNoter(idDv, 'couple_balayage')) === 'annule') return;
+      return repondreSuite(a, true);
+    }
+    return repondreSuite(a, false);
+  };
+  const repondreSuite = (a: Reponse, dejaTraite: boolean) => {
     if (!tour) return;
     const id = tour.ids.find((x) => !tour.reponses[x]);
     const t = id ? cartes[id] : undefined;
@@ -139,7 +150,7 @@ function Balayage({
     setTour(n);
     const ac = actions();
     const avant: Promise<unknown> =
-      t && a === 'deja_vu'
+      t && a === 'deja_vu' && !dejaTraite
         ? Promise.resolve(ac?.marquer(id, 'deja_vu', 'couple_balayage'))
         : Promise.resolve(undefined);
     if (t && a !== 'deja_vu')
