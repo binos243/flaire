@@ -15,7 +15,17 @@ test('3 notes dont une série : visibles dans Ma liste, hors de Pour toi', async
       noms.push((await l.locator('.nt-l-titre, h3, strong').first().innerText()).trim());
       await l.locator('.nt-note[data-etoiles="4"]').click();
     }
-    console.log('NOTES', noms, await page.evaluate(() => JSON.stringify((window as any).Flair.data.state.titles?.filter((t: any) => t.statut === 'vu').map((t: any) => [t.titre, t.type, t.etoiles]))));
+    console.log(
+      'NOTES',
+      noms,
+      await page.evaluate(() =>
+        JSON.stringify(
+          (window as any).Flair.data.state.titles
+            ?.filter((t: any) => t.statut === 'vu')
+            .map((t: any) => [t.titre, t.type, t.etoiles]),
+        ),
+      ),
+    );
     await page.goto('/#liste');
     await page.locator('[data-act="seg"][data-v="vu"]').click();
     console.log('SEG', await page.locator('[data-act="seg"]').allInnerTexts());
