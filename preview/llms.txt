@@ -22,3 +22,8 @@ Chaque page ci-dessous est un classement expliqué, en français.
 - [Quoi regarder en couple : 8 idées qui plaisent à deux](https://binos243.github.io/flaire/preview/quoi-regarder-en-couple/) : Une soirée à deux sans dispute sur le choix : 8 films et séries bien notés, avec la raison de chaque idée et où les voir.
 - [Séries qui se finissent vraiment : 8 histoires bouclées](https://binos243.github.io/flaire/preview/series-courtes-histoire-bouclee/) : Des séries qui se terminent vraiment, sans attendre dix saisons : 8 histoires bouclées, avec la raison et la plateforme.
 - [Quoi regarder ce soir sans prise de tête : 8 valeurs sûres](https://binos243.github.io/flaire/preview/quoi-regarder-ce-soir-sans-prise-de-tete/) : Pas envie de réfléchir ? 8 valeurs sûres bien notées, qui se regardent facilement, avec la plateforme pour chacune.
+
+## Informations
+
+- [Comment ça marche](https://binos243.github.io/flaire/preview/comment-ca-marche/) : En 4 étapes : tu notes quelques titres, Flair prédit ta note, explique pourquoi et dit où voir chaque titre.
+- [Mentions légales](https://binos243.github.io/flaire/preview/mentions-legales/) : Éditeur, hébergement et sources des données de Flair : les informations légales du site.

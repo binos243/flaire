@@ -637,3 +637,8 @@
     padding-left: 0;
   }
 }
+
+/* Lot 6 : le bouton-titre des petites cartes garde une zone tactile d'au moins 44 px. */
+.pt-cards .ct {
+  min-height: 44px;
+}

@@ -42,6 +42,8 @@ h1{font:800 32px/1.1 'Big Shoulders Display',sans-serif;margin:12px 0}
 details{border-top:1px solid #2a2a33;padding:10px 0}summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
 footer{font-size:13px;color:#a8a8b3;border-top:1px solid #2a2a33;margin-top:24px;padding-top:16px}footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:12px}`;
 
+const CSS_STATIQUE = `.etapes{list-style:none;padding:0;margin:16px 0}.etapes h2,main>h2,main>section h2{font:700 18px/1.2 Manrope,sans-serif;margin:16px 0 4px}main>h2{margin-top:24px}.todo{color:#ffb84f}`;
+
 function carteHtml(c) {
   const img = c.poster
     ? `<img src="https://image.tmdb.org/t/p/w185${ech(c.poster)}" width="96" height="144" loading="lazy" alt="Affiche de ${ech(c.titre)}">`
@@ -54,6 +56,7 @@ function carteHtml(c) {
 
 export function rendrePage(page, base) {
   const url = `${base}${page.slug}/`;
+  if (page.corps) return rendrePageStatique(page, base, url);
   const lien = lienBouton(base, page);
   const bouton = `<a class="btn" href="${ech(lien)}">Dis-moi ce que tu aimerais voir</a><p class="sous">2 minutes, sans compte.</p>`;
   const cartes = page.cartes
@@ -123,7 +126,7 @@ ${ld}
 </head>
 <body>
 <div class="w">
-<header><a class="logo" href="${ech(base)}">Flair</a><a href="${ech(base)}">Comment ça marche</a></header>
+<header><a class="logo" href="${ech(base)}">Flair</a><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a></header>
 <main>
 <h1>${ech(page.h1)}</h1>
 <p>${ech(page.intro)}</p>
@@ -134,7 +137,54 @@ ${bouton}
 ${faq}
 </section>
 </main>
-<footer><p>Les affiches et les données viennent de TMDB. Flair n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}">Comment ça marche</a><a href="${ech(base)}">Mentions légales</a></footer>
+<footer><p>Les affiches et les données viennent de TMDB. Flair n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
+</div>
+</body>
+</html>
+`;
+}
+
+function rendrePageStatique(page, base, url) {
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Flair', item: base },
+      { '@type': 'ListItem', position: 2, name: page.h1, item: url },
+    ],
+  };
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${ech(page.h1)} | Flair</title>
+<meta name="description" content="${ech(page.meta)}">
+<meta name="robots" content="index,follow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e0e12">
+<link rel="canonical" href="${ech(url)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Flair">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="${ech(page.h1)}">
+<meta property="og:description" content="${ech(page.meta)}">
+<meta property="og:url" content="${ech(url)}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>${CSS}${CSS_STATIQUE}</style>
+<script type="application/ld+json">${json(ld)}</script>
+</head>
+<body>
+<div class="w">
+<header><a class="logo" href="${ech(base)}">Flair</a><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a></header>
+<main>
+<h1>${ech(page.h1)}</h1>
+<p>${ech(page.intro)}</p>
+${page.corps}
+</main>
+<footer><p>Les affiches et les données viennent de TMDB. Flair n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
 </div>
 </body>
 </html>
