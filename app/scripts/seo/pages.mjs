@@ -59,7 +59,7 @@ function pageComme(catalogue, [slug, nom, cle, h1], serie) {
         serie
           ? `Quelle série ressemble le plus à ${nom} ?`
           : `Quel film ressemble le plus à ${nom} ?`,
-        `${n1.titre}, car ${n1.pourquoi.charAt(0).toLowerCase()}${n1.pourquoi.slice(1)}`,
+        `${n1.titre} : ${n1.pourquoi.charAt(0).toLowerCase()}${n1.pourquoi.slice(1)}`,
       ],
       serie
         ? [
@@ -111,7 +111,7 @@ export function construirePages(catalogue) {
       (v, c) => [
         [
           'Quelle série courte regarder en priorité ?',
-          `${v.titre}, car ${c.pourquoi.charAt(0).toLowerCase()}${c.pourquoi.slice(1)} (une histoire bouclée).`,
+          `${v.titre} : ${c.pourquoi.charAt(0).toLowerCase()}${c.pourquoi.slice(1)} (une histoire bouclée).`,
         ],
         [
           'Comment savoir si une série a une vraie fin ?',
