@@ -1,0 +1,17 @@
+.logo-pf {
+  display: inline-block;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  vertical-align: middle;
+}
+.logo-pf-lettre {
+  background: #333;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
