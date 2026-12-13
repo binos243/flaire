@@ -31,7 +31,7 @@ const CSS = `*{box-sizing:border-box}body{margin:0;background:#0e0e12;color:#f2f
 .w{max-width:430px;margin:0 auto;padding:0 16px 32px}a{color:inherit}
 header{height:56px;display:flex;align-items:center;justify-content:space-between}
 .logo{font:800 24px 'Big Shoulders Display',sans-serif;color:#ff4f5e;text-decoration:none}
-header a:last-child{font-size:14px;color:#c9c9d1}
+header a{display:inline-flex;align-items:center;min-height:44px}header a:last-child{font-size:14px;color:#c9c9d1}
 h1{font:800 32px/1.1 'Big Shoulders Display',sans-serif;margin:12px 0}
 .btn{display:flex;align-items:center;justify-content:center;height:52px;border-radius:12px;background:#ff4f5e;color:#fff;font-weight:700;text-decoration:none;margin:16px 0 4px}
 .sous{font-size:13px;color:#a8a8b3;text-align:center;margin:0 0 16px}
@@ -39,8 +39,8 @@ h1{font:800 32px/1.1 'Big Shoulders Display',sans-serif;margin:12px 0}
 .c h2{font:700 18px/1.2 Manrope,sans-serif;margin:0 0 2px}.m{font-size:13px;color:#a8a8b3;margin:0 0 6px}.c p{margin:0 0 6px;font-size:14px}
 .pub{margin:16px 0}.pub small{display:block;font-size:11px;color:#a8a8b3;margin-bottom:2px}
 .pub div{height:100px;width:100%;position:static;background:#1b1b22;border-radius:8px}
-details{border-top:1px solid #2a2a33;padding:10px 0}summary{font-weight:700;cursor:pointer}
-footer{font-size:13px;color:#a8a8b3;border-top:1px solid #2a2a33;margin-top:24px;padding-top:16px}footer a{margin-right:12px}`;
+details{border-top:1px solid #2a2a33;padding:10px 0}summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+footer{font-size:13px;color:#a8a8b3;border-top:1px solid #2a2a33;margin-top:24px;padding-top:16px}footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:12px}`;
 
 function carteHtml(c) {
   const img = c.poster

@@ -1,7 +1,7 @@
 // Désinscription de l'e-mail de la semaine (sans connexion). Logique pure : la base est injectée (tests sans réseau).
-// GET  ?t=jeton : désinscrit puis montre la page de confirmation (« Me réabonner » en POST, « Retour à Flair »).
+// GET  ?t=jeton : ne change rien, montre un bouton « Me désabonner » (POST action=page).
 // POST ?t=jeton sans corps (ou « List-Unsubscribe=One-Click », RFC 8058) : désinscrit, répond 200.
-// POST ?t=jeton avec « action=reabo » : réabonne (bouton de la page).
+// POST ?t=jeton avec « action=page » : désinscrit et montre la page « C'est fait ». Pas de réabonnement par lien (jeton permanent) : Profil.
 // Même réponse que le compte existe ou non : seule la signature compte ; jamais de 404 ni de message qui distingue.
 import { lireJeton } from './jeton.ts';
 import { enTetes, page } from './page.ts';
@@ -24,7 +24,7 @@ export async function traiter(req: Request, d: Deps): Promise<Response> {
   const jeton = lireJeton(url.searchParams.get('t'));
   const t = url.searchParams.get('t') || '';
 
-  const html = (etat: 'desabo' | 'reabo' | 'invalide', prenom = ''): Response => {
+  const html = (etat: 'confirmer' | 'desabo' | 'invalide', prenom = ''): Response => {
     const nonce = d.nonce();
     return new Response(page(etat, { prenom, jeton: t, urlApp: d.urlApp, nonce }), { status: 200, headers: enTetes(nonce) });
   };
@@ -37,19 +37,15 @@ export async function traiter(req: Request, d: Deps): Promise<Response> {
   };
 
   if (req.method === 'GET' || req.method === 'HEAD') {
-    if (!jeton) return html('invalide');
-    const r = await sûr(d.desabo(jeton.uid, jeton.sig));
-    return r.ok ? html('desabo', r.prenom) : html('invalide');
+    // Un GET ne change rien (les antivirus de messagerie ouvrent les liens d'avance) : bouton de confirmation seulement.
+    return jeton ? html('confirmer') : html('invalide');
   }
   if (req.method === 'POST') {
     const corps = (await req.text().catch(() => '')).slice(0, 1024);
-    const reabo = new URLSearchParams(corps).get('action') === 'reabo';
-    if (!jeton) return reabo ? html('invalide') : new Response('ok', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-    if (reabo) {
-      const r = await sûr(d.reabo(jeton.uid, jeton.sig));
-      return r.ok ? html('reabo', r.prenom) : html('invalide');
-    }
-    await sûr(d.desabo(jeton.uid, jeton.sig));
+    const page = new URLSearchParams(corps).get('action') === 'page';
+    if (!jeton) return page ? html('invalide') : new Response('ok', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    const r = await sûr(d.desabo(jeton.uid, jeton.sig));
+    if (page) return r.ok ? html('desabo', r.prenom) : html('invalide');
     return new Response('ok', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
   return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, POST' } });

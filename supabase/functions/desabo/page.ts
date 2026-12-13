@@ -1,7 +1,7 @@
 // Pages de la désinscription (docs/lot5-parcours-textes.md, section 4). Module pur. Textes du document, valeurs échappées.
 import { echapper } from '../email-semaine/rendu.ts';
 
-export type Etat = 'desabo' | 'reabo' | 'invalide';
+export type Etat = 'confirmer' | 'desabo' | 'invalide';
 
 export function enTetes(nonce: string): Record<string, string> {
   return {
@@ -18,14 +18,15 @@ export function page(etat: Etat, o: { prenom?: string; jeton?: string; urlApp: s
   const h = echapper;
   const prenom = (o.prenom || '').replace(/[\u0000-\u001f]+/g, ' ').trim();
   let corps: string;
-  if (etat === 'desabo') {
+  if (etat === 'confirmer') {
+    corps = `<h1>Me désabonner ?</h1>
+<p>Tu ne recevras plus l'e-mail de la semaine. Ton compte et tes notes ne changent pas.</p>
+<form method="post" action="?t=${h(o.jeton || '')}"><input type="hidden" name="action" value="page"><button type="submit">Me désabonner</button></form>
+<a class="b" href="${h(o.urlApp)}">Retour à Flair</a>`;
+  } else if (etat === 'desabo') {
     corps = `<h1>${prenom ? `C'est fait, ${h(prenom)}.` : "C'est fait."}</h1>
 <p>Tu ne recevras plus l'e-mail de la semaine. Ton compte et tes notes ne changent pas.</p>
-<form method="post" action="?t=${h(o.jeton || '')}"><input type="hidden" name="action" value="reabo"><button type="submit">Me réabonner</button></form>
-<a class="b" href="${h(o.urlApp)}">Retour à Flair</a>`;
-  } else if (etat === 'reabo') {
-    corps = `<h1>Te revoilà.</h1>
-<p>Tes 3 valeurs sûres arrivent dimanche.</p>
+<p>Pour te réabonner, ouvre Profil dans Flair.</p>
 <a class="b" href="${h(o.urlApp)}">Retour à Flair</a>`;
   } else {
     corps = `<h1>Ce lien ne marche plus.</h1>

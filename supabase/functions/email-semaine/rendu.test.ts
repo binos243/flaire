@@ -173,15 +173,14 @@ function deps(valide = true, prenom = 'Camille') {
 const T = `${UID}.${SIG}`;
 const url = (t: string) => `https://p.test/functions/v1/desabo?t=${t}`;
 
-test('GET : désinscrit et affiche la confirmation (textes du document, bouton POST, retour)', async () => {
+test('GET : ne désinscrit pas, montre un bouton de confirmation POST', async () => {
   const { d, journal } = deps();
   const r = await traiter(new Request(url(T)), d);
   const h = await r.text();
   assert.equal(r.status, 200);
-  assert.equal(journal.length, 1);
-  assert.match(h, /C'est fait, Camille\./);
-  assert.match(h, /Tu ne recevras plus l'e-mail de la semaine\. Ton compte et tes notes ne changent pas\./);
-  assert.match(h, /<form method="post"[^>]*>.*Me réabonner/s);
+  assert.equal(journal.length, 0);
+  assert.match(h, /<form method="post"[^>]*>.*Me désabonner/s);
+  assert.equal(/Me réabonner/.test(h), false);
   assert.match(h, /Retour à Flair/);
 });
 
@@ -210,13 +209,20 @@ test('POST sans corps = désinscription en un clic (RFC 8058), 200', async () =>
   assert.ok(journal.every((x) => x.startsWith('desabo')));
 });
 
-test('POST action=reabo : réabonne, page « Te revoilà. »', async () => {
+test('POST action=page : désinscrit et montre « C\'est fait », sans réabonnement par lien', async () => {
   const { d, journal } = deps();
-  const r = await traiter(new Request(url(T), { method: 'POST', body: 'action=reabo', headers: { 'content-type': 'application/x-www-form-urlencoded' } }), d);
+  const r = await traiter(new Request(url(T), { method: 'POST', body: 'action=page', headers: { 'content-type': 'application/x-www-form-urlencoded' } }), d);
   const h = await r.text();
-  assert.match(h, /Te revoilà\./);
-  assert.match(h, /Tes 3 valeurs sûres arrivent dimanche\./);
-  assert.deepEqual(journal.map((x) => x.split(' ')[0]), ['reabo']);
+  assert.match(h, /C'est fait, Camille\./);
+  assert.match(h, /Tu ne recevras plus l'e-mail de la semaine\. Ton compte et tes notes ne changent pas\./);
+  assert.equal(/Me réabonner/.test(h), false);
+  assert.deepEqual(journal.map((x) => x.split(' ')[0]), ['desabo']);
+});
+
+test('POST action=reabo : plus de réabonnement par lien', async () => {
+  const { d, journal } = deps();
+  await traiter(new Request(url(T), { method: 'POST', body: 'action=reabo', headers: { 'content-type': 'application/x-www-form-urlencoded' } }), d);
+  assert.equal(journal.some((x) => x.startsWith('reabo')), false);
 });
 
 test('mauvaise signature, jeton absent ou mal formé, base en panne : même page « Ce lien ne marche plus. », 200', async () => {
@@ -224,12 +230,12 @@ test('mauvaise signature, jeton absent ou mal formé, base en panne : même page
   const pages: string[] = [];
   for (const u of [url(faux), url('abc'), 'https://p.test/functions/v1/desabo']) {
     const { d } = deps();
-    const r = await traiter(new Request(u), d);
+    const r = await traiter(new Request(u, { method: 'POST', body: 'action=page' }), d);
     assert.equal(r.status, 200);
     pages.push(await r.text());
   }
   const panne = { ...deps().d, desabo: async () => { throw new Error('cle_absente'); } };
-  pages.push(await (await traiter(new Request(url(T)), panne)).text());
+  pages.push(await (await traiter(new Request(url(T), { method: 'POST', body: 'action=page' }), panne)).text());
   for (const p of pages) {
     assert.match(p, /Ce lien ne marche plus\./);
     assert.match(p, /Tu peux gérer l'e-mail de la semaine dans Profil\./);
@@ -239,13 +245,13 @@ test('mauvaise signature, jeton absent ou mal formé, base en panne : même page
 
 test('compte inexistant mais signature valable : même réponse qu\'un compte existant sans prénom', async () => {
   const { d } = deps(true, '');
-  const h = await (await traiter(new Request(url(T)), d)).text();
+  const h = await (await traiter(new Request(url(T), { method: 'POST', body: 'action=page' }), d)).text();
   assert.match(h, /C'est fait\./);
 });
 
 test('prénom échappé dans la page ; autres méthodes refusées', async () => {
   const { d } = deps(true, '<img src=x onerror=1>');
-  const h = await (await traiter(new Request(url(T)), d)).text();
+  const h = await (await traiter(new Request(url(T), { method: 'POST', body: 'action=page' }), d)).text();
   assert.equal(h.includes('<img'), false);
   assert.match(h, /&lt;img/);
   assert.equal((await traiter(new Request(url(T), { method: 'DELETE' }), d)).status, 405);
