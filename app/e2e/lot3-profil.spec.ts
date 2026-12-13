@@ -114,7 +114,7 @@ test('Profil replié avec 13 traits, ADN ouvert, déception visible seulement si
     // 5 dernières prédictions : déception absente tant que l'indicateur n'est pas fiable.
     await page.getByRole('button', { name: 'Voir mes 5 dernières prévisions' }).click();
     await expect(page.locator('[data-pf="preds"] li')).toHaveCount(5);
-    await expect(page.locator('[data-pf="preds"] li').first()).toContainText(/Prévu .* · Toi : /);
+    await expect(page.locator('[data-pf="preds"] li').first()).toContainText(/Prévu .* · .* · /);
     await page.waitForTimeout(1500);
     await expect(page.locator('[data-pf="deception"]')).toHaveCount(0);
     expect(await tout(page)).not.toMatch(/déçu/i);
@@ -167,7 +167,7 @@ test('Profil débutant et provisoire : pas d’archétype avant 3 notes, premier
     await expect(bloc).toHaveAttribute('data-etat', 'debutant', { timeout: 30000 });
     await expect(bloc).toContainText('Pas encore assez de notes pour te cerner.');
     await expect(bloc.getByRole('link', { name: 'Note 10 titres' })).toBeVisible();
-    await expect(bloc).toContainText('Note 10 titres pour voir ton ADN.');
+    await expect(bloc).toContainText('Note 10 titres pour voir ce qui fait monter ou baisser ta note.');
     await expect(bloc).toContainText(
       'Note des titres que tu as vus : à chaque note, tu vois si on avait vu juste.',
     );

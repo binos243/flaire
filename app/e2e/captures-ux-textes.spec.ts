@@ -43,8 +43,11 @@ test('captures ux-textes', async ({ page }) => {
     await photo('visite-bulle-3');
     await bulle.getByRole('button', { name: 'Passer' }).click();
     await expect(bulle).toHaveCount(0);
-    await page.locator('[data-verrou="pour_toi"]').scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollBy(0, -140));
+    await page.evaluate(() => {
+      const y =
+        document.querySelector('[data-verrou="pour_toi"]')?.getBoundingClientRect().top ?? 0;
+      window.scrollBy(0, y - 200);
+    });
     await page.waitForTimeout(400);
     await photo('pour-toi-anonyme');
     await page.goto('/#ensemble');
