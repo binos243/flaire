@@ -60,3 +60,12 @@ Aubin a demandé, le 12 décembre 2026, **une nouvelle conversation Claude Code 
   - Pas de pages « Comment ça marche » ni « Mentions légales » : les liens pointent vers l'accueil (à écrire avec les informations d'Aubin).
   - Mots interdits repérés dans l'ancien code (hors lot 5) : « L'IA qui prédit ta note » (accueil), « Ton ADN » (Profil).
   - `robots.txt`, `sitemap.xml` et `llms.txt` ne servent qu'à la racine d'un domaine : à la bascule, les placer à la racine.
+- **Lot 6** (dettes avant la bascule, décidé le 13 décembre avec Aubin, une conversation, mode économe, branche `lot6`) : à faire.
+  1. Sécurité du lot 4 : D3 (blocage d'une personne), D9 (plafonds sans verrou) ; relire D5 avant de vendre Flair+.
+  2. Réécrire les 4 attendus périmés de `supabase/tests/lot4_social.sql` ; la même transaction annulée doit passer à 100 %.
+  3. Pages « Comment ça marche » et « Mentions légales » (statiques, générées au build comme les 14 pages ; éditeur et adresse : laisser un champ à remplir par Aubin, ne rien inventer) ; les liens des pages du lot 5 y pointent.
+  4. Déployer les fonctions edge `desabo` (verify_jwt = false) et `email-semaine` (le déploiement est autorisé, `dry_run` par défaut ; `desabo/page.ts` importe `../email-semaine/rendu.ts` : déployer en copiant `rendu.ts`). Aucune tâche planifiée, aucun envoi réel (il manque les secrets d'Aubin).
+  5. Retirer `email_semaine_*` de la liste blanche des événements appelables par un client, et limiter la lecture de `semaine` et `email_semaine` par le partenaire lié (mineurs de la revue du lot 5).
+  6. Petits défauts d'ergonomie du Profil (zones tactiles : « Grille stricte », « Tout le catalogue », « Importer », liens TMDB et JustWatch, affiches des petites cartes).
+  7. Mesure par l'agent `moteur` du « X % de goûts communs » avant de le mettre en avant (sinon le laisser discret).
+  8. Fin de lot : contrôle unique, passation, mise en ligne de la préversion, liste pour Aubin. Ne pas allumer d'interrupteur, ne pas toucher au compte d'Aubin (262 titres constatés le 13 décembre, à lui de confirmer).
