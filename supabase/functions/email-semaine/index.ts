@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   const adresse = Deno.env.get('EMAIL_ADRESSE_POSTALE') || '';
   const o = {
     baseFonctions: `${URL_PROJET}/functions/v1`,
-    urlApp: Deno.env.get('FLAIR_URL_APP') || 'https://binos243.github.io/flaire/preview/',
+    urlApp: Deno.env.get('FLAIR_URL_APP') || 'https://seriiz.pages.dev/',
     adressePostale: adresse,
     limite,
   };

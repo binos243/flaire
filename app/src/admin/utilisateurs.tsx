@@ -194,6 +194,7 @@ export function UtilisateursTab() {
                 <span>
                   <strong>{u.prenom || u.email || 'Sans nom'}</strong>
                   <div class="sous">
+                    {u.prenom && u.email ? `${u.email} · ` : ''}
                     {u.notes} notes · vu {dateCourte(u.derniere_activite)}
                   </div>
                 </span>

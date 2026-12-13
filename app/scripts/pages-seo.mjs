@@ -10,7 +10,7 @@ import { rendrePage } from './seo/rendu.mjs';
 import { PAGES_STATIQUES } from './seo/statiques.mjs';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAUT = 'https://binos243.github.io/flaire/preview/';
+const DEFAUT = 'https://seriiz.pages.dev/';
 
 export function genererSeo(outDir, site = DEFAUT) {
   const base = site.endsWith('/') ? site : `${site}/`;

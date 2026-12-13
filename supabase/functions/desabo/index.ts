@@ -6,7 +6,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { traiter } from './traitement.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-const urlApp = Deno.env.get('FLAIR_URL_APP') || 'https://binos243.github.io/flaire/preview/';
+const urlApp = Deno.env.get('FLAIR_URL_APP') || 'https://seriiz.pages.dev/';
 
 async function appeler(nom: 'email_desabo' | 'email_reabo', uid: string, sig: string) {
   const { data, error } = await admin.rpc(nom, { p_uid: uid, p_sig: sig });

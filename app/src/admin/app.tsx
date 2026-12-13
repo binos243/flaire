@@ -17,13 +17,13 @@ type Ecran = 'chargement' | 'connexion' | 'pas_admin' | 'activation' | 'code' | 
 const LIEN_APPLI = import.meta.env.BASE_URL.replace(/preview\/$/, '');
 
 const ONGLETS = [
+  ['utilisateurs', 'Utilisateurs', UtilisateursTab],
   ['sante', 'Santé', Sante],
   ['acquisition', 'Acquisition', Acquisition],
   ['retention', 'Rétention', RetentionTab],
   ['moteur', 'Moteur', MoteurTab],
   ['usage', 'Usage', UsageTab],
   ['revenus', 'Revenus', RevenusTab],
-  ['utilisateurs', 'Utilisateurs', UtilisateursTab],
   ['controle', 'Contrôle', ControleTab],
   ['reglages', 'Réglages', ReglagesTab],
 ] as const;
@@ -221,7 +221,7 @@ function CodeExistant({ apres }: { apres: () => void }) {
 }
 
 function Onglets() {
-  const [courant, setCourant] = useState<(typeof ONGLETS)[number][0]>('sante');
+  const [courant, setCourant] = useState<(typeof ONGLETS)[number][0]>('utilisateurs');
   const Vue = ONGLETS.find((o) => o[0] === courant)?.[2] ?? Sante;
   return (
     <>

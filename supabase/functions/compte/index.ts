@@ -9,7 +9,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { annulerChezStripe, type Issue } from './abonnement.ts';
 
 // Origines autorisées : le site en ligne et les serveurs locaux de développement. À compléter au passage sur le nom de domaine.
-const ORIGINES = ['https://binos243.github.io', 'http://localhost:5173', 'http://localhost:4173'];
+const ORIGINES = ['https://seriiz.pages.dev', 'https://binos243.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 function cors(req: Request): Record<string, string> {
   const o = req.headers.get('Origin') || '';
   return {

@@ -9,9 +9,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 // Origines autorisées : le site en ligne et les serveurs locaux de développement. À compléter au passage sur le nom de domaine.
-const ORIGINES = ['https://binos243.github.io', 'http://localhost:5173', 'http://localhost:4173'];
+const ORIGINES = ['https://seriiz.pages.dev', 'https://binos243.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 // Retour après le portail : la préversion (à changer à la bascule), ou le serveur local d'où vient la demande.
-const RETOUR = 'https://binos243.github.io/flaire/preview/';
+const RETOUR = 'https://seriiz.pages.dev/';
 function cors(req: Request): Record<string, string> {
   const o = req.headers.get('Origin') || '';
   return {
