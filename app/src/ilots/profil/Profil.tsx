@@ -253,21 +253,17 @@ export function Profil(_props: Record<string, string> = {}) {
                 </p>
               ))}
             </div>
-            {perso && (
-              <div class="pf-perso" data-pf="perso">
-                <div class="pf-perso-t">
-                  <p class="pf-petit">Tu ressembles à</p>
-                  <p class="pf-perso-n">{perso.perso}</p>
-                  <p class="pf-petit">{perso.dans}</p>
-                  <p class="pf-petit">{perso.pourquoi}</p>
+            {perso && titreParfait && (
+              <div class="pf-parfait" data-pf="titre-parfait">
+                {affiche && <img src={affiche} alt="" loading="lazy" width="72" height="108" />}
+                <div class="pf-parfait-t">
+                  <p class="pf-petit">Ton titre parfait</p>
+                  <p class="pf-perso-n">{titreParfait.titre}</p>
+                  <p class="pf-petit">Avec {perso.acteur}</p>
+                  <p class="pf-petit" data-pf="perso">
+                    {perso.pourquoi}
+                  </p>
                 </div>
-                {titreParfait && (
-                  <div class="pf-parfait" data-pf="titre-parfait">
-                    {affiche && <img src={affiche} alt="" loading="lazy" width="64" height="96" />}
-                    <p class="pf-petit">Ton titre parfait</p>
-                    <p class="pf-perso-n">{titreParfait.titre}</p>
-                  </div>
-                )}
               </div>
             )}
           </>
