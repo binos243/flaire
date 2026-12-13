@@ -65,9 +65,9 @@
     var c = e && e.code;
     if (c === 'cancelled') return null;
     if (c === 'non_connecte' || c === 'bad_token') return 'Ta session a expiré. Déconnecte-toi puis reconnecte-toi.';
-    if (c === 'network') return 'TMDB ne répond pas. Vérifie ta connexion.';
-    if (c === 'rate_limited') return 'TMDB demande de ralentir. Attends une minute, puis réessaie.';
-    return "TMDB n'a pas pu répondre" + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : '') + '. Réessaie dans un instant.';
+    if (c === 'network') return 'La recherche ne répond pas. Vérifie ta connexion.';
+    if (c === 'rate_limited') return 'La recherche demande de ralentir. Attends une minute, puis réessaie.';
+    return "La recherche n'a pas pu répondre" + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : '') + '. Réessaie dans un instant.';
   }
   var UNAVAILABLE = 'La recherche est momentanément indisponible : tes notes et les recommandations existantes restent utilisables.';
   function safeUrl(u) { return typeof u === 'string' && /^https:\/\//i.test(u) ? u : null; }
@@ -211,15 +211,15 @@
       '<button class="rail-btn next" type="button" data-act="rail" data-dir="1" aria-label="Suivants : ' + esc(label) + '" tabindex="-1">' + chev(1) + '</button></div>';
   }
   function banner(msg, key) { return '<div class="banner" role="alert"><span>' + esc(msg) + '</span><button type="button" data-act="dismiss" data-v="' + esc(key) + '" aria-label="Fermer ce message">Fermer</button></div>'; }
-  var BUSY_TXT = { discover: 'Je cherche de nouveaux titres pour toi sur TMDB…', identify: 'Je cherche ce titre sur TMDB…', search: 'Je cherche sur TMDB…', toRate: 'Je cherche des titres que tu as sans doute vus…', link: 'Je relie ta base à TMDB' };
+  var BUSY_TXT = { discover: 'On cherche de nouveaux titres pour toi…', identify: 'On cherche ce titre…', search: 'On cherche…', toRate: 'Je cherche des titres que tu as sans doute vus…', link: 'On complète tes titres' };
   function loader(kindName) {
     var b = busy(); if (!b || b.kind !== kindName) return '';
     var prog = '', hasP = b.total > 0;
     if (hasP) {
-      var lab = (kindName === 'link' ? 'Je relie ta base à TMDB : ' : 'Avancement : ') + (b.done || 0) + ' / ' + b.total;
+      var lab = (kindName === 'link' ? 'On complète tes titres : ' : 'Avancement : ') + (b.done || 0) + ' / ' + b.total;
       prog = '<div class="prog" role="progressbar" aria-label="' + esc(lab) + '" aria-valuemin="0" aria-valuemax="' + (+b.total) + '" aria-valuenow="' + (+b.done || 0) + '"><i style="width:' + Math.round(clamp((b.done || 0) / b.total, 0, 1) * 100) + '%"></i></div>';
     }
-    var txt = hasP && kindName === 'link' ? 'Je relie ta base à TMDB : ' + (b.done || 0) + ' / ' + b.total : (BUSY_TXT[kindName] || 'Je travaille…') + (hasP ? ' ' + (b.done || 0) + ' / ' + b.total : '');
+    var txt = hasP && kindName === 'link' ? 'On complète tes titres : ' + (b.done || 0) + ' / ' + b.total : (BUSY_TXT[kindName] || 'Je travaille…') + (hasP ? ' ' + (b.done || 0) + ' / ' + b.total : '');
     return '<div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow"><div>' + esc(txt) + '</div>' + prog + (kindName === 'link' ? '<div class="muted small">Une seule fois, quelques secondes.</div>' : '') + '</div><b data-since="' + (b.since || Date.now()) + '">0 s</b>' + (kindName === 'link' ? '' : '<button class="btn btn-s" type="button" data-act="cancel">Annuler</button>') + '</div>';
   }
   function classe(n) { var c = E.classLabel(n); return c === 'Rejeté' ? 'Pas aimé' : c; } // les 4 notes : Adoré, Bien, Bof, Pas aimé
@@ -316,7 +316,7 @@
     ['proc', 'Une enquête bouclée à chaque épisode', 'Esprits criminels, Mentalist'],
     ['lent', 'Les histoires lentes et contemplatives', 'The Crown, Severance'],
     ['ryt', 'Un retournement à chaque épisode', 'Prison Break, You'],
-    ['real', 'Les thrillers réalistes à twist', 'Gone Girl, Double piège'],
+    ['real', 'Les thrillers réalistes à rebondissements', 'Gone Girl, Double piège'],
     ['fin', 'Une histoire qui a une vraie fin', 'Les mini-séries']
   ];
   var SCALE = [[-2, 'Je déteste', 'dn'], [-1, 'Bof', ''], [0, 'Égal', ''], [1, 'J’aime', 'up'], [2, 'J’adore', 'up']];
@@ -329,10 +329,10 @@
       '<div class="grow"><div class="q-step">Étape ' + step + ' sur 3</div><div class="prog" role="progressbar" aria-label="Progression du questionnaire" aria-valuemin="0" aria-valuemax="3" aria-valuenow="' + step + '"><i style="width:' + Math.round(step / 3 * 100) + '%"></i></div></div></div>';
     if (step === 1) {
       var prenom = c.prenom || (ds().profil && ds().profil.prenom) || '';
-      h += '<h1>Bienvenue' + (prenom ? ' ' + esc(prenom) : '') + '</h1><p class="lead">Trois questions rapides pour que Flair te connaisse dès le premier jour.</p>';
+      h += '<h1>Bienvenue' + (prenom ? ' ' + esc(prenom) : '') + '</h1><p class="lead">Trois questions rapides pour te connaître dès le premier jour.</p>';
       h += '<section class="panel" aria-labelledby="qf"><h2 id="qf">Plutôt films, plutôt séries ?</h2><div class="chips" role="group" aria-labelledby="qf" style="margin-top:10px">' + [['films', 'Films'], ['series', 'Séries'], ['les deux', 'Les deux']].map(function (x) { return '<button class="chip" type="button" data-act="qformat" data-v="' + esc(x[0]) + '" aria-pressed="' + (S.qFormat === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></section>';
       h += '<section class="panel" style="margin-top:14px" aria-labelledby="qp"><h2 id="qp">Tes abonnements</h2><div class="chips" role="group" aria-labelledby="qp" style="margin-top:10px">' + (F.PLATFORMS || []).map(function (p) { return '<button class="chip" type="button" data-act="qplat" data-v="' + esc(p) + '" aria-pressed="' + (S.qPlats.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') + '</div>' +
-        '<label class="sw" style="margin-top:10px"><input type="checkbox" data-act="qtout"' + (S.qTout ? ' checked' : '') + '><span><b>J’ai accès à tout le catalogue</b></span></label></section>';
+        '<label class="sw" style="margin-top:10px"><input type="checkbox" data-act="qtout"' + (S.qTout ? ' checked' : '') + '><span><b>Je regarde sur toutes les plateformes</b></span></label></section>';
       h += '<div style="margin-top:20px"><button class="btn btn-p" type="button" data-act="qnext">Continuer</button></div>';
       if (/aubin/.test(norm0(prenom))) h += '<div style="margin-top:12px"><button class="linkbtn" type="button" data-act="aubin"' + (S.qBusy ? ' disabled' : '') + '>Je suis Aubin : charger mon profil de départ</button></div>';
       if (S.qErr) h += '<div class="banner" role="alert" style="margin-top:12px"><span>' + esc(S.qErr) + '</span></div>';
@@ -456,13 +456,13 @@
     var res = dPool().list.filter(function (x) { return x.a.indexOf(q) >= 0 || x.b.indexOf(q) >= 0; });
     res.sort(function (a, b) { var sa = (a.a.indexOf(q) === 0 || a.b.indexOf(q) === 0) ? 1 : 0, sb = (b.a.indexOf(q) === 0 || b.b.indexOf(q) === 0) ? 1 : 0; return sb - sa || b.w - a.w; });
     res = res.slice(0, 12);
-    if (!res.length) return '<p class="muted small" role="status">Aucun titre trouvé dans la démo. Avec un compte, tu cherches dans tout le catalogue.</p>';
+    if (!res.length) return '<p class="muted small" role="status">Aucun titre trouvé dans la démo. Avec un compte, tu cherches dans tous les titres.</p>';
     return '<div class="dgrid dsr" role="group" aria-label="Résultats de la recherche">' + res.map(function (x) { return dTileH(x.t); }).join('') + '</div>';
   }
   function viewDemo() {
     demoLoad(); demoCompute();
     var tiles = (F.ONBOARD || []).map(function (id) { var t = dTitle(id); return t ? dTileH(t) : ''; }).join('');
-    return '<div class="demo"><section aria-labelledby="d-h"><h1 id="d-h">Touche 3 titres que tu adores.</h1><p class="lead">Flair te dit aussitôt ce que tu vas aimer, et pourquoi. Sans compte.</p>' +
+    return '<div class="demo"><section aria-labelledby="d-h"><h1 id="d-h">Choisis 3 titres que tu adores.</h1><p class="lead">On te dit aussitôt ce que tu vas aimer, et pourquoi. Sans compte.</p>' +
       '<div class="field dsearch"><label class="sr" for="d-q">Chercher un titre</label><input type="search" id="d-q" value="' + esc(S.dQ) + '" placeholder="Chercher un titre : Lupin, Dark…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>' +
       '<div id="d-sres" aria-live="polite">' + dSearchH() + '</div>' +
       '<div class="dprog" id="d-prog" role="status" aria-live="polite">' + dProgH() + '</div><div class="dchips" id="d-chips">' + dChipsH() + '</div>' +
@@ -538,7 +538,7 @@
     var pls = st.plateformes;
     rows.forEach(function (r) {
       if (r.id === 'sur') {
-        r.titre = 'Valeur sûre'; r.sous = 'Ta note prévue. Flair est très confiant pour ces titres.';
+        r.titre = 'Valeur sûre'; r.sous = 'Ta note prévue. On est très confiant pour ces titres.';
         if (pls.length) r.items = r.items.filter(function (x) { return inAbos(x.t); }); // jamais un titre hors abonnement
       } else if (r.id === 'chances') { r.titre = 'Tes meilleurs choix'; r.sous = 'Ta note prévue, titre par titre.'; }
       else if (!/note prévue/.test(r.sous)) r.sous = 'Ta note prévue · ' + r.sous;
@@ -1161,7 +1161,7 @@
       if (!E || !S.model) html = '<div class="banner" role="alert"><span>Le moteur de recommandation n’a pas pu démarrer. Recharge la page.</span></div>';
       else html = ({ 'pour-toi': viewPourToi, flairplus: viewFlairplus, noter: viewNoter, ensemble: viewEnsemble, chercher: viewChercher, liste: viewListe, profil: viewProfil, admin: viewAdmin })[S.route]();
       if (D && ds().error === 'sauvegarde') html = banner('Une modification n’a pas pu être enregistrée. Vérifie ta connexion.', 'sauvegarde') + html;
-      if (!D) html = '<div class="banner" role="alert"><span>La couche de données est introuvable : Flair affiche seulement la base de départ, sans enregistrement.</span></div>' + html;
+      if (!D) html = '<div class="banner" role="alert"><span>L’enregistrement est introuvable : on affiche seulement la base de départ, sans sauvegarde.</span></div>' + html;
       var pt = (S.route === 'pour-toi' && html.indexOf('data-ilot="pourtoi"') >= 0 && $view.querySelector('[data-ilot="pourtoi"][data-ilot-monte="1"]')) || (S.route === 'ensemble' && html.indexOf('data-ilot="ensemble"') >= 0 && $view.querySelector('[data-ilot="ensemble"][data-ilot-monte="1"]'));
       if (pt) { if (F.ilots && F.ilots.rafraichir) F.ilots.rafraichir(); } // l'îlot Pour toi n'est pas détruit : il est averti du changement de données
       else $view.innerHTML = html;
@@ -1222,7 +1222,7 @@
 
   /* ---------- actions sur les titres ---------- */
   function persist(t, patch) {
-    if (!D) { toast('Enregistrement indisponible sans la couche de données.', true); return Promise.resolve(); }
+    if (!D) { toast('Enregistrement indisponible pour l’instant.', true); return Promise.resolve(); }
     var p;
     try { p = byId(t.id) ? D.patchTitle(t.id, patch) : D.saveTitle(Object.assign({}, t, { ajoute: Date.now() }, patch)); } catch (e) { p = Promise.reject(e); }
     return Promise.resolve(p).catch(function () { toast('Enregistrement impossible pour le moment.', true); });
@@ -1387,7 +1387,7 @@
     var q = light || S.searched; if (!q) return;
     S.foundErr = null; S.found = null;
     claudeCall('identify', 'identify', function () { return D.claude.identify(q); }, function (t) {
-      if (t && t.id) { S.extra[t.id] = t; S.found = t.id; } else S.foundErr = 'TMDB n’a pas reconnu ce titre. Vérifie l’orthographe ou ajoute l’année.';
+      if (t && t.id) { S.extra[t.id] = t; S.found = t.id; } else S.foundErr = 'On n’a pas reconnu ce titre. Vérifie l’orthographe ou ajoute l’année.';
     });
   }
   function tmdbSearch() {

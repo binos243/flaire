@@ -44,12 +44,19 @@ async function arriverDansPourToi(page: Page) {
   await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
   for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
   await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
-  await expect(page.getByRole('heading', { name: /Voilà ce qu.on a pour toi/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Voir toutes mes recommandations' }).click();
-  await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 40000 });
+  await expect(page.getByRole('heading', { name: /Tes premières recommandations/ })).toBeVisible();
+  await page.locator('[data-act="sans-email"]').click();
+  await expect(page.locator('[data-ilot="pourtoi"] .pt-big').first()).toBeVisible({
+    timeout: 40000,
+  });
 }
 
 const bulle = (page: Page) => page.getByTestId('visite-bulle');
+
+/** Captures pour relecture (seulement si PW_SHOTS est défini). */
+async function capture(page: Page, nom: string) {
+  if (process.env.PW_SHOTS) await page.screenshot({ path: `${process.env.PW_SHOTS}/${nom}.png` });
+}
 
 async function etatVisite(page: Page) {
   return page.evaluate(() => {
@@ -93,11 +100,17 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   await arriverDansPourToi(page);
   await page.goto('/#pour-toi');
 
-  // Première entrée dans Pour toi : bulle 1 sur le chiffre, avec Passer.
+  // Première entrée dans Pour toi : bulle 1 sur la note de la première grande carte, avec Passer.
   await expect(bulle(page)).toHaveAttribute('data-etape', 'chiffre', { timeout: 30000 });
-  await expect(bulle(page)).toContainText("C'est la note que tu lui mettrais.");
+  await expect(bulle(page)).toContainText(
+    /^\d,\d, c'est la note qu'on pense que tu lui donneras, d'après tes goûts\./,
+  );
+  const noteCarte = await page.locator('.pt-big .pt-note b, .pt-big .pt-note').first().innerText();
+  const chiffre = (await bulle(page).innerText()).match(/^(\d,\d)/)?.[1];
+  expect(noteCarte).toContain(chiffre as string);
   await expect(bulle(page).getByRole('button', { name: 'Passer' })).toBeVisible();
-  await expect(bulle(page)).toContainText('1 sur 3');
+  await expect(bulle(page)).toContainText('1 sur 6');
+  await capture(page, 'visite-1');
 
   // Bandeau : un seul dans Pour toi, présent tant que l'e-mail n'est pas confirmé.
   await expect(page.getByTestId('bandeau-verif')).toHaveCount(1);
@@ -109,39 +122,56 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   await page.reload();
   await expect(bulle(page)).toHaveAttribute('data-etape', 'chiffre', { timeout: 30000 });
 
+  // Une bulle par écran : aucune ne change d'écran, aucune ne bloque.
   await bulle(page).getByRole('button', { name: 'Suivant' }).click();
-  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'pour-toi');
+  await expect(bulle(page)).toContainText('Pour toi : nos recommandations, faites pour toi');
+  await expect(bulle(page)).toContainText('2 sur 6');
   expect((await etatVisite(page)).etape).toBe(1);
   await page.reload();
-  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter', { timeout: 30000 });
-
-  // La bulle Noter reste ouverte jusqu'à la première note.
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'pour-toi', { timeout: 30000 });
   await bulle(page).getByRole('button', { name: 'Suivant' }).click();
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
+  await expect(bulle(page)).toContainText(
+    'Noter : note ce que tu as déjà vu. Chaque note rend tes recommandations plus justes.',
+  );
+  await capture(page, 'visite-3');
+  await expect(page).toHaveURL(/#pour-toi$/);
+  // Elle ne bloque pas : un onglet reste cliquable pendant la bulle, et la bulle reste ancrée sur son onglet.
+  await page.locator('.tabs a[data-route="liste"]').click();
+  await expect(page).toHaveURL(/#liste$/);
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
+  await bulle(page).getByRole('button', { name: 'Suivant' }).click();
+  await expect(page).toHaveURL(/#liste$/);
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'ensemble');
+  await expect(bulle(page)).toContainText('Ensemble : trouve quoi regarder à deux ou entre amis.');
+  await bulle(page).getByRole('button', { name: 'Suivant' }).click();
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'liste');
+  await expect(bulle(page)).toContainText(
+    'Ma liste : ce que tu veux voir, ce que tu regardes, ce que tu as noté.',
+  );
+  await bulle(page).getByRole('button', { name: 'Suivant' }).click();
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'profil');
+  await expect(bulle(page)).toContainText('6 sur 6');
+  await expect(bulle(page)).toContainText(
+    'Profil : ton portrait de spectateur, tes plateformes et tes réglages.',
+  );
+  // La dernière bulle mène à Noter.
+  await bulle(page).getByRole('button', { name: 'Noter mes premiers titres' }).click();
   await expect(page).toHaveURL(/#noter$/);
-  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
-  const lancer = page.getByRole('button', { name: /^Noter \d+ titres? de plus$/ });
-  await expect(lancer).toBeVisible({ timeout: 90000 });
-  await lancer.click();
-  await expect(bulle(page)).toHaveAttribute('data-etape', 'noter');
-  await page.getByRole('button', { name: 'Adoré', exact: true }).click();
-  await expect(bulle(page).and(page.locator('[data-etape="noter"]'))).toHaveCount(0);
-  expect((await etatVisite(page)).etape).toBe(2);
+  await expect(bulle(page)).toHaveCount(0);
+  expect((await etatVisite(page)).finie).toBe(true);
 
-  // Bulle 3 : valeur sûre (seulement s'il y a un badge) ; sinon elle attend. « Passer » la ferme pour de bon.
-  await page.goto('/#pour-toi');
+  // Une ancre introuvable laisse la place à la bulle suivante : la note de la carte n'existe pas hors de Pour toi.
+  await page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:')) as string;
+    localStorage.setItem(k, JSON.stringify({ etape: 0, finie: false }));
+  });
+  await page.goto('/#liste');
   await page.reload();
-  if (await page.locator('[data-visite="sure"]').count()) {
-    await expect(bulle(page)).toHaveAttribute('data-etape', 'sure', { timeout: 15000 });
-    await expect(bulle(page).getByRole('button', { name: "C'est parti" })).toBeVisible();
-  }
-  const passer = bulle(page).getByRole('button', { name: 'Passer' });
-  if (await passer.count()) await passer.click();
-  else {
-    await page.evaluate(() => {
-      const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:')) as string;
-      localStorage.setItem(k, JSON.stringify({ etape: 2, finie: true }));
-    });
-  }
+  await expect(bulle(page)).toHaveAttribute('data-etape', 'pour-toi', { timeout: 15000 });
+  await expect(page).toHaveURL(/#liste$/);
+  await bulle(page).getByRole('button', { name: 'Passer' }).click();
   await expect(bulle(page)).toHaveCount(0);
   await page.reload();
   await page.waitForTimeout(1500);
@@ -168,15 +198,18 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   const renvoyer = bandeau.getByRole('button', { name: 'Renvoyer le lien' });
   await expect(renvoyer).toBeDisabled();
 
-  // Compte anonyme : pas de saisie du code, une carte qui mène à « Garde tes résultats ».
-  await expect(page.locator('[data-ensemble="garde"]')).toContainText(
-    'Garde tes résultats pour te lier à ton ou ta partenaire',
-  );
+  // Compte anonyme : jamais vide. Un exemple marqué « Exemple », un seul bouton qui ouvre « Garde tes résultats ».
+  await expect(page.locator('[data-so="exemple"][data-onglet="couple"]')).toBeVisible();
+  await expect(page.getByText('8 goûts sur 10 en commun')).toBeVisible();
+  await expect(page.locator('.so-ex-badge')).toHaveText('Exemple');
+  await expect(page.locator('.so-ex-affiches li')).toHaveCount(3);
   await expect(page.locator('#p-code')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Garder mes résultats' })).toHaveAttribute(
-    'href',
-    '#profil',
-  );
+  await capture(page, 'ensemble-anonyme');
+  await page.getByRole('button', { name: 'Ajouter mon e-mail' }).click();
+  await expect(page.getByRole('dialog', { name: 'Garde tes résultats' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Garde tes résultats' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Garde tes résultats' })).toHaveCount(0);
   // Compte non anonyme dont l'e-mail n'est pas confirmé : le formulaire revient, avec le bandeau.
   await page.evaluate(() => {
     const F = (window as unknown as { Flair: Record<string, any> }).Flair;
@@ -208,7 +241,9 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   );
   await page.goto('/#pour-toi');
   await page.reload();
-  await expect(page.locator('#view .card').first()).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('[data-ilot="pourtoi"] .pt-big').first()).toBeVisible({
+    timeout: 30000,
+  });
   await expect(page.getByTestId('bandeau-verif')).toHaveCount(0);
 
   await supprimerCompte(page);
