@@ -13,10 +13,26 @@ const ctx = { window: {} };
 ctx.self = ctx;
 vm.createContext(ctx);
 for (const f of ['seed', 'catalog']) {
-  vm.runInContext(readFileSync(join(racine, 'js', `${f}.js`), 'utf8'), ctx, { filename: `${f}.js` });
+  vm.runInContext(readFileSync(join(racine, 'js', `${f}.js`), 'utf8'), ctx, {
+    filename: `${f}.js`,
+  });
 }
 const F = ctx.window.Flair;
-const TRAITS = ['eni', 'ruse', 'emp', 'com', 'ado', 'act', 'sat', 'proc', 'lent', 'tot', 'ryt', 'real', 'fin'];
+const TRAITS = [
+  'eni',
+  'ruse',
+  'emp',
+  'com',
+  'ado',
+  'act',
+  'sat',
+  'proc',
+  'lent',
+  'tot',
+  'ryt',
+  'real',
+  'fin',
+];
 const K = TRAITS.length;
 
 // ---------- Hasard reproductible ----------
@@ -69,7 +85,9 @@ const sur10 = (v) => (Math.round(v * 100) / 10).toFixed(1).replace('.', ',');
 
 // ---------- 1. Calage sur la base de départ (lecture seule) ----------
 const notes = F.SEED.filter((s) => s.etoiles && (s.statut === 'vu' || s.statut === 'abandon'));
-const partEtoiles = [1, 2, 3, 4].map((e) => notes.filter((s) => s.etoiles === e).length / notes.length);
+const partEtoiles = [1, 2, 3, 4].map(
+  (e) => notes.filter((s) => s.etoiles === e).length / notes.length,
+);
 // Part de la note expliquée par les traits : régression ridge, validation croisée « un titre à la fois ».
 function ridge(X, y, lambda) {
   const p = X[0].length + 1;
@@ -133,27 +151,44 @@ const popZ = zs(titres.map((c) => Math.log(1 + (c.votes || 0))));
 // note latente y = goût (poids × traits) + attrait commun du titre + hasard propre à la personne ; étoiles = paliers
 // globaux appliqués à y + indulgence de la personne. Ce qu'on regarde n'est pas tiré au hasard : on choisit ce
 // qu'on pense aimer et ce qui est connu.
+// Parts de variance de la note latente : goût lié aux traits (Vt, calé sur la base), attrait commun du titre (Va,
+// partagé par tous), goût personnel propre à chaque titre hors traits (Vg, partagé entre A et B à hauteur de rho),
+// bruit de notation (0,24 : une même personne qui renote ne redonne pas toujours la même note).
+const BRUIT = 0.24;
 function monde(Va) {
   const Vt = Math.min(0.5, Math.max(0.15, rTraits ** 2 * 1.3));
-  const Ve = 1 - Vt - Va;
-  // attrait commun : 0,7 × note TMDB + 0,71 × part inexpliquée, partagée par tout le monde
+  const Vg = Math.max(0, 1 - Vt - Va - BRUIT);
   const eta = titres.map(() => gauss());
   const attrait = titres.map((_, i) => Math.sqrt(Va) * (0.7 * voteZ[i] + 0.71 * eta[i]));
   const sw = Math.sqrt(Vt / K);
-  return { Va, Vt, Ve, attrait, sw, paliers: null };
+  return { Va, Vt, Vg, attrait, sw, paliers: null };
 }
 const SIGMA_INDULGENCE = 0.4;
 const VUS = 200; // titres vus par personne sur 495
-function personne(M, w, indulgence) {
-  const gout = tz.map((t) => t.reduce((s, x, k) => s + x * w[k], 0));
-  const y = gout.map((g, i) => g + M.attrait[i] + Math.sqrt(M.Ve) * gauss());
-  // choix de ce qu'on regarde : on attend ce qu'on pense aimer (sans le hasard) et ce qui est connu
-  const cle = gout.map((g, i) => -Math.log(1 - alea()) / Math.exp(1.0 * (g + M.attrait[i]) + 0.5 * popZ[i]));
+function personne(M, w, g, indulgence) {
+  const gout = tz.map((t, i) => t.reduce((s, x, k) => s + x * w[k], 0) + g[i]);
+  const y = gout.map((v, i) => v + M.attrait[i] + Math.sqrt(BRUIT) * gauss());
+  // choix de ce qu'on regarde : on attend ce qu'on pense aimer (sans le bruit) et ce qui est connu
+  const cle = gout.map(
+    (v, i) => -Math.log(1 - alea()) / Math.exp(1.0 * (v + M.attrait[i]) + 0.5 * popZ[i]),
+  );
   const ordre = cle.map((c, i) => [c, i]).sort((a, b) => a[0] - b[0]);
   const vus = new Set(ordre.slice(0, VUS).map((p) => p[1]));
-  return { w, y, indulgence, vus };
+  return { w, g, y, indulgence, vus };
 }
 const nouveauxPoids = (M) => Array.from({ length: K }, () => M.sw * gauss());
+const nouveauGout = (M) => titres.map(() => Math.sqrt(M.Vg) * gauss());
+const melange = (a, b, rho) => a.map((v, k) => rho * v + Math.sqrt(1 - rho * rho) * b[k]);
+const nouvellePersonne = (M, ind) =>
+  personne(M, nouveauxPoids(M), nouveauGout(M), ind ?? SIGMA_INDULGENCE * gauss());
+// B dont le goût ressemble à celui de A à hauteur de rho (0 : sans lien, 1 : mêmes goûts)
+const procheDe = (M, A, rho, ind) =>
+  personne(
+    M,
+    melange(A.w, nouveauxPoids(M), rho),
+    melange(A.g, nouveauGout(M), rho),
+    ind ?? SIGMA_INDULGENCE * gauss(),
+  );
 function etoiles(M, p) {
   const P = M.paliers;
   return p.y.map((v) => {
@@ -165,7 +200,7 @@ function etoiles(M, p) {
 function caler(M) {
   const ech = [];
   for (let u = 0; u < 300; u++) {
-    const p = personne(M, nouveauxPoids(M), SIGMA_INDULGENCE * gauss());
+    const p = nouvellePersonne(M);
     for (const i of p.vus) ech.push(p.y[i] + p.indulgence);
   }
   let c = 0;
@@ -174,13 +209,9 @@ function caler(M) {
     return quantile(ech, c);
   });
 }
-function paire(M, rho, indA, indB) {
-  const wA = nouveauxPoids(M);
-  const z = nouveauxPoids(M);
-  const wB = wA.map((v, k) => rho * v + Math.sqrt(1 - rho * rho) * z[k]);
-  const A = personne(M, wA, indA ?? SIGMA_INDULGENCE * gauss());
-  const B = personne(M, wB, indB ?? SIGMA_INDULGENCE * gauss());
-  const sA = etoiles(M, A);
+function duo(M, A, B) {
+  const sA = A.s ?? etoiles(M, A);
+  A.s = sA;
   const sB = etoiles(M, B);
   const communs = [...A.vus].filter((i) => B.vus.has(i));
   for (let i = communs.length - 1; i > 0; i--) {
@@ -188,6 +219,10 @@ function paire(M, rho, indA, indB) {
     [communs[i], communs[j]] = [communs[j], communs[i]];
   }
   return { sA, sB, communs };
+}
+function paire(M, rho, indA, indB) {
+  const A = nouvellePersonne(M, indA);
+  return duo(M, A, procheDe(M, A, rho, indB));
 }
 
 // ---------- 4. Indicateurs ----------
@@ -201,7 +236,7 @@ function accordCentre(sA, sB, ids) {
   const d = moyenne(ids.map((i) => Math.abs(sA[i] - sB[i] - dm)));
   return 100 * (1 - d / 3);
 }
-const memeAvis = (sA, sB, ids) => moyenne(ids.map((i) => ((sA[i] >= 3) === (sB[i] >= 3) ? 1 : 0)));
+const memeAvis = (sA, sB, ids) => moyenne(ids.map((i) => (sA[i] >= 3 === sB[i] >= 3 ? 1 : 0)));
 const correlation = (sA, sB, ids) =>
   pearson(
     ids.map((i) => sA[i]),
@@ -226,7 +261,9 @@ const dire = (s = '') => {
 function etude(Va, complet) {
   const M = monde(Va);
   caler(M);
-  dire(`\n=== Part de l'attrait commun des titres : ${Va} (goût personnel ${M.Vt.toFixed(2)}, hasard ${M.Ve.toFixed(2)}) ===`);
+  dire(
+    `\n=== Parts de la note : attrait commun ${Va}, goût via les traits ${M.Vt.toFixed(2)}, goût personnel hors traits ${M.Vg.toFixed(2)}, bruit ${BRUIT} ===`,
+  );
   // Contrôles du modèle
   const ctrl = [];
   const moyEt = [];
@@ -247,7 +284,9 @@ function etude(Va, complet) {
 
   // (1) Stabilité et niveau selon la proximité réelle
   const R = complet ? 2000 : 800;
-  dire('\n(1) Pourcentage affiché selon la vraie proximité de goût (rho) et le nombre de titres communs');
+  dire(
+    '\n(1) Pourcentage affiché selon la vraie proximité de goût (rho) et le nombre de titres communs',
+  );
   dire('rho | n | moyenne | 8 paires sur 10 entre | même paire, 2 tirages : écart ≥ 10 points');
   const stab = {};
   for (const rho of [0, 0.5, 0.9]) {
@@ -272,7 +311,9 @@ function etude(Va, complet) {
   }
 
   // (2) Classement de deux amis : un proche (rho 0,8) et un inconnu (rho 0)
-  dire('\n(2) A compare un ami proche (rho 0,8) et un ami sans lien de goût (rho 0) : le proche est-il affiché plus haut ?');
+  dire(
+    '\n(2) A compare un ami proche (rho 0,8) et un ami sans lien de goût (rho 0) : le proche est-il affiché plus haut ?',
+  );
   dire('n | plus haut | égalité | plus bas');
   const classement = {};
   for (const n of NS) {
@@ -280,8 +321,9 @@ function etude(Va, complet) {
     let egal = 0;
     let tot = 0;
     for (let r = 0; r < R; r++) {
-      const p1 = paire(M, 0.8);
-      const p2 = paire(M, 0);
+      const A = nouvellePersonne(M);
+      const p1 = duo(M, A, procheDe(M, A, 0.8));
+      const p2 = duo(M, A, procheDe(M, A, 0));
       if (p1.communs.length < n || p2.communs.length < n) continue;
       const a1 = accord(p1.sA, p1.sB, p1.communs.slice(0, n));
       const a2 = accord(p2.sA, p2.sB, p2.communs.slice(0, n));
@@ -290,19 +332,29 @@ function etude(Va, complet) {
       else if (a1 === a2) egal++;
     }
     classement[n] = haut / tot;
-    dire(`${n} | ${sur10(haut / tot)} fois sur 10 | ${sur10(egal / tot)} | ${sur10(1 - (haut + egal) / tot)}`);
+    dire(
+      `${n} | ${sur10(haut / tot)} fois sur 10 | ${sur10(egal / tot)} | ${sur10(1 - (haut + egal) / tot)}`,
+    );
   }
 
-  // (3) Lien avec la justesse croisée, sur des paires de proximité variée
-  dire("\n(3) Corrélation de rang (Spearman) entre l'indicateur sur n communs et la justesse croisée sur les autres communs");
-  dire("vérité « même avis » = B et A du même côté (aimé 3-4 étoiles / pas aimé 1-2) ; « coup de cœur » = quand B met 4, A met 3 ou 4");
-  dire('n | % affiché → même avis | % affiché → coup de cœur | même avis sur n → même avis | % centré (sans indulgence) → coup de cœur | corrélation des notes → coup de cœur');
+  // (3) Lien avec la vraie proximité et la justesse croisée, sur des paires de proximité variée (rho de -0,3 à 1)
+  dire(
+    '\n(3) Corrélation de rang (Spearman) entre un indicateur calculé sur n communs et la vérité',
+  );
+  dire(
+    'vérités : rho = vraie proximité de goût ; cœur = quand B met 4, A met 3 ou 4 (sur les autres communs) ;',
+  );
+  dire(
+    "gain = cœur moins la part de titres que A aime de toute façon (ce que l'avis de B apporte en plus)",
+  );
+  dire(
+    'n | % affiché→rho | corr. des notes→rho | % affiché→cœur | % affiché→gain | corr. des notes→gain | % centré→gain',
+  );
   const lien = {};
   const nuage = [];
   for (const n of NS.filter((x) => x <= 40)) {
-    const ind = { pct: [], avis: [], cen: [], cor: [] };
-    const vrai = { avis: [], coeur: [] };
-    const indC = { pct: [], cen: [], cor: [] };
+    const ind = { pct: [], cor: [], cen: [] };
+    const vrai = { rho: [], coeur: [], gain: [] };
     for (let r = 0; r < R; r++) {
       const rho = -0.3 + 1.3 * alea();
       const q = paire(M, rho);
@@ -310,54 +362,69 @@ function etude(Va, complet) {
       const k = q.communs.slice(0, n);
       const f = q.communs.slice(n);
       const v = verite(q.sA, q.sB, f);
+      if (v.coeur === null) continue;
+      const base = moyenne(f.map((i) => (q.sA[i] >= 3 ? 1 : 0)));
       const a = accord(q.sA, q.sB, k);
       ind.pct.push(a);
-      ind.avis.push(memeAvis(q.sA, q.sB, k));
-      vrai.avis.push(v.avis);
-      if (v.coeur !== null) {
-        vrai.coeur.push(v.coeur);
-        indC.pct.push(a);
-        indC.cen.push(accordCentre(q.sA, q.sB, k));
-        indC.cor.push(correlation(q.sA, q.sB, k));
-      }
-      if (n === 20) nuage.push([a, v.avis, v.coeur]);
+      ind.cor.push(correlation(q.sA, q.sB, k));
+      ind.cen.push(accordCentre(q.sA, q.sB, k));
+      vrai.rho.push(rho);
+      vrai.coeur.push(v.coeur);
+      vrai.gain.push(v.coeur - base);
+      if (n === 20) nuage.push([a, rho, v.coeur, v.coeur - base, v.avis]);
     }
-    lien[n] = {
-      pctAvis: spearman(ind.pct, vrai.avis),
-      pctCoeur: spearman(indC.pct, vrai.coeur),
-      avisAvis: spearman(ind.avis, vrai.avis),
-      cenCoeur: spearman(indC.cen, vrai.coeur),
-      corCoeur: spearman(indC.cor, vrai.coeur),
+    const l = {
+      pctRho: spearman(ind.pct, vrai.rho),
+      corRho: spearman(ind.cor, vrai.rho),
+      pctCoeur: spearman(ind.pct, vrai.coeur),
+      pctGain: spearman(ind.pct, vrai.gain),
+      corGain: spearman(ind.cor, vrai.gain),
+      cenGain: spearman(ind.cen, vrai.gain),
     };
-    const l = lien[n];
+    lien[n] = l;
     dire(
-      `${n} | ${l.pctAvis.toFixed(2)} | ${l.pctCoeur.toFixed(2)} | ${l.avisAvis.toFixed(2)} | ${l.cenCoeur.toFixed(2)} | ${l.corCoeur.toFixed(2)}`,
+      `${n} | ${l.pctRho.toFixed(2)} | ${l.corRho.toFixed(2)} | ${l.pctCoeur.toFixed(2)} | ${l.pctGain.toFixed(2)} | ${l.corGain.toFixed(2)} | ${l.cenGain.toFixed(2)}`,
     );
   }
-  dire('\nÀ 20 titres communs : ce que vaut chaque pourcentage affiché (justesse croisée sur les autres communs)');
-  dire('% affiché | paires | même avis | coup de cœur de B qui plaît à A');
+  dire('\nÀ 20 titres communs : ce que vaut chaque pourcentage affiché');
+  dire(
+    "% affiché | paires | rho moyen | même avis (aimé / pas aimé) | cœur de B qui plaît à A | gain de l'avis de B",
+  );
   const tranches = [
     [0, 64],
     [65, 69],
     [70, 74],
     [75, 79],
     [80, 84],
-    [85, 100],
+    [85, 89],
+    [90, 100],
   ];
+  const parTranche = [];
   for (const [lo, hi] of tranches) {
     const sel = nuage.filter((p) => p[0] >= lo && p[0] <= hi);
     if (sel.length < 15) continue;
-    const coeurs = sel.filter((p) => p[2] !== null).map((p) => p[2]);
+    const t = {
+      lo,
+      hi,
+      n: sel.length,
+      rho: moyenne(sel.map((p) => p[1])),
+      coeur: moyenne(sel.map((p) => p[2])),
+      gain: moyenne(sel.map((p) => p[3])),
+      avis: moyenne(sel.map((p) => p[4])),
+    };
+    parTranche.push(t);
     dire(
-      `${lo}-${hi} % | ${sel.length} | ${sur10(moyenne(sel.map((p) => p[1])))} fois sur 10 | ${sur10(moyenne(coeurs))} fois sur 10`,
+      `${lo}-${hi} % | ${t.n} | ${t.rho.toFixed(2)} | ${sur10(t.avis)} fois sur 10 | ${sur10(t.coeur)} fois sur 10 | ${(t.gain * 100).toFixed(0)} points`,
     );
   }
 
   // (4) Indulgence : mêmes goûts, étoiles plus ou moins généreuses
-  dire("\n(4) Effet de l'indulgence (n = 20) : B a exactement les goûts de A (rho 1) mais note plus généreusement");
+  dire(
+    "\n(4) Effet de l'indulgence (n = 20) : B a exactement les goûts de A (rho 1) mais note plus sévèrement (−) ou plus généreusement (+)",
+  );
   dire("écart d'indulgence | écart moyen d'étoiles | % affiché | coup de cœur de B qui plaît à A");
   const indul = {};
-  for (const db of [0, 0.4, 0.8, 1.2]) {
+  for (const db of [-1.2, -0.8, -0.4, 0, 0.4, 0.8]) {
     const v = [];
     const c = [];
     const dm = [];
@@ -371,7 +438,9 @@ function etude(Va, complet) {
       if (vv.coeur !== null) c.push(vv.coeur);
     }
     indul[db] = moyenne(v);
-    dire(`${db} | +${moyenne(dm).toFixed(2).replace('.', ',')} étoile | ${moyenne(v).toFixed(0)} % | ${sur10(moyenne(c))} fois sur 10`);
+    dire(
+      `${db} | ${moyenne(dm).toFixed(2).replace('.', ',')} étoile | ${moyenne(v).toFixed(0)} % | ${sur10(moyenne(c))} fois sur 10`,
+    );
   }
   {
     const v = [];
@@ -384,9 +453,11 @@ function etude(Va, complet) {
       if (vv.coeur !== null) c.push(vv.coeur);
     }
     indul.inconnu = moyenne(v);
-    dire(`repère : goûts sans lien (rho 0), même indulgence | | ${moyenne(v).toFixed(0)} % | ${sur10(moyenne(c))} fois sur 10`);
+    dire(
+      `repère : goûts sans lien (rho 0), même indulgence | | ${moyenne(v).toFixed(0)} % | ${sur10(moyenne(c))} fois sur 10`,
+    );
   }
-  return { stab, classement, lien, indul };
+  return { stab, classement, lien, indul, parTranche };
 }
 
 dire('Mesure « X % de goûts communs » (prive.accord) — paires simulées, graine 20261213');
@@ -404,6 +475,6 @@ for (const [nom, r] of [
   ['attrait commun 0,45', variantes[0.45]],
 ]) {
   dire(
-    `${nom} : inconnu à 20 communs ${r.stab['0|20'].m.toFixed(0)} %, jumeau ${r.stab['0.9|20'].m.toFixed(0)} % ; proche classé au-dessus à 10 / 20 / 40 communs : ${sur10(r.classement[10])} / ${sur10(r.classement[20])} / ${sur10(r.classement[40])} fois sur 10 ; Spearman % → coup de cœur à 20 : ${r.lien[20].pctCoeur.toFixed(2)}`,
+    `${nom} : inconnu à 20 communs ${r.stab['0|20'].m.toFixed(0)} %, jumeau ${r.stab['0.9|20'].m.toFixed(0)} % ; proche classé au-dessus à 10 / 20 / 40 communs : ${sur10(r.classement[10])} / ${sur10(r.classement[20])} / ${sur10(r.classement[40])} fois sur 10 ; Spearman à 20 : % → rho ${r.lien[20].pctRho.toFixed(2)}, % → gain ${r.lien[20].pctGain.toFixed(2)}`,
   );
 }
