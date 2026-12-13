@@ -60,9 +60,7 @@ async function capture(page: Page, nom: string) {
 
 async function etatVisite(page: Page) {
   return page.evaluate(() => {
-    const k = Object.keys(localStorage).find(
-      (x) => x.startsWith('flair2_visite:') && x !== 'flair2_visite:appareil',
-    );
+    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:'));
     return k ? JSON.parse(localStorage.getItem(k) as string) : null;
   });
 }
@@ -115,7 +113,10 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   await capture(page, 'visite-1');
 
   // Bandeau : un seul dans Pour toi, présent tant que l'e-mail n'est pas confirmé.
-  await expect(page.getByTestId('bandeau-verif')).toHaveCount(0); // bandeau retiré pour l'instant
+  await expect(page.getByTestId('bandeau-verif')).toHaveCount(1);
+  await expect(page.getByTestId('bandeau-verif')).toContainText(
+    'Vérifie ton e-mail pour débloquer Ensemble',
+  );
 
   // Reprise après rechargement : même bulle.
   await page.reload();
@@ -163,9 +164,7 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
 
   // Une ancre introuvable laisse la place à la bulle suivante : la note de la carte n'existe pas hors de Pour toi.
   await page.evaluate(() => {
-    const k = Object.keys(localStorage).find(
-      (x) => x.startsWith('flair2_visite:') && x !== 'flair2_visite:appareil',
-    ) as string;
+    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:')) as string;
     localStorage.setItem(k, JSON.stringify({ etape: 0, finie: false }));
   });
   await page.goto('/#liste');
@@ -190,6 +189,15 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
 
   // Bandeau dans Ensemble : « Renvoyer » inactif avant 30 s, actif ensuite ; refus serveur de la liaison.
   await page.goto('/#ensemble');
+  const bandeau = page.getByTestId('bandeau-verif');
+  await expect(bandeau).toBeVisible({ timeout: 20000 });
+  await expect(
+    page.getByText("Ensemble sert à choisir à deux. On vérifie que c'est bien toi."),
+  ).toBeVisible();
+  await expect(bandeau.getByRole('button', { name: "Changer d'adresse" })).toBeVisible();
+  const renvoyer = bandeau.getByRole('button', { name: 'Renvoyer le lien' });
+  await expect(renvoyer).toBeDisabled();
+
   // Compte anonyme : jamais vide. Un exemple marqué « Exemple », un seul bouton qui ouvre « Garde tes résultats ».
   await expect(page.locator('[data-so="exemple"][data-onglet="couple"]')).toBeVisible();
   await expect(page.getByText('Vos goûts se ressemblent')).toBeVisible();
@@ -216,7 +224,16 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
   await page.getByRole('button', { name: 'Lier nos comptes' }).click();
   await expect(page.locator('#p-err')).toContainText('Vérifie ton e-mail pour rejoindre');
 
+  await expect(renvoyer).toBeEnabled({ timeout: 40000 });
+  await renvoyer.click();
+  await expect(bandeau).toContainText('Lien envoyé.');
+  expect(renvois).toBe(1);
+  await expect(renvoyer).toBeDisabled();
+
+  // Après la vérification : le bandeau disparaît au retour au premier plan.
   verifie = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByTestId('bandeau-verif')).toHaveCount(0, { timeout: 15000 });
   // Mon compte est vérifié : le refus parle de l'autre personne.
   await page.getByRole('button', { name: 'Lier nos comptes' }).click();
   await expect(page.locator('#p-err')).toContainText(

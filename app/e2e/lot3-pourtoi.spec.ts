@@ -90,6 +90,7 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
     await page.goto('about:blank'); // une vraie nouvelle visite : le navigateur ne rend aucune position défilée
     await page.goto('/#pour-toi');
     await attendrePage(page);
+    await expect(page.getByTestId('bandeau-verif')).toBeVisible({ timeout: 20000 });
 
     // 1. Le premier grand choix et ses 3 boutons sont visibles sans défiler, au-dessus de la barre d'onglets.
     const premiere = page.locator('.pt-big:not(.pt-gris)').first();
@@ -142,7 +143,7 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
     expect(avant.length).toBeGreaterThanOrEqual(2);
     const cible = page.locator('.pt-big:not(.pt-gris)').nth(1);
     await cible.getByRole('button', { name: /Pas pour moi/ }).click();
-    await expect(page.locator('.toast-act')).toContainText(/Pas pour moi|C.est noté/);
+    await expect(page.locator('.toast-act')).toContainText('Pas pour moi');
     await expect.poll(async () => (await idsGrands(page))[1]).not.toBe(avant[1]);
     const apres = await idsGrands(page);
     expect(apres).toHaveLength(avant.length);
