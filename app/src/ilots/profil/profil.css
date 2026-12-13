@@ -418,7 +418,7 @@ button.pf-ligne-act {
 
 /* Lot 6 : zones tactiles d'au moins 44 x 44 px (liens TMDB / JustWatch, cases des réglages). */
 .pf-pied a,
-p.muted.small a[rel~='noopener'] {
+p.muted.small a[rel~="noopener"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;

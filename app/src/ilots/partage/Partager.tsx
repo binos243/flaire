@@ -7,7 +7,7 @@ import { Feuille } from '../pourtoi/commun';
 import { afficherToast } from '../pourtoi/toast';
 import { copier } from '../social/diffuser';
 import { feuilleCarte } from '../social/etat';
-import { attire, comparerAdn, lienDe, pourcentage } from '../social/logique';
+import { attire, comparerAdn, lienDe, pourcentage, ressemblance } from '../social/logique';
 import { etat, monPortrait, type Portrait } from '../social/partage';
 import { coupleMatchs, goutsCommuns, monCodeAmi } from '../social/serveur';
 import '../social/social.css';
@@ -61,8 +61,8 @@ async function specDe(
   };
   if (!e.partenaire?.userId) return 'Lie ton couple pour créer cette carte.';
   const g = await goutsCommuns(e.partenaire.userId).catch(() => null);
-  const pct = pourcentage(g?.pct);
-  if (pct === null) return 'Pas encore assez de titres en commun.';
+  if (!g) return 'Pas encore assez de titres en commun.';
+  const pct = ressemblance(g.pct, g.n) ? pourcentage(g.pct) : null;
   const partM = (
     window as unknown as {
       Flair?: { engine?: { train(t: Title[], a?: number, p?: unknown): Model } };

@@ -10,7 +10,7 @@ import {
   lireLien,
   motPropre,
   normaliserCode,
-  phrasePct,
+  phraseGouts,
   pourcentage,
   titreEnvoye,
 } from '../src/ilots/social/logique';
@@ -44,8 +44,10 @@ describe('mot et pourcentage', () => {
     expect(pourcentage(74)).toBe(75);
     expect(pourcentage(null)).toBeNull();
     expect(pourcentage(100)).toBe(95);
-    expect(phrasePct(61)).toBe('60 % de goûts communs');
-    expect(phrasePct(undefined)).toBeNull();
+    expect(phraseGouts(90, 25)).toBe('Vos goûts se ressemblent');
+    expect(phraseGouts(90, 10)).toBe('10 titres en commun');
+    expect(phraseGouts(80, 40)).toBe('40 titres en commun');
+    expect(phraseGouts(undefined, 0)).toBeNull();
   });
 });
 
@@ -127,8 +129,9 @@ describe('cartes à partager', () => {
       attire: 'la comédie sans cynisme',
       prenoms: ['Léa', 'Karim'],
     });
-    expect(nombresSurCarte(b)).toBe(1);
-    expect(b.some((x) => x.texte.includes('75 % de goûts communs'))).toBe(true);
+    expect(nombresSurCarte(b)).toBe(0);
+    expect(b.some((x) => x.texte.includes('Vos goûts se ressemblent'))).toBe(true);
+    expect(b.some((x) => /%/.test(x.texte))).toBe(false);
   });
   it('le message de partage reprend le lien', () => {
     expect(messagePartage({ ...base, modele: 'compare' }, 'http://x/#/compare/ABC')).toContain(
