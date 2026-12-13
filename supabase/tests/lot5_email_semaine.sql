@@ -111,8 +111,8 @@ select pg_temp.chk('desabo_evenement', exists (select 1 from public.evenements w
 select pg_temp.chk('desabo_idempotent', pg_temp.qs(format($$select (public.email_desabo(%L, %L))->>'ok'$$, pg_temp.u('952'), (select sig from s))) = 'true');
 select pg_temp.chk('reabo_fausse_ko', pg_temp.qs(format($$select (public.email_reabo(%L, %L))->>'ok'$$, pg_temp.u('952'), repeat('1', 64))) = 'false'
   and (select not email_semaine from public.profils where user_id = pg_temp.u('952')));
-select pg_temp.chk('reabo_bonne_ok', pg_temp.qs(format($$select (public.email_reabo(%L, %L))->>'ok'$$, pg_temp.u('952'), (select sig from s))) = 'true'
-  and (select email_semaine from public.profils where user_id = pg_temp.u('952')));
+create temp table reabo_ok as select pg_temp.qs(format($$select (public.email_reabo(%L, %L))->>'ok'$$, pg_temp.u('952'), (select sig from s))) v;
+select pg_temp.chk('reabo_bonne_ok', (select v from reabo_ok) = 'true' and (select email_semaine from public.profils where user_id = pg_temp.u('952')));
 select pg_temp.chk('reabo_non_verifie_sans_effet', pg_temp.qs(format($$select (public.email_reabo(%L, %L))->>'ok'$$, pg_temp.u('953'), prive.email_desabo_signature(pg_temp.u('953')))) = 'true'
   and (select not email_semaine from public.profils where user_id = pg_temp.u('953')));
 -- Compte inexistant avec signature valable : même forme de réponse, aucune erreur
@@ -149,7 +149,8 @@ select pg_temp.chk('anon_reglage_refuse_droit', pg_temp.qn($$select public.email
 
 -- 12. Droits d'écriture entre comptes : 951 ne lit ni n'écrit la ligne de 961
 select pg_temp.chk('lecture_autre_profil_vide', pg_temp.qa('951', format($$select count(*)::text from public.profils where user_id = %L$$, pg_temp.u('961'))) = '0');
-select pg_temp.chk('ecriture_autre_profil_nulle', pg_temp.qa('951', format($$with m as (update public.profils set email_semaine = false where user_id = %L returning 1) select count(*)::text from m$$, pg_temp.u('961'))) = '0'
+create temp table ecr as select pg_temp.qa('951', format($$with m as (update public.profils set email_semaine = false where user_id = %L returning 1) select count(*)::text from m$$, pg_temp.u('961'))) v;
+select pg_temp.chk('ecriture_autre_profil_nulle', ((select v from ecr) = '0' or (select v from ecr) like 'ERR:%')
   and (select email_semaine from public.profils where user_id = pg_temp.u('961')));
 
 select jsonb_build_object('echecs', count(*) filter (where not ok)::text, 'total', count(*)::text,
