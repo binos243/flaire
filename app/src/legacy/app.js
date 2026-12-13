@@ -1480,16 +1480,24 @@
         // En tête : les « Déjà vu » sans note (le plus récent d'abord), puis la file à noter, puis la file du moteur.
         var vus = all.filter(function (t) { return t.statut === 'deja_vu' && !t.etoiles && !(typeof t.note === 'number' && t.note >= 1); }).sort(function (a, b) { return (b.maj || b.ajoute || 0) - (a.maj || a.ajoute || 0); });
         var first = all.filter(function (t) { return t.statut === 'candidat' && t.aNoter && E.epoqueOk(t, ep); });
-        vus.concat(first, E.queue(S.model, all, Math.max(n, 12), ep)).forEach(function (t) { if (!seen[t.id] && list.length < n && (t.statut === 'candidat' || t.statut === 'deja_vu')) { seen[t.id] = 1; list.push(t); } });
+        // Noter sert à noter ce qu'on a vu : seulement des titres connus (plus de 800 avis), jamais les nouveautés du moment.
+        var connus = E.queue(S.model, all, 80, ep).filter(function (t) { return (t.notoriete || 0) >= 2; });
+        vus.concat(first, connus).forEach(function (t) { if (!seen[t.id] && list.length < n && (t.statut === 'candidat' || t.statut === 'deja_vu')) { seen[t.id] = 1; list.push(t); } });
         return list;
       }
       var list = calc();
       // Pas assez de titres (nouveau compte) : on remplit la file avant de lancer la série, pour qu'elle compte bien n titres.
-      if (list.length >= n || !D || !D.claude || busy()) return Promise.resolve(list.map(posterOf));
-      S.busy = { kind: 'toRate', since: Date.now() };
-      return Promise.resolve().then(function () { return D.claude.toRate(Math.max(12, n + 4)); })
-        .catch(function () { /* hors ligne : on garde ce qu'on a */ })
-        .then(function () { S.busy = null; return calc().map(posterOf); });
+      if (list.length >= n || !D || !D.claude) return Promise.resolve(list.map(posterOf));
+      // Si l'appli cherche déjà des titres (Pour toi), on attend qu'elle ait fini (30 s au plus) au lieu de rendre une liste courte.
+      function libre(k) { return !busy() || k >= 60 ? Promise.resolve() : new Promise(function (r) { setTimeout(r, 500); }).then(function () { return libre(k + 1); }); }
+      return libre(0).then(function () {
+        list = calc();
+        if (list.length >= n || busy()) return list.map(posterOf);
+        S.busy = { kind: 'toRate', since: Date.now() };
+        return Promise.resolve().then(function () { return D.claude.toRate(Math.max(12, n + 4)); })
+          .catch(function () { /* hors ligne : on garde ce qu'on a */ })
+          .then(function () { S.busy = null; return calc().map(posterOf); });
+      });
     },
     noter: function (id, etoiles, orig) {
       var t = find(id); if (!t) return Promise.resolve(undefined);

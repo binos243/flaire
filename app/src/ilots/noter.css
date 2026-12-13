@@ -382,18 +382,22 @@
   border-radius: 12px;
 }
 .nt-ligne .nt-autres {
-  gap: 5px;
-  margin-top: 6px;
+  gap: 2px 14px;
+  margin-top: 4px;
+  flex-wrap: wrap;
 }
+/* Actions secondaires : de simples liens, pour que les 4 notes restent le geste principal. */
 .nt-ligne .nt-autres button {
-  flex: 1;
-  min-height: 44px;
-  padding: 2px 4px;
-  border-radius: 12px;
-  border: 1px dashed rgba(255, 255, 255, 0.3);
+  flex: none;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
   background: transparent;
-  color: var(--nt-tx);
-  font: 600 12px / 1.1 inherit;
+  color: rgba(255, 255, 255, 0.68);
+  font: 500 13px / 1.1 inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .nt-ligne-faite {
