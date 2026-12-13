@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:preview": "FLAIR_BASE=/flaire/preview/ vite build --outDir ../preview --emptyOutDir",
+    "build": "vite build && node scripts/pages-seo.mjs dist",
+    "build:preview": "FLAIR_BASE=/flaire/preview/ vite build --outDir ../preview --emptyOutDir && node scripts/pages-seo.mjs ../preview",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
     "lint": "biome check src tests scripts e2e",
