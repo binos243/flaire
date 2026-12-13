@@ -203,17 +203,15 @@ describe('Profil : archétype gardé', () => {
 });
 
 describe('Profil : textes et mesures', () => {
-  it('justesse avant 10 prédictions', () => {
-    expect(texteAvantJustesse(0)).toBe(
-      'Touche Je regarde, puis note. Tu verras si Flair a vu juste.',
-    );
-    expect(texteAvantJustesse(6)).toBe('Flair a vu juste ? Encore 4 titres pour le mesurer.');
-    expect(texteAvantJustesse(9)).toBe('Flair a vu juste ? Encore 1 titre pour le mesurer.');
+  it('justesse avant 10 prévisions vérifiées', () => {
+    const t = 'Note des titres que tu as vus : à chaque note, tu vois si on avait vu juste.';
+    expect(texteAvantJustesse(0)).toBe(t);
+    expect(texteAvantJustesse(6)).toBe(t);
   });
   it('mots de la note', () => {
     expect(motReel(4, 9)).toBe('Adoré');
     expect(motReel(null, 7)).toBe('Bien');
-    expect(motReel(1, null)).toBe('Rejeté');
+    expect(motReel(1, null)).toBe('Pas aimé');
     expect(motReel(null, null)).toBe('');
   });
   it('barres bornées', () => {

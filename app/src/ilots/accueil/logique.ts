@@ -48,6 +48,29 @@ export function rechercheLocale(q: string): Title[] {
   return res.slice(0, 12).map((x) => x.t);
 }
 
+/* ---------- titres du questionnaire : jamais dans les recommandations ---------- */
+export const CLE_QUESTIONNAIRE_VUS = 'flair2-questionnaire-vus';
+export function questionnaireVus(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_QUESTIONNAIRE_VUS) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+/** Ajoute des identifiants aux titres montrés pendant l'accueil (sans doublon, écriture seulement si ça change). */
+export function noterQuestionnaireVus(ids: Array<string | null | undefined>): void {
+  try {
+    const cur = questionnaireVus();
+    const connus = new Set(cur);
+    const neufs = ids.filter((x): x is string => !!x && !connus.has(x));
+    if (!neufs.length) return;
+    localStorage.setItem(CLE_QUESTIONNAIRE_VUS, JSON.stringify([...cur, ...new Set(neufs)]));
+  } catch {
+    /* navigation privée : rien n'est gardé */
+  }
+}
+
 /* ---------- états ---------- */
 export const coeurs = (e: EtatAccueil): Pick[] => e.picks.filter((p) => p.e === 'coeur');
 export const etatDe = (e: EtatAccueil, id: string): 'coeur' | 'vu' | null =>
@@ -59,7 +82,7 @@ export function duelsFinis(e: EtatAccueil): boolean {
   return !!e.duelsTotal && e.duels.length >= e.duelsTotal;
 }
 
-/* ---------- jauge « Justesse de ton profil » ---------- */
+/* ---------- jauge « Précision de tes recommandations » ---------- */
 export const PALIERS = [
   'On ne te connaît pas encore',
   'On te découvre',
@@ -79,7 +102,7 @@ export function palier(e: EtatAccueil): number {
 }
 export function libelleBouton(n: number): string {
   if (n >= 3) return 'Voir mes recommandations';
-  return n === 2 ? 'Encore 1 coup de cœur' : `Encore ${3 - n} coups de cœur`;
+  return n === 2 ? 'Encore 1 titre à choisir' : `Encore ${3 - n} titres à choisir`;
 }
 
 /* ---------- mots de la phrase de profil ---------- */
@@ -94,7 +117,7 @@ const MOTS: Record<string, string> = {
   proc: 'les enquêtes',
   lent: 'les histoires lentes',
   ryt: 'les retournements',
-  real: 'les twists',
+  real: 'les rebondissements',
   fin: 'les vraies fins',
 };
 const mot = (k: string) => MOTS[k] || '';
@@ -122,8 +145,6 @@ function goutsPositifs(e: EtatAccueil, picks: Title[]): string[] {
     .filter((k) => (somme[k] ?? 0) > 0)
     .sort((a, b) => (somme[b] ?? 0) - (somme[a] ?? 0) || (a < b ? -1 : 1));
 }
-const adjectif = (f: Format | null, rec: boolean) =>
-  rec ? (f === 'series' ? 'récentes' : 'récents') : '';
 export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
   const out: string[] = [];
   const pos = goutsPositifs(e, picks)
@@ -149,23 +170,27 @@ export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
   let l3 = '';
   if (e.format != null || e.epoque != null) {
     const f = e.format ?? 'les deux';
-    const nom = f === 'films' ? 'des films' : f === 'series' ? 'des séries' : 'des films et séries';
+    const nom =
+      f === 'films'
+        ? 'Surtout des films'
+        : f === 'series'
+          ? 'Surtout des séries'
+          : 'Films et séries';
     const ep = e.epoque ?? 2010;
-    const quand =
-      ep === 2015 ? adjectif(f, true) : ep === 0 ? 'de toutes les époques' : `depuis ${ep}`;
-    l3 = `Tu regardes surtout ${nom}, ${quand}.`;
+    const quand = ep === 0 ? 'de toutes les époques' : `depuis ${ep}`;
+    l3 = `${nom}, ${quand}.`;
   }
   const lp =
     e.plats == null
       ? ''
       : e.plats.length
-        ? 'Tes abonnements sont pris en compte.'
-        : 'Pas d’abonnement : on te montre tout.';
+        ? 'Tes plateformes sont prises en compte.'
+        : 'Toutes les plateformes : on te montre tout.';
   if (!l3 && lp) l3 = lp;
   if (!l1 && !l2 && !l3) return ['Voilà un premier aperçu de tes goûts.'];
   if (l1) out.push(l1);
-  out.push(l2 || 'Ce que tu fuis, on le saura mieux avec tes notes.');
-  out.push(l3 || 'Dis-nous tes abonnements pour affiner.');
+  out.push(l2 || 'Ce que tu évites, on le saura mieux avec tes notes.');
+  out.push(l3 || 'Dis-nous où tu regardes pour affiner.');
   return out;
 }
 
@@ -224,6 +249,7 @@ export function revelation(e: EtatAccueil): Revele {
   };
   for (const p of e.picks) marque(p.id);
   marque(e.decu);
+  for (const id of questionnaireVus()) marque(id);
   const fmt = e.format;
   const dansFormat = (t: Title) =>
     !fmt || fmt === 'les deux' || (fmt === 'films') === (t.type !== 'serie');

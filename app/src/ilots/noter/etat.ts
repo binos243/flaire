@@ -86,3 +86,21 @@ serieNoter.set(
       }
     : null,
 );
+
+/** Vrai si le compte courant est anonyme (pas d'e-mail confirmé) : lu à chaque appel, jamais gardé. */
+export function estAnonyme(): boolean {
+  const w = window as unknown as {
+    Flair?: { data?: { state?: { compte?: { anonyme?: boolean } } } };
+  };
+  return w.Flair?.data?.state?.compte?.anonyme === true;
+}
+
+/** Ouvre le formulaire e-mail (« Garde tes résultats ») ; sinon le Profil, où il se trouve aussi. */
+export function demanderEmail(raison: string): void {
+  const w = window as unknown as {
+    Flair?: { actions?: { garder?: (raison: string) => void } };
+  };
+  const g = w.Flair?.actions?.garder;
+  if (typeof g === 'function') g(raison);
+  else location.hash = '#profil';
+}

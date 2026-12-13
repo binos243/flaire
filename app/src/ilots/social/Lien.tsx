@@ -212,7 +212,7 @@ export function Lien() {
         </h1>
         {invalide ? null : (
           <>
-            <p>Réponds à quelques questions. Flair te dit ce que vous aimez en commun.</p>
+            <p>Réponds à quelques questions. On te dit ce que vous aimez en commun.</p>
             <button
               type="button"
               class="pt-btn pt-p"
@@ -304,7 +304,7 @@ export function Lien() {
       <p>
         {a.type === 'couple'
           ? 'Vous verrez les titres que vous aimerez tous les deux.'
-          : "Vous verrez chacun l'ADN et les titres adorés de l'autre."}
+          : "Vous verrez chacun ce que l’autre aime et ses titres adorés."}
       </p>
       <button type="button" class="pt-btn pt-p" data-so="accepter" onClick={accepter}>
         {a.type === 'couple' ? 'Lier nos comptes' : 'Devenir amis'}
@@ -340,7 +340,7 @@ function ResultatInvite({ r }: { r: Resultat }) {
       .then((g) => setTxt(phrasePct(g.pct) ?? 'Pas encore assez de titres en commun.'))
       .catch(() => setTxt('Pas encore assez de titres en commun.'));
   }, [r.id]);
-  const pct = txt?.includes('%');
+  const pct = txt?.includes('sur 10');
   return (
     <div class="so-pleine" role="dialog" aria-label="Résultat" data-so="resultat-invite">
       <p class="pt-petit">Toi et {r.prenom}</p>

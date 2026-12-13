@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { type ChoixDuel, choisirDuels, modeleAccueil, nombreDuels } from '../../engine/duels';
 import type { Title } from '../../engine/engine';
+import { PLATEFORMES_PRINCIPALES } from '../LogoPlateforme';
 import { Affiche, COCHE, COEUR, defiler, Jauge, Logo, OEIL, useEtat } from './commun';
 import { L, mesurer } from './legacy';
 import {
@@ -9,6 +10,7 @@ import {
   duelsFinis,
   etatDe,
   libelleBouton,
+  noterQuestionnaireVus,
   pool,
   titreParId,
   titresGrille,
@@ -17,7 +19,6 @@ import { ChampRecherche, MessageRecherche, useRecherche } from './Recherche';
 import { accueil, type Format, maj } from './store';
 import { completer, session, synchro, toutSauver, unefois } from './sync';
 
-const PLATS = ['Netflix', 'Prime Video', 'Disney+', 'Canal+', 'Apple TV+'];
 const EPOQUES: [number, string][] = [
   [2015, 'Récent'],
   [2010, 'Depuis 2010'],
@@ -115,7 +116,7 @@ function Reglages() {
   };
   return (
     <div class="ac-bloc" data-bloc="reglages">
-      <h2>Tu regardes plutôt quoi comme époque ?</h2>
+      <h2>Quelle époque préfères-tu ?</h2>
       <div class="ac-puces">
         {EPOQUES.map(([v, l]) => (
           <button
@@ -132,7 +133,7 @@ function Reglages() {
           </button>
         ))}
       </div>
-      <h2 style={{ marginTop: '28px' }}>Des films, des séries ?</h2>
+      <h2 style={{ marginTop: '28px' }}>Films ou séries ?</h2>
       <div class="ac-puces">
         {FORMATS.map(([v, l]) => (
           <button
@@ -149,12 +150,24 @@ function Reglages() {
           </button>
         ))}
       </div>
-      <h2 style={{ marginTop: '28px' }}>Tu as quoi comme abonnements ?</h2>
+      <h2 style={{ marginTop: '28px' }}>Où regardes-tu ?</h2>
       <p class="ac-petit" style={{ marginTop: '2px' }}>
-        Plusieurs choix possibles. Tu pourras changer.
+        Choisis tes plateformes. Tu pourras changer.
       </p>
       <div class="ac-plats">
-        {PLATS.map((p) => (
+        <button
+          type="button"
+          class="ac-plat ac-plat-toutes"
+          data-plat="toutes"
+          aria-pressed={plats !== null && plats.length === 0}
+          onClick={() => {
+            maj({ plats: [] });
+            mesurer('reponse_accueil', { bloc: 'plateformes', choix: 'toutes' });
+          }}
+        >
+          Toutes les plateformes
+        </button>
+        {PLATEFORMES_PRINCIPALES.map((p) => (
           <button
             key={p}
             type="button"
@@ -166,26 +179,7 @@ function Reglages() {
             {p}
           </button>
         ))}
-        <button
-          type="button"
-          class="ac-plat"
-          aria-pressed={plats !== null && plats.length === 0}
-          onClick={() => {
-            maj({ plats: [] });
-            mesurer('reponse_accueil', { bloc: 'plateformes', choix: 'aucun' });
-          }}
-        >
-          <span class="ac-logo" style={{ background: '#2c2c34' }}>
-            A
-          </span>
-          Aucun
-        </button>
       </div>
-      {plats !== null && plats.length === 0 ? (
-        <p class="ac-petit" style={{ marginTop: '8px' }}>
-          On te proposera tout de même des titres.
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -203,15 +197,21 @@ function Duels() {
     const liste = choisirDuels(modele, pool(), e.duels, {
       total,
       exclure: e.picks.map((p) => p.id),
+      minYear: e.epoque ?? 2010,
     });
     return { total, duel: liste[0] ?? null };
     // biome-ignore lint/correctness/useExhaustiveDependencies: l'état complet suffit
-  }, [e.picks, e.titres, e.duels, e.duelsTotal]);
+  }, [e.picks, e.titres, e.duels, e.duelsTotal, e.epoque]);
   useEffect(() => {
     if (e.duelsTotal === null) maj({ duelsTotal: info.total });
     else if (!info.duel && e.duels.length < e.duelsTotal) maj({ duelsTotal: e.duels.length });
   }, [e.duelsTotal, e.duels.length, info]);
   const duel = info.duel;
+  const idA = duel?.titreA.id;
+  const idB = duel?.titreB.id;
+  useEffect(() => {
+    noterQuestionnaireVus([idA, idB]);
+  }, [idA, idB]);
   if (!duel || duelsFinis(e)) return null;
   const repondre = (choix: ChoixDuel) => {
     maj((x) => ({ duels: [...x.duels, { a: duel.a.k, b: duel.b.k, choix }] }));
@@ -247,12 +247,9 @@ function Duels() {
       <p class="ac-petit">
         Question {e.duels.length + 1} sur {info.total}
       </p>
-      <h1 style={{ marginTop: '4px' }}>Plutôt l’un ou l’autre ?</h1>
+      <h1 style={{ marginTop: '4px' }}>Lequel te ressemble le plus ?</h1>
       <p class="ac-petit" style={{ marginTop: '2px' }}>
-        Pas besoin de connaître les titres.
-      </p>
-      <p style={{ marginTop: '10px', fontSize: '14px', fontWeight: 700 }}>
-        Touche celui qui te ressemble
+        Pas besoin d’avoir vu les titres.
       </p>
       <div class="ac-duel">
         {carte('a')}
@@ -267,11 +264,8 @@ function Duels() {
         </button>
       </div>
       <button type="button" class="ac-btn ac-discret" onClick={() => repondre('passe')}>
-        Je ne connais pas
+        Je ne sais pas
       </button>
-      <p class="ac-petit" style={{ textAlign: 'center', marginTop: '6px' }}>
-        On ne s’en sert pas pour te cerner.
-      </p>
     </div>
   );
 }
@@ -285,6 +279,7 @@ function Decu() {
   if (!duelsFinis(e) || e.decuPasse) return null;
   const choisir = (x: Title) => {
     const horsPool = !pool().some((p) => p.id === x.id);
+    noterQuestionnaireVus([x.id]);
     maj((s) => ({ decu: x.id, titres: horsPool ? { ...s.titres, [x.id]: x } : s.titres }));
     mesurer('reponse_accueil', { bloc: 'decu', choix: 'titre' });
     setQ('');
@@ -292,9 +287,9 @@ function Decu() {
   };
   return (
     <div class="ac-bloc" data-bloc="decu">
-      <h1>Qu’est-ce qui t’a déçu récemment ?</h1>
+      <h1>Un titre qui t’a déçu récemment ?</h1>
       <p class="ac-petit" style={{ marginTop: '4px' }}>
-        Un film ou une série. On évitera ce genre de titres.
+        On évitera ce qui lui ressemble.
       </p>
       {t ? (
         <div class="ac-decu">
@@ -356,11 +351,14 @@ export function Grille({ redo }: { redo: boolean }) {
       max,
     );
   }, [lienTitre, max]);
+  useEffect(() => {
+    noterQuestionnaireVus(grille.map((t) => t.id));
+  }, [grille]);
   const encore = (L().ONBOARD?.length ?? 0) > max;
   const court = (lienTitre?.titre ?? '').length <= 18;
   const titreH1 = lienTitre
     ? `Tu viens pour ${court ? lienTitre.titre : 'ce titre'} ? On part de là.`
-    : 'Flair prédit ta note avant que tu regardes.';
+    : 'Note ce que tu as vu. Découvre ce que tu vas aimer.';
   const suite = n >= 3;
   const versRevelation = () => {
     if (n < 3) {
@@ -394,8 +392,8 @@ export function Grille({ redo }: { redo: boolean }) {
         <h1>{titreH1}</h1>
         <p class="sous">
           {lienTitre
-            ? 'Ajoute-en quelques autres. Flair devine la suite.'
-            : 'Choisis quelques titres que tu aimes. Flair devine la suite.'}
+            ? 'Plus tu en choisis, plus tes recommandations sont justes.'
+            : 'Chaque note rend tes recommandations plus justes. Films et séries, sur toutes tes plateformes.'}
         </p>
         <div class="act">
           <button
@@ -405,16 +403,16 @@ export function Grille({ redo }: { redo: boolean }) {
           >
             {lienTitre ? 'Je continue' : 'Je commence'}
           </button>
-          <p class="ac-petit">Pas de compte à créer.</p>
+          <p class="ac-petit">Gratuit, sans inscription.</p>
         </div>
       </div>
       <div class="ac-pad" style={{ marginTop: '20px' }}>
         <ChampRecherche id="ac-q" valeur={q} onChange={setQ} />
         <h2 id="ac-grille-h" style={{ marginTop: '16px', scrollMarginTop: '130px' }}>
-          Touche ce que tu adores
+          Quels titres as-tu aimés ?
         </h2>
         <p class="ac-petit" style={{ marginTop: '2px' }}>
-          Vu sans plus ? Touche encore : on l’écarte.
+          Choisis-en au moins 3. Vu mais pas aimé ? Appuie une deuxième fois.
         </p>
       </div>
       <MessageRecherche q={q} r={r} />

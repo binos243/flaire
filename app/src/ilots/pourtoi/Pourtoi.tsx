@@ -1,5 +1,6 @@
 // Pour toi (lot 3, F1) : carrousel « Tes meilleurs choix », rangées, filtres, Voir plus, carte sponsorisée.
 // Le calcul se fait sur l'appareil (engine/pourtoi.ts) : aucun appel au relais TMDB, sauf la découverte voulue.
+import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Model } from '../../engine/engine';
 import {
@@ -12,9 +13,11 @@ import {
   remplacer,
 } from '../../engine/pourtoi';
 import { abonnement } from '../abonnement';
+import { questionnaireVus } from '../accueil/logique';
 import { actions, type Etoiles, mesure } from '../actions';
 import { proposerValeursSures } from '../profil/emailSemaine';
 import { boite, donnees } from '../store';
+import { BlocVerrou, useAnonyme } from '../verrou';
 import {
   CarteSponsorisee,
   campagnesRefusees,
@@ -97,6 +100,7 @@ const carteGrise = (i: number) => (
 
 export function Pourtoi(_props: Record<string, string> = {}) {
   const [, setVersion] = useState(0);
+  const anonyme = useAnonyme();
   const [ab, setAb] = useState(abonnement.get());
   const [filtres, setFiltres] = useState<Filtres>(filtresSession.get());
   const [page, setPage] = useState<PagePourToi | null>(null);
@@ -158,7 +162,10 @@ export function Pourtoi(_props: Record<string, string> = {}) {
   ]);
 
   const contexteCourant = (o = {}) =>
-    contexte(d, modele as Model, filtres, { exclure: ecartes, ...o });
+    contexte(d, modele as Model, filtres, {
+      exclure: [...ecartes, ...questionnaireVus()],
+      ...o,
+    });
 
   // Calcul : après le premier affichage (cartes grises d'abord), puis seulement quand une donnée a changé.
   useEffect(() => {
@@ -290,7 +297,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
     await actions()?.annuler(c.id, avants.current[c.id]);
   }
 
-  async function dejaVuGrand(c: Carte) {
+  async function dejaVuAncien(c: Carte) {
     const a = actions();
     if (!a) return;
     const avantCarrousel = retirerDuCarrousel(c);
@@ -301,7 +308,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
       afficherToast(
         'Et tu l’as…',
         ([4, 3, 2, 1] as Etoiles[]).map((n) => ({
-          texte: { 4: 'Adoré', 3: 'Bien', 2: 'Bof', 1: 'Rejeté' }[n],
+          texte: { 4: 'Adoré', 3: 'Bien', 2: 'Bof', 1: 'Pas aimé' }[n],
           faire: () => void a.noter(c.id, n, 'pour_toi'),
         })),
       );
@@ -315,6 +322,16 @@ export function Pourtoi(_props: Record<string, string> = {}) {
       },
       { texte: 'Le noter ?', faire: noter },
     ]);
+  }
+  /** « Déjà vu » ouvre la note : la carte quitte le carrousel seulement si la personne a noté ou répondu « Je ne sais plus ». */
+  async function dejaVuGrand(c: Carte) {
+    const a = actions();
+    if (!a) return;
+    if (!a.vuNoter) return dejaVuAncien(c);
+    const r = await avecZone('deja_vu', 'carrousel', () => a.vuNoter(c.id, 'pour_toi'));
+    if (r === 'annule') return;
+    retirerDuCarrousel(c);
+    if (r === 'vu') afficherToast('Noté. On te demandera sa note dans Noter.', [], 3500);
   }
   async function pasPourMoi(c: Carte) {
     const a = actions();
@@ -375,8 +392,8 @@ export function Pourtoi(_props: Record<string, string> = {}) {
   const [triMasque, setTriMasque] = useState(false);
   const phraseTri =
     dejaVuDuJour(d.titres, maintenant) >= 2
-      ? 'Tu as déjà vu beaucoup de titres. Touche ceux que tu connais.'
-      : 'Tu connais déjà beaucoup de titres. Touche ceux que tu as vus.';
+      ? 'Tu as déjà vu beaucoup de titres. Appuie sur ceux que tu connais.'
+      : 'Tu connais déjà beaucoup de titres. Appuie sur ceux que tu as vus.';
 
   function ouvrirTri() {
     if (!modele) return;
@@ -417,6 +434,48 @@ export function Pourtoi(_props: Record<string, string> = {}) {
   const vide = !!page && carrousel.length === 0;
   const rienAvecFiltres = vide && nomsFiltres.length > 0;
 
+  const lignes: { el: JSX.Element; rangee: boolean }[] = rangees.flatMap((r, i) => {
+    const l: { el: JSX.Element; rangee: boolean }[] = [];
+    if (aSponso && sponso && i === indexSponso)
+      l.push({
+        rangee: false,
+        el: (
+          <CarteSponsorisee
+            key={`s-${sponso.campagne}`}
+            s={sponso}
+            uid={d.uid}
+            siennes={siennes}
+            onJeRegarde={() =>
+              void sponsoriseJeRegarde(sponso.carte, sponso.campagne, sponso.position)
+            }
+            onPasPourMoi={() => void sponsorisePasPourMoi(sponso.carte, sponso.campagne)}
+          />
+        ),
+      });
+    if (r.items.length >= 4)
+      l.push({ rangee: true, el: <RangeeCartes key={r.id + i} r={r} siennes={siennes} /> });
+    return l;
+  });
+  if (aSponso && sponso && indexSponso >= rangees.length)
+    lignes.push({
+      rangee: false,
+      el: (
+        <CarteSponsorisee
+          key={`s-${sponso.campagne}`}
+          s={sponso}
+          uid={d.uid}
+          siennes={siennes}
+          onJeRegarde={() =>
+            void sponsoriseJeRegarde(sponso.carte, sponso.campagne, sponso.position)
+          }
+          onPasPourMoi={() => void sponsorisePasPourMoi(sponso.carte, sponso.campagne)}
+        />
+      ),
+    });
+  /** Compte sans e-mail : le carrousel et la première rangée restent ouverts, le reste est flouté. */
+  const premiereRangee = lignes.findIndex((l) => l.rangee);
+  const nbNotes = d.titres.filter((t) => t.statut === 'vu' && (t.etoiles || t.note)).length;
+
   return (
     <div class="pt">
       {hors ? (
@@ -425,7 +484,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
         </p>
       ) : null}
 
-      <section class="pt-row pt-premier" aria-label="Tes meilleurs choix">
+      <section class="pt-row pt-premier" aria-label="Nos recommandations pour toi">
         {nomsFiltres.length ? (
           <p class="pt-rappel">
             <span>{nomsFiltres.join(' · ')}</span>
@@ -435,7 +494,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
           </p>
         ) : null}
         <div class="pt-hd pt-hd-flex">
-          <h2>Tes meilleurs choix</h2>
+          <h2>Nos recommandations pour toi</h2>
           {carrousel.length > 1 ? (
             <span
               class="pt-petit"
@@ -469,7 +528,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
             class="pt-grands"
             ref={rail}
             onScroll={surDefilement}
-            aria-label="Tes meilleurs choix"
+            aria-label="Nos recommandations pour toi"
           >
             {page
               ? carrousel.map((c, i) => (
@@ -568,38 +627,39 @@ export function Pourtoi(_props: Record<string, string> = {}) {
         </section>
       ) : null}
 
-      {rangees.flatMap((r, i) => {
-        const l = [];
-        if (aSponso && sponso && i === indexSponso)
-          l.push(
-            <CarteSponsorisee
-              key={`s-${sponso.campagne}`}
-              s={sponso}
-              uid={d.uid}
-              siennes={siennes}
-              onJeRegarde={() =>
-                void sponsoriseJeRegarde(sponso.carte, sponso.campagne, sponso.position)
-              }
-              onPasPourMoi={() => void sponsorisePasPourMoi(sponso.carte, sponso.campagne)}
-            />,
-          );
-        if (r.items.length >= 4) l.push(<RangeeCartes key={r.id + i} r={r} siennes={siennes} />);
-        return l;
-      })}
-      {aSponso && sponso && indexSponso >= rangees.length ? (
-        <CarteSponsorisee
-          key={`s-${sponso.campagne}`}
-          s={sponso}
-          uid={d.uid}
-          siennes={siennes}
-          onJeRegarde={() =>
-            void sponsoriseJeRegarde(sponso.carte, sponso.campagne, sponso.position)
-          }
-          onPasPourMoi={() => void sponsorisePasPourMoi(sponso.carte, sponso.campagne)}
-        />
+      {anonyme && page ? (
+        <>
+          {lignes.slice(0, premiereRangee + 1).map((l) => l.el)}
+          <div class="pt-flouter">
+            <div class="pt-flou" aria-hidden="true" inert>
+              {lignes.slice(premiereRangee + 1).map((l) => l.el)}
+            </div>
+            <BlocVerrou
+              titre="Tes autres recommandations t’attendent"
+              texte="Ajoute ton e-mail pour toutes les voir."
+              raison="pour_toi"
+            />
+          </div>
+        </>
+      ) : (
+        lignes.map((l) => l.el)
+      )}
+
+      {!anonyme && page && modele ? (
+        <section class="pt-carte-noter" data-pt="incitation-noter" aria-label="Plus tu notes, plus c’est juste">
+          <h2>Plus tu notes, plus c’est juste</h2>
+          <p>
+            {nbNotes === 0
+              ? 'Note 10 titres pour des recommandations plus justes.'
+              : `Tu as noté ${nbNotes} ${nbNotes > 1 ? 'titres' : 'titre'}. Note-en 10 de plus pour des recommandations encore plus justes.`}
+          </p>
+          <a class="pt-btn pt-p" href="#noter" data-act="noter-maintenant">
+            Noter maintenant
+          </a>
+        </section>
       ) : null}
 
-      {page && modele ? (
+      {page && modele && !anonyme ? (
         <div class="pt-plus">
           <button
             type="button"

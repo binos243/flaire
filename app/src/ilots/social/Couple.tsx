@@ -15,7 +15,9 @@ import {
   type Tour,
   tourFini,
 } from './balayage';
+import { useAnonyme } from '../verrou';
 import { partagerTexte } from './diffuser';
+import { ExempleEnsemble } from './Exemple';
 import { lienDe, note1, titreEnvoye } from './logique';
 import { etat, mesTitres, notePrevue } from './partage';
 import { coupleMatchs, type TitreEnvoye } from './serveur';
@@ -303,7 +305,7 @@ function ChacunBalaie({ prenom, uid }: { prenom: string; uid: string }) {
     <>
       <section class="so-carte" data-so="chacun-balaie">
         <h2>Chacun balaie</h2>
-        <p>Réponds à 20 titres. Flair montre ceux que vous voulez tous les deux.</p>
+        <p>Réponds à 20 titres. On montre ceux que vous voulez tous les deux.</p>
         <button type="button" class="pt-btn pt-p" data-so="balayer" onClick={() => setOuvert(true)}>
           {reste !== null ? `Reprendre : ${reste} sur 20` : 'Balayer'}
         </button>
@@ -335,11 +337,13 @@ export function Couple() {
     const w = window as unknown as { Flair?: { ilots?: { monter?: (r: ParentNode) => void } } };
     if (ref.current) w.Flair?.ilots?.monter?.(ref.current);
   });
+  const anonyme = useAnonyme();
   const e = etat();
   const prenom = e.partenaire?.prenom || 'ton ou ta partenaire';
   const uid = e.compte?.userId ?? null;
   return (
     <>
+      {e.partenaire ? null : <ExempleEnsemble onglet="couple" sansEmail={anonyme} />}
       <div ref={ref} data-so="couple" dangerouslySetInnerHTML={{ __html: html }} />
       {e.partenaire && uid ? <ChacunBalaie prenom={prenom} uid={uid} /> : null}
     </>

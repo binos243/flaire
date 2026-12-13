@@ -32,13 +32,10 @@ export function VerifieTonEmail({ places }: { places: number | null }) {
   return (
     <section class="so-carte so-centre" data-so="verifie">
       <h2>Vérifie ton e-mail</h2>
-      <p>Pour ajouter des amis, garde d'abord tes résultats.</p>
+      <p>Pour ajouter des amis, vérifie d'abord ton e-mail : on t'a envoyé un lien.</p>
       {places !== null && places > 0 ? (
         <p class="pt-petit">Il reste {places} places gratuites pour les amis et les groupes.</p>
       ) : null}
-      <a class="pt-btn pt-p" href="#profil" data-act="garder-resultats">
-        Garder mes résultats
-      </a>
     </section>
   );
 }

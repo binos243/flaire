@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Model } from '../../engine/engine';
 import { type Carte, pagePourToi, prochains } from '../../engine/pourtoi';
 import { actions } from '../actions';
+import { useAnonyme } from '../verrou';
+import { ExempleEnsemble } from './Exemple';
 import { mesurer } from '../globaux';
 import { Feuille } from '../pourtoi/commun';
 import { contexte, lireDonnees } from '../pourtoi/logique';
@@ -321,6 +323,7 @@ function EcranGroupe({
 
 export function Groupes() {
   const { soc, erreur } = useDroit();
+  const anonyme = useAnonyme();
   const [liste, setListe] = useState<GroupeDonnees[] | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [feuille, setFeuille] = useState<null | 'creer' | 'code'>(null);
@@ -339,6 +342,7 @@ export function Groupes() {
     void charger();
   }, [soc?.verifie, charger]);
 
+  if (anonyme) return <ExempleEnsemble onglet="groupes" sansEmail />;
   if (erreur && !soc) return <Erreur code={erreur} />;
   if (!soc) return <div aria-busy="true" />;
   if (!soc.verifie) return <VerifieTonEmail places={soc.places_restantes} />;
@@ -360,16 +364,12 @@ export function Groupes() {
   return (
     <div data-so="groupes">
       {liste && liste.length === 0 ? (
-        <section class="so-carte">
-          <h2>Choisir à plusieurs</h2>
-          <p>Crée un groupe. Flair propose des titres que personne ne détestera.</p>
-          <button type="button" class="pt-btn pt-p" data-so="creer-groupe" onClick={creer}>
-            Créer un groupe
-          </button>
+        <>
+          <ExempleEnsemble onglet="groupes" sansEmail={false} bouton={creer} dataSo="creer-groupe" />
           <button type="button" class="pt-lien" onClick={() => setFeuille('code')}>
             J'ai un code de groupe
           </button>
-        </section>
+        </>
       ) : (
         <section class="so-sec" aria-labelledby="so-gl">
           <h2 id="so-gl">Groupes</h2>

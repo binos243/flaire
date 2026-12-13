@@ -867,7 +867,6 @@ function explain(p: Prediction, _t?: Title): string {
         ? '. Plaît à la plupart des testeurs' + avis
         : '. Déçoit la plupart des testeurs' + avis;
   }
-  if (p.cap) s += '. Enquête réaliste : plafond à 8';
   return s + '.';
 }
 

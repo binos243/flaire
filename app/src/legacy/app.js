@@ -69,7 +69,7 @@
     if (c === 'rate_limited') return 'TMDB demande de ralentir. Attends une minute, puis réessaie.';
     return "TMDB n'a pas pu répondre" + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : '') + '. Réessaie dans un instant.';
   }
-  var UNAVAILABLE = 'TMDB est momentanément indisponible : tes notes et les recommandations existantes restent utilisables.';
+  var UNAVAILABLE = 'La recherche est momentanément indisponible : tes notes et les recommandations existantes restent utilisables.';
   function safeUrl(u) { return typeof u === 'string' && /^https:\/\//i.test(u) ? u : null; }
 
   /* ---------- affiches générées ---------- */
@@ -222,6 +222,7 @@
     var txt = hasP && kindName === 'link' ? 'Je relie ta base à TMDB : ' + (b.done || 0) + ' / ' + b.total : (BUSY_TXT[kindName] || 'Je travaille…') + (hasP ? ' ' + (b.done || 0) + ' / ' + b.total : '');
     return '<div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow"><div>' + esc(txt) + '</div>' + prog + (kindName === 'link' ? '<div class="muted small">Une seule fois, quelques secondes.</div>' : '') + '</div><b data-since="' + (b.since || Date.now()) + '">0 s</b>' + (kindName === 'link' ? '' : '<button class="btn btn-s" type="button" data-act="cancel">Annuler</button>') + '</div>';
   }
+  function classe(n) { var c = E.classLabel(n); return c === 'Rejeté' ? 'Pas aimé' : c; } // les 4 notes : Adoré, Bien, Bof, Pas aimé
   function head(title, lead) { return '<h1>' + esc(title) + '</h1><p class="lead">' + lead + '</p>'; }
   var NOACC = 'Note au moins 10 titres pour mesurer la justesse';
   function sampleOn() { return ds().sampleState === 'on'; }
@@ -350,7 +351,7 @@
         var t = F.libraryTitle && F.libraryTitle(id); if (!t) return;
         var cur = S.qNotes[id], e = esc(id);
         h += '<article class="otile' + (cur && cur.etoiles ? ' done' : '') + '"><div>' + poster(t) + '</div><div class="ot">' + esc(t.titre) + '</div><div class="oa" role="group" aria-label="Ta note pour ' + esc(t.titre) + '">' +
-          [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c2) { return '<button class="cls c' + c2[0] + '" type="button" data-act="qnote" data-id="' + e + '" data-v="' + c2[0] + '" aria-pressed="' + !!(cur && cur.etoiles === c2[0]) + '">' + c2[1] + '</button>'; }).join('') +
+          [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Pas aimé']].map(function (c2) { return '<button class="cls c' + c2[0] + '" type="button" data-act="qnote" data-id="' + e + '" data-v="' + c2[0] + '" aria-pressed="' + !!(cur && cur.etoiles === c2[0]) + '">' + c2[1] + '</button>'; }).join('') +
           '<button class="cls full" type="button" data-act="qnote" data-id="' + e + '" data-v="passe" aria-pressed="' + !!(cur && cur.statut === 'passe') + '">Pas vu</button></div></article>';
       });
       h += '</div><div class="qbar"><div class="ct2" role="status" aria-live="polite"><b>' + n + ' note' + (n > 1 ? 's' : '') + '</b>' + (n >= 10 ? ' : parfait' : ' : encore ' + (10 - n) + ' pour des recommandations fiables') + '</div>' +
@@ -554,7 +555,6 @@
     h += '<div data-ilot="rappel-essai"></div>';
     h += '<div data-ilot="pourtoi"></div>';
     h += '<div data-ilot="lendemain"></div>';
-    h += '<div data-ilot="carte-import"></div>'; // sous les choix : le premier grand choix reste visible sans défiler (critère du lot 3)
     h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Flair ?</button></p>';
     return h;
   }
@@ -579,9 +579,9 @@
       else h += '<div class="panel emptyc"><p><b>Pas encore assez de titres en commun.</b></p><p class="muted">Plus vous notez, plus on trouve.</p><a class="btn btn-p" href="#noter">Noter 10 titres de plus</a></div>';
       return h;
     }
-    if (cp().anonyme === true) return h + '<section class="panel inv" data-ensemble="garde" aria-labelledby="inv-h"><h2 id="inv-h">Garde tes résultats pour te lier à ton ou ta partenaire</h2><p class="muted">Un compte gardé permet de vous retrouver tous les deux.</p><a class="btn btn-p btn-w" href="#profil" data-act="garder-resultats">Garder mes résultats</a></section>';
+    if (cp().anonyme === true) return h; // compte sans e-mail : l'îlot Ensemble montre l'exemple et « Ajoute ton e-mail pour inviter quelqu’un »
     var code = (ds().profil || {}).code_partage || '';
-    h += '<section class="panel inv" aria-labelledby="inv-h"><h2 id="inv-h">Regarder à deux</h2><p class="muted">Invite quelqu’un. Flair te montre les titres que vous aimerez tous les deux.</p><button class="btn btn-p btn-w" type="button" data-act="invite">Inviter</button>';
+    h += '<section class="panel inv" aria-labelledby="inv-h"><h2 id="inv-h">Regarder à deux</h2><p class="muted">Invite quelqu’un. On te montre les titres que vous aimerez tous les deux.</p><button class="btn btn-p btn-w" type="button" data-act="invite">Inviter</button>';
     if (S.invited) h += '<div class="invc"><span>Ton code : <b class="code" id="my-code">' + esc(code || '…') + '</b></span><button class="btn btn-s" type="button" data-act="copycode"' + (code ? '' : ' disabled') + '>Copier</button></div>' + (S.canShare ? '' : '<button class="btn btn-w" type="button" data-act="copymsg">Copier le message</button>');
     h += '<div class="sep"><span>ou</span></div><form data-form="link"><div class="field"><label for="p-code">J’ai un code</label><input type="text" id="p-code" data-bind="pCode" value="' + esc(S.pCode) + '" placeholder="Le code de ton ou ta partenaire" autocomplete="off" autocapitalize="characters" spellcheck="false"' + (S.pErr ? ' aria-describedby="p-err" aria-invalid="true"' : '') + '></div>' +
       (S.pErr ? '<p class="perr" id="p-err" role="alert">' + esc(S.pErr) + '</p>' : '') + '<button class="btn btn-w" type="submit"' + (S.pBusy ? ' disabled' : '') + '>Lier nos comptes</button></form></section>';
@@ -600,7 +600,7 @@
   function lrow(t, opts) {
     opts = opts || {};
     var own = ownNote(t), p = P(t), id = esc(t.id), right;
-    if (own != null) right = ring(fr1(own), own / 10, 'own', 'Ta note ' + fr1(own) + ' sur 10') + '<span>' + esc(t.statut === 'abandon' ? 'Abandonné' : E.classLabel(own)) + '</span>';
+    if (own != null) right = ring(fr1(own), own / 10, 'own', 'Ta note ' + fr1(own) + ' sur 10') + '<span>' + esc(t.statut === 'abandon' ? 'Abandonné' : classe(own)) + '</span>';
     else right = noteNb(p.m, 'sm');
     return '<div class="lrow"><button class="pbtn" type="button" data-act="open" data-id="' + id + '" aria-label="Ouvrir la fiche : ' + esc(t.titre) + '">' + poster(t) + '</button><div><button class="tt" type="button" data-act="open" data-id="' + id + '">' + esc(t.titre) + '</button><div class="muted small">' + meta(t) + '</div>' +
       (opts.sub ? '<div class="muted small">' + opts.sub + '</div>' : '') + resumeP(t, 'cr cr2') + (opts.extra || '') + '</div><div class="lright">' + right + '</div></div>';
@@ -608,24 +608,24 @@
   function notDV(t) { return !(t && t.statut === 'deja_vu'); }
   function viewChercher() {
     var b = busy();
-    var h = head('Chercher', 'Tape un titre : Flair te dit la note que tu lui mettrais.');
+    var h = head('Chercher', 'Cherche un film ou une série : on te dit la note que tu lui mettrais.');
     h += '<form class="panel row-form" data-form="search"><div class="field"><label for="q">Titre d’un film ou d’une série</label><input type="search" id="q" data-bind="q" value="' + esc(S.q) + '" placeholder="Un titre, une série…" autocomplete="off"></div><button class="btn btn-p" type="submit">Chercher</button></form>';
     if (S.searched) {
       var loc = S.local.map(function (t) { return find(t.id) || t; }).filter(notDV);
       h += '<section class="sec" aria-label="Résultats"><div class="sec-h"><h2>Dans ta base</h2><p>' + loc.length + ' résultat' + (loc.length > 1 ? 's' : '') + ' pour « ' + esc(S.searched) + ' »</p></div>';
       h += loc.length ? '<div>' + loc.map(function (t) { return lrow(t); }).join('') + '</div>' : '<p class="muted">Rien trouvé pour « ' + esc(S.searched) + ' ». Vérifie l’orthographe ou essaie un autre titre.</p>';
-      h += '<div style="margin-top:16px">' + (sampleOn() ? '<button class="btn btn-p" type="button" data-act="tmdbsearch"' + (b ? ' disabled' : '') + '>Chercher sur TMDB : « ' + esc(S.searched) + ' »</button>' : claudeNote()) + '</div></section>';
+      h += '<div style="margin-top:16px">' + (sampleOn() ? '<button class="btn btn-p" type="button" data-act="tmdbsearch"' + (b ? ' disabled' : '') + '>Chercher plus loin : « ' + esc(S.searched) + ' »</button>' : claudeNote()) + '</div></section>';
       h += loader('search');
       if (S.tmdbRes && S.tmdbQ === S.searched) {
-        h += '<section class="sec" aria-label="Résultats TMDB"><div class="sec-h"><h2>Sur TMDB</h2><p>' + S.tmdbRes.length + ' résultat' + (S.tmdbRes.length > 1 ? 's' : '') + '</p></div>';
+        h += '<section class="sec" aria-label="Plus de résultats"><div class="sec-h"><h2>Plus de résultats</h2><p>' + S.tmdbRes.length + ' résultat' + (S.tmdbRes.length > 1 ? 's' : '') + '</p></div>';
         h += S.tmdbRes.length ? S.tmdbRes.map(function (r, i) {
           var known = r.connu || r.known || r.deja || (D && D.findKnown && D.findKnown(r));
           return '<div class="lrow tm"><button class="pbtn" type="button" data-act="pick" data-v="' + i + '" aria-label="Voir la prédiction : ' + esc(r.titre) + '">' + posterThumb(r) + '</button><div><button class="tt" type="button" data-act="pick" data-v="' + i + '">' + esc(r.titre) + '</button><div class="muted small">' + esc(r.annee || '') + ' · ' + kind(r) + '</div>' + (known ? '<div class="small good">déjà dans ta base</div>' : '') + '</div><div class="lright"><button class="btn btn-s" type="button" data-act="pick" data-v="' + i + '"' + (b ? ' disabled' : '') + '>Prédire</button></div></div>';
-        }).join('') : '<p class="muted">TMDB ne connaît pas ce titre. Vérifie l’orthographe.</p>';
+        }).join('') : '<p class="muted">Rien trouvé. Vérifie l’orthographe.</p>';
         h += '</section>';
       }
     } else {
-      h += '<div class="empty" style="margin-top:20px"><h3>Cherche un titre</h3><p>Flair regarde d’abord les titres déjà connus, puis peut chercher sur TMDB.</p></div>';
+      h += '<div class="empty" style="margin-top:20px"><h3>Cherche un titre</h3><p>Écris un titre, on te dit la note que tu lui mettrais.</p></div>';
     }
     h += loader('identify');
     if (S.err.search) h += banner(S.err.search, 'search');
@@ -637,8 +637,8 @@
   }
 
   /* ---------- Ma liste ---------- */
-  var SEGS = [['a_voir', 'À voir'], ['vu', 'Vus'], ['deja_vu', 'Déjà vus'], ['abandon', 'Abandonnés'], ['ecarte', 'Écartés']];
-  function inSeg(t, k) { return k === 'ecarte' ? (t.statut === 'refuse' || t.statut === 'passe' || t.statut === 'pas_pour_moi') : t.statut === k; }
+  var SEGS = [['a_voir', 'À voir'], ['je_regarde', 'Je regarde'], ['vu', 'Notés'], ['deja_vu', 'Vus, à noter'], ['ecarte', 'Pas pour moi']];
+  function inSeg(t, k) { return k === 'ecarte' ? (t.statut === 'refuse' || t.statut === 'passe' || t.statut === 'pas_pour_moi' || t.statut === 'abandon') : t.statut === k; }
   function viewListe() {
     var all = titles(), nq = E.norm(S.lq);
     var h = head('Ma liste', 'Tout ce que tu as mis de côté, noté ou écarté.');
@@ -651,12 +651,12 @@
     else if (S.seg === 'vu') list.sort(function (a, b) { return eff(b) - eff(a) || (b.maj || 0) - (a.maj || 0); });
     else list.sort(function (a, b) { return (b.maj || 0) - (a.maj || 0); });
     if (!list.length) {
-      var msg = { a_voir: 'Rien à voir pour l’instant. Ajoute un titre depuis Pour toi avec « À voir ».', vu: 'Aucun titre vu ne correspond.', abandon: 'Aucun titre abandonné.', deja_vu: 'Aucun titre marqué Déjà vu.', ecarte: 'Aucun titre écarté.' }[S.seg];
+      var msg = { a_voir: 'Rien ici pour l’instant. Appuie sur « À voir » sur une recommandation pour la garder.', je_regarde: 'Rien ici pour l’instant. Appuie sur « Je regarde » quand tu commences un titre.', vu: 'Rien ici pour l’instant. Note ce que tu as vu : il apparaît ici.', deja_vu: 'Rien ici pour l’instant. Les titres vus, sans note, attendent ici.', ecarte: 'Rien ici pour l’instant. Appuie sur « Pas pour moi » pour ne plus voir un titre.' }[S.seg];
       h += '<div class="empty"><h3>Liste vide</h3><p>' + esc(msg) + '</p></div>';
     } else {
       h += '<div>' + list.map(function (t) {
-        var sub = S.seg === 'vu' && t.prev ? 'Prévu ' + fr1(t.prev.m) : (t.raisons && t.raisons.length ? esc(t.raisons.join(', ')) : '');
-        var extra = S.seg === 'deja_vu' ? '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="retirer" data-id="' + esc(t.id) + '">Retirer</button></div>' : S.seg === 'ecarte' ? '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="status" data-id="' + esc(t.id) + '" data-v="candidat">Remettre dans les propositions</button></div>' :
+        var sub = S.seg === 'vu' && t.prev ? 'On avait prévu ' + fr1(t.prev.m) : (t.raisons && t.raisons.length ? esc(t.raisons.join(', ')) : '');
+        var extra = S.seg === 'deja_vu' ? '<div style="margin-top:6px;display:flex;gap:8px"><button class="btn btn-s btn-p" type="button" data-act="vunoter" data-id="' + esc(t.id) + '">Noter</button><button class="btn btn-s" type="button" data-act="retirer" data-id="' + esc(t.id) + '">Retirer</button></div>' : S.seg === 'ecarte' ? '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="status" data-id="' + esc(t.id) + '" data-v="candidat">Remettre dans les propositions</button></div>' :
           '<div style="margin-top:6px"><button class="btn btn-s" type="button" data-act="open" data-id="' + esc(t.id) + '">' + (S.seg === 'vu' ? 'Modifier ma note' : 'Ouvrir la fiche') + '</button></div>';
         return lrow(t, { sub: sub, extra: extra });
       }).join('') + '</div>';
@@ -685,16 +685,16 @@
       '<div data-ilot="flairplus-ligne"></div>' +
       ln('plateformes', 'Mes plateformes', '<div class="chips" role="group" aria-label="Mes plateformes">' + (plats.length ? plats.map(function (p) { return '<button class="chip" type="button" data-act="plat" data-v="' + esc(p) + '" aria-pressed="' + (st.plateformes.indexOf(p) >= 0) + '">' + esc(p) + '</button>'; }).join('') : '<span class="muted">Liste indisponible.</span>') + '</div>') +
       ln('epoque', 'Époque', '<div class="chips" role="group" aria-label="Époque des recommandations">' + EPOQUES.map(function (x) { return '<button class="chip" type="button" data-act="epoque" data-v="' + x[0] + '" aria-pressed="' + (st.epoque === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="muted small">Les titres plus anciens ne sont plus proposés, ni dans « Pour toi » ni dans « Noter ». La recherche les trouve toujours.</p>') +
-      ln('stricte', 'Grille stricte', '<label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Grille stricte</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label>') +
-      ln('catalogue', 'Tout le catalogue', '<label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Tout le catalogue m’est accessible</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label>') +
+      ln('stricte', 'Écarter ce que je n’aime jamais', '<label class="sw"><input type="checkbox" data-act="strict"' + (st.strict ? ' checked' : '') + '><span><b>Écarter ce que je n’aime jamais</b><br><span class="muted small">Écarte de « Pour toi » les titres à piège (action, satire, une affaire par épisode, lenteur) sauf s’ils sont prévus à 7,5 ou plus.</span></span></label>') +
+      ln('catalogue', 'Je regarde sur toutes les plateformes', '<label class="sw"><input type="checkbox" data-act="tout"' + (st.toutAcces !== false ? ' checked' : '') + '><span><b>Je regarde sur toutes les plateformes</b><br><span class="muted small">Toutes les plateformes comptent pareil : un titre absent de tes abonnements n’est plus pénalisé, et « Abonnement du mois » quitte l’accueil. Le filtre « Sur mes abonnements » reste disponible.</span></span></label>') +
       ln('compte', 'Compte', accountSection() + coupleSection()) +
       ln('avis', 'Avis', avisSection()) +
       '<div data-ilot="lignes-profil" style="display:contents"></div>' +
       '<button class="pf-ligne pf-ligne-act" type="button" data-act="revisite"><span class="pf-ligne-t">Revoir la visite</span>' + chev + '</button>' +
       ln('questionnaire', 'Refaire le questionnaire', '<p class="muted small">Refais le questionnaire de départ. Tes notes ne sont pas effacées.</p><button class="btn" type="button" data-act="redo">Refaire le questionnaire</button>') +
-      ln('export', 'Exporter / Importer', '<div><h3>Exporter mes données</h3><button class="btn" type="button" data-act="export">Exporter en JSON</button>' +
+      ln('export', 'Sauvegarder mes notes', '<div><h3>Sauvegarder mes notes</h3><button class="btn" type="button" data-act="export">Télécharger la sauvegarde</button>' +
         (S.exportText != null ? '<p class="muted small" style="margin-top:10px">Le téléchargement n’est pas possible ici. Copie ce texte et garde-le :</p><textarea id="exp-text" readonly aria-label="Export JSON">' + esc(S.exportText) + '</textarea><button class="btn btn-s" type="button" data-act="copy">Copier dans le presse-papiers</button>' : '') + '</div>' +
-        '<div><h3>Importer</h3><div class="field"><label for="imp-file">Fichier JSON</label><input type="file" id="imp-file" accept="application/json,.json" data-act="importfile"></div><div class="field" style="margin-top:12px"><label for="imp-text">Ou colle le texte</label><textarea id="imp-text" data-bind="impText" placeholder="Colle ici un export Flair">' + esc(S.impText) + '</textarea></div><button class="btn" type="button" data-act="import" style="margin-top:10px">Importer le texte</button></div>') +
+        '<div><h3>Restaurer une sauvegarde</h3><div class="field"><label for="imp-file">Fichier de sauvegarde</label><input type="file" id="imp-file" accept="application/json,.json" data-act="importfile"></div><div class="field" style="margin-top:12px"><label for="imp-text">Ou colle le texte</label><textarea id="imp-text" data-bind="impText" placeholder="Colle ici une sauvegarde">' + esc(S.impText) + '</textarea></div><button class="btn" type="button" data-act="import" style="margin-top:10px">Restaurer</button></div>') +
       ln('suppr', 'Supprimer mon compte', '<div data-ilot="flairplus-ligne" data-mode="suppression"></div>' + dangerSection(), 'pf-ligne-danger') +
       '</div></div></section>';
     h += '<div class="pf-pied">' + ATTR + '</div></div>';
@@ -724,7 +724,7 @@
       function (e) { S.pwBusy = false; S.pwErr = e && e.code === 'identique' ? 'Choisis un mot de passe différent de l’actuel.' : authErr(e); render(); });
   }
   function avisSection() {
-    var h = '<section class="sec" id="avis" aria-labelledby="avis-h"><div class="sec-h"><h2 id="avis-h">Donner mon avis</h2><p>Un retour sur Flair, bon ou mauvais : Aubin le lira.</p></div><div class="panel">';
+    var h = '<section class="sec" id="avis" aria-labelledby="avis-h"><div class="sec-h"><h2 id="avis-h">Donner mon avis</h2><p>Un retour sur l’appli, bon ou mauvais : Aubin le lira.</p></div><div class="panel">';
     if (S.fDone) return h + '<p style="margin:0" role="status"><b>Merci, Aubin le lira.</b></p><button class="btn" type="button" data-act="avisagain" style="margin-top:12px">Écrire un autre avis</button></div></section>';
     h += '<form class="form" data-form="avis" novalidate><div><p class="lbl" style="margin-top:0" id="f-l">Ta note de 1 à 5</p><div class="chips" role="group" aria-labelledby="f-l">' +
       [1, 2, 3, 4, 5].map(function (n) { return '<button class="chip" type="button" data-act="fnote" data-v="' + n + '" aria-pressed="' + (S.fNote === n) + '" aria-label="' + n + ' sur 5" style="min-width:48px;justify-content:center">' + n + '</button>'; }).join('') + '</div></div>' +
@@ -1015,7 +1015,7 @@
   function doLogout() {
     if (!D) return;
     // Les clés locales de la nouvelle appli (flair2_*) partent avec la session : rien ne reste pour le compte suivant.
-    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('flair2_') === 0 && k !== 'flair2_visites' && k.indexOf('flair2_visite:') !== 0) localStorage.removeItem(k); }); } catch (e) { }
+    try { Object.keys(localStorage).forEach(function (k) { if ((k.indexOf('flair2_') === 0 && k !== 'flair2_visites' && k.indexOf('flair2_visite:') !== 0) || k === 'flair2-questionnaire-vus') localStorage.removeItem(k); }); } catch (e) { }
     if (F.ilots && F.ilots.reinitialiser) F.ilots.reinitialiser();
     Promise.resolve().then(function () { return D.deconnecter(); }).catch(function () { }).then(function () {
       S.model = null; S.ev = null; S.sig = null; S.pm = null; S.err = {}; S.extra = {}; S.found = null; S.local = []; S.searched = ''; S.redo = false; S.aStep = 1; S.aErr = null; S.aWrong = false; S.aForgot = false; S.aPass = ''; S.aPass2 = ''; S.isAdmin = false; S.adminFor = null; S.adm = null; S.admPw = null; S.admConfirm = null; S.fDone = false; S.fNote = 0; S.fReco = null; S.visiteFor = null; S.fText = ''; S.delText = ''; resetQ(); closeSheet(); location.hash = '#pour-toi'; onChange();
@@ -1057,7 +1057,7 @@
     var pt = partner(); if (!pt || !S.pm) return '';
     var pp = lookup(indexOf(partnerTitles()), t), q = E.predict(S.pm, pp || t), h = '';
     h += '<p>Pour ' + esc(pt.prenom) + ' : note prévue ' + fr1(q.m) + ' sur 10.</p>';
-    if (pp && E.isRated(pp)) { var g = E.target(pp); if (g) h += '<p class="good"><b>' + esc(pt.prenom) + ' l’a noté : ' + esc(E.classLabel(g.y)) + '</b></p>'; }
+    if (pp && E.isRated(pp)) { var g = E.target(pp); if (g) h += '<p class="good"><b>' + esc(pt.prenom) + ' l’a noté : ' + esc(classe(g.y)) + '</b></p>'; }
     return h;
   }
 
@@ -1070,7 +1070,7 @@
     if (t.genres && t.genres.length) h += '<div class="chips" style="gap:6px;margin-bottom:8px">' + t.genres.map(function (g) { return '<span class="pill">' + esc(g) + '</span>'; }).join('') + '</div>';
     var raison = E.explain(p, t) || ''; if (raison.length > 70) raison = raison.slice(0, 69).replace(/\s+\S*$/, '') + '…';
     if (rated) {
-      h += '<div class="verdict">' + ring(fr1(own), own / 10, 'lg own', 'Ta note ' + fr1(own) + ' sur 10') + '<div><div class="vt">' + (t.statut === 'abandon' ? 'Abandonné' : 'Ta note : ' + esc(E.classLabel(own))) + '</div><div class="vs">' + (t.prev ? 'Flair prévoyait ' + fr1(t.prev.m) + ' avant que tu voies le titre.' : 'Prévision actuelle de Flair : ' + fr1(p.m) + '.') + '</div></div></div>';
+      h += '<div class="verdict">' + ring(fr1(own), own / 10, 'lg own', 'Ta note ' + fr1(own) + ' sur 10') + '<div><div class="vt">' + (t.statut === 'abandon' ? 'Abandonné' : 'Ta note : ' + esc(classe(own))) + '</div><div class="vs">' + (t.prev ? 'On avait prévu ' + fr1(t.prev.m) + ' avant que tu voies le titre.' : 'Note prévue aujourd’hui : ' + fr1(p.m) + '.') + '</div></div></div>';
     } else if (t.statut !== 'deja_vu') {
       h += '<div class="verdict2"><p class="vphrase">Tu lui mettrais <b>' + fr1(p.m) + '</b> sur 10' + (p.sure && inAbos(t) ? sureBtn(t, 'fiche') : '') + '</p>' + (raison ? '<p class="muted vraison">' + esc(raison) + '</p>' : '') + '</div>';
     }
@@ -1080,8 +1080,8 @@
       (lien ? '<div style="margin-top:6px"><a class="btn btn-s" href="' + esc(lien) + '" target="_blank" rel="noopener">Où regarder</a></div><p class="muted small" style="margin-top:6px">Disponibilités : JustWatch</p>' : '') + '</div>';
     if (!demoOn()) {
       var envie = t.statut === 'a_voir', dv = t.statut === 'deja_vu';
-      h += '<div class="fbar"><button class="btn btn-p" type="button" data-act="status" data-id="' + id + '" data-v="a_voir" aria-pressed="' + envie + '">' + (envie ? 'Dans ta liste' : 'Envie de le voir') + '</button><button class="btn' + (dv ? ' on' : '') + '" type="button" data-act="dejavu" data-id="' + id + '" aria-pressed="' + dv + '">' + (dv ? '✓ ' : EYE_I) + 'Déjà vu</button></div>' + titreSocialSlot(t);
-      if (dv && S.dvRow === t.id) h += '<div class="dvrow"><span>Et tu l’as…</span><div class="acts4" role="group" aria-label="Ta note">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="fbar"><button class="btn btn-p" type="button" data-act="status" data-id="' + id + '" data-v="a_voir" aria-pressed="' + envie + '">' + (envie ? '✓ À voir' : 'À voir') + '</button><button class="btn' + (dv ? ' on' : '') + '" type="button" data-act="dejavu" data-id="' + id + '" aria-pressed="' + dv + '">' + (dv ? '✓ ' : EYE_I) + 'Déjà vu</button></div>' + titreSocialSlot(t);
+      if (dv && S.dvRow === t.id) h += '<div class="dvrow"><span>Et tu l’as…</span><div class="acts4" role="group" aria-label="Ta note">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Pas aimé']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div></div>';
     }
     if (t.resume) h += '<p>' + esc(t.resume) + '</p>';
     if (t.pitch) h += '<p class="muted"><b style="color:var(--tx)">Pourquoi pour toi : </b>' + esc(t.pitch) + '</p>';
@@ -1092,16 +1092,16 @@
     }
     if (p.near && p.near.length) h += '<div class="blk"><h3>Proche de</h3><ul class="near">' + p.near.map(function (n) { return '<li><span>' + esc(n.titre) + '</span><span class="muted">tu as mis ' + fr1(n.y) + '</span></li>'; }).join('') + '</ul></div>';
     if (p.flags && p.flags.length) h += '<div class="blk"><h3>Risques</h3>' + p.flags.map(function (f) { return '<span class="flag">' + esc(f.txt) + '</span>'; }).join('') + '</div>';
-    if (t.vote > 0) h += '<p class="muted small">Note publique TMDB ' + fr1(t.vote) + (t.votes ? ' (' + String(Math.round(t.votes)).replace(/\B(?=(\d{3})+$)/g, '\u202f') + ' votes)' : '') + ', affichée pour info : Flair ne s’en sert pas pour classer.</p>';
-    if (t.kw && t.kw.length) h += '<div class="blk"><h3>Mots-clés TMDB</h3><div class="chips" style="gap:6px">' + t.kw.slice(0, 8).map(function (k) { return '<span class="pill">' + esc(k) + '</span>'; }).join('') + '</div></div>';
+    if (t.vote > 0) h += '<p class="muted small">Note publique ' + fr1(t.vote) + (t.votes ? ' (' + String(Math.round(t.votes)).replace(/\B(?=(\d{3})+$)/g, '\u202f') + ' votes)' : '') + ', affichée pour info : on ne s’en sert pas pour classer.</p>';
+    if (t.kw && t.kw.length) h += '<div class="blk"><h3>Mots-clés</h3><div class="chips" style="gap:6px">' + t.kw.slice(0, 8).map(function (k) { return '<span class="pill">' + esc(k) + '</span>'; }).join('') + '</div></div>';
     /* actions */
     if (demoOn()) return h + demoActs(t) + '</div></div>';
     var vu = t.statut === 'vu';
-    h += '<div class="blk"><h3>Ma note</h3><div class="acts4" role="group" aria-label="Classe">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Rejeté']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '" aria-pressed="' + (vu && t.etoiles === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+    h += '<div class="blk"><h3>Ma note</h3><div class="acts4" role="group" aria-label="Classe">' + [[4, 'Adoré'], [3, 'Bien'], [2, 'Bof'], [1, 'Pas aimé']].map(function (c) { return '<button class="cls c' + c[0] + '" type="button" data-act="rate" data-id="' + id + '" data-v="' + c[0] + '" aria-pressed="' + (vu && t.etoiles === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<div class="lbl">Note fine sur 10</div><div class="notes" role="group" aria-label="Note fine">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button class="cls" type="button" data-act="note" data-id="' + id + '" data-v="' + n + '" aria-pressed="' + (vu && t.note === n) + '">' + n + '</button>'; }).join('') + '</div>' +
       '<div class="acts3">' + [['refuse', 'Pas pour moi'], ['abandon', 'Abandonné']].map(function (s) { return '<button class="chip" type="button" data-act="status" data-id="' + id + '" data-v="' + s[0] + '" aria-pressed="' + (t.statut === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
     if (t.statut === 'vu' || t.statut === 'abandon' || t.statut === 'refuse') {
-      h += '<div class="lbl">Qu’est-ce qui a joué ? (corrige l’ADN du titre)</div><div class="chips" role="group" aria-label="Raisons">' + E.REASONS.map(function (r) { return '<button class="chip" type="button" data-act="reason" data-id="' + id + '" data-v="' + esc(r) + '" aria-pressed="' + ((t.raisons || []).indexOf(r) >= 0) + '">' + esc(r) + '</button>'; }).join('') + '</div>';
+      h += '<div class="lbl">Qu’est-ce qui a joué ? (on corrige ce qu’on sait du titre)</div><div class="chips" role="group" aria-label="Raisons">' + E.REASONS.map(function (r) { return '<button class="chip" type="button" data-act="reason" data-id="' + id + '" data-v="' + esc(r) + '" aria-pressed="' + ((t.raisons || []).indexOf(r) >= 0) + '">' + esc(r) + '</button>'; }).join('') + '</div>';
     }
     if (t.statut !== 'candidat') h += '<div style="margin-top:12px"><button class="btn btn-s" type="button" data-act="status" data-id="' + id + '" data-v="candidat">Remettre dans les propositions</button></div>';
     h += '</div></div></div>';
@@ -1223,7 +1223,7 @@
     timer = setTimeout(function () {
       try { refreshModel(); } catch (e) { if (window.console) console.error(e); }
       render();
-      if (S.ratedPending) { S.ratedPending = false; toast('Modèle mis à jour'); }
+      if (S.ratedPending) { S.ratedPending = false; toast('Recommandations mises à jour'); }
     }, 300);
   }
 
@@ -1265,7 +1265,7 @@
     var msg = inSheet ? 'Déjà vu. Il ne reviendra plus.' : court;
     var acts = [['Annuler', function (d, off) { off(); p.then(function (avant) { annulerTitre(find(id) || t, avant); }); }]];
     if (!inSheet) acts.push(['Le noter ?', function (d, off) {
-      off(); var r = toastAct('Et tu l’as…', [4, 3, 2, 1].map(function (n) { return [{ 4: 'Adoré', 3: 'Bien', 2: 'Bof', 1: 'Rejeté' }[n], function (d2, off2) { off2(); rate(find(id) || t, { statut: 'vu', etoiles: n, note: null }, o); }]; }), 5000);
+      off(); var r = toastAct('Et tu l’as…', [4, 3, 2, 1].map(function (n) { return [{ 4: 'Adoré', 3: 'Bien', 2: 'Bof', 1: 'Pas aimé' }[n], function (d2, off2) { off2(); rate(find(id) || t, { statut: 'vu', etoiles: n, note: null }, o); }]; }), 5000);
     }]);
     toastAct(msg, acts, 5000);
     if (inSheet) { S.dvRow = id; setTimeout(function () { if (S.dvRow === id) { S.dvRow = null; renderSheet(); } }, 10000); }
@@ -1287,8 +1287,10 @@
       case 'dejavu':
         if (!t) break;
         if (t.statut === 'deja_vu') { persist(t, { statut: 'candidat', aNoter: false }); S.dvRow = null; toast('Retiré de tes Déjà vus.'); }
+        else if (F.actions && F.actions.vuNoter) F.actions.vuNoter(id, origine(el));
         else dejaVu(t, origine(el), $sheet.contains(el));
         break;
+      case 'vunoter': if (t && F.actions && F.actions.vuNoter) F.actions.vuNoter(id, 'ma_liste'); break;
       case 'retirer': if (t) { persist(t, { statut: 'candidat', aNoter: false }); toast('Retiré de tes Déjà vus.'); } break;
       case 'sure': if (window.Flair && Flair.ilots && Flair.ilots.ouvrirValeurSure) Flair.ilots.ouvrirValeurSure(id, el.getAttribute('data-ecran') || 'pour_toi'); break;
       case 'invite': doInvite(); break;
@@ -1421,7 +1423,7 @@
     if (!D) return;
     if (!text || !text.trim()) { toast('Rien à importer.', true); return; }
     Promise.resolve().then(function () { return D.importJSON(text); }).then(function (r) { S.impText = ''; toast((r.ajoutes || 0) + ' ajouté' + ((r.ajoutes || 0) > 1 ? 's' : '') + ', ' + (r.maj || 0) + ' mis à jour'); render(); })
-      .catch(function () { toast('Import impossible : le texte n’est pas un export Flair valide.', true); });
+      .catch(function () { toast('Import impossible : le texte n’est pas une sauvegarde valide.', true); });
   }
 
   /* ---------- événements ---------- */
@@ -1474,7 +1476,7 @@
   setInterval(updateTick, 1000);
 
   /* ---------- contrat avec les îlots : window.Flair.actions (docs/lot1-plan.md, section 7) ---------- */
-  function posterOf(t) { return { id: t.id, titre: t.titre, annee: t.annee, type: t.type, poster: safeUrl(t.poster) || null }; }
+  function posterOf(t) { return { id: t.id, titre: t.titre, annee: t.annee, type: t.type, poster: safeUrl(t.poster) || null, plateformes: (t.plateformes || []).slice(0, 3), dejaVu: t.statut === 'deja_vu' }; }
   F.actions = {
     /* Les n prochains titres à noter : ni Déjà vu, ni vus, ni refusés, ni passés (seuls les candidats), selon l'époque choisie. */
     fileNoter: function (n) {
@@ -1482,8 +1484,10 @@
       if (!E || !S.model) return Promise.resolve([]);
       function calc() {
         var all = titles(), ep = settings().epoque, seen = {}, list = [];
+        // En tête : les « Déjà vu » sans note (le plus récent d'abord), puis la file à noter, puis la file du moteur.
+        var vus = all.filter(function (t) { return t.statut === 'deja_vu' && !t.etoiles && !(typeof t.note === 'number' && t.note >= 1); }).sort(function (a, b) { return (b.maj || b.ajoute || 0) - (a.maj || a.ajoute || 0); });
         var first = all.filter(function (t) { return t.statut === 'candidat' && t.aNoter && E.epoqueOk(t, ep); });
-        first.concat(E.queue(S.model, all, Math.max(n, 12), ep)).forEach(function (t) { if (!seen[t.id] && list.length < n && t.statut === 'candidat') { seen[t.id] = 1; list.push(t); } });
+        vus.concat(first, E.queue(S.model, all, Math.max(n, 12), ep)).forEach(function (t) { if (!seen[t.id] && list.length < n && (t.statut === 'candidat' || t.statut === 'deja_vu')) { seen[t.id] = 1; list.push(t); } });
         return list;
       }
       var list = calc();
@@ -1499,6 +1503,11 @@
       var avant = avantDe(t);
       return Promise.resolve(rate(t, { statut: 'vu', etoiles: +etoiles, note: null }, orig || 'noter')).then(function () { return avant; });
     },
+    /* Prévision figée du titre (note prévue sur 10), ou null : lue après la note, pour « On avait prévu 8,4 ». */
+    titre: function (id) { var t = find(id); return t ? posterOf(t) : null; },
+    /* « Déjà vu » : la feuille de note de l'îlot (src/ilots/vu/) ; promesse 'note', 'vu' ou 'annule'. */
+    vuNoter: function (id, orig) { return F.ilots && F.ilots.vuNoter ? F.ilots.vuNoter(id, orig) : Promise.resolve('annule'); },
+    prevision: function (id) { var t = find(id); return t && t.prev && typeof t.prev.m === 'number' ? t.prev.m : null; },
     marquer: function (id, statut, orig) {
       var t = find(id); if (!t || ['deja_vu', 'passe', 'a_voir'].indexOf(statut) < 0) return Promise.resolve(undefined);
       return marquerTitre(t, statut, orig || 'noter');
@@ -1562,6 +1571,8 @@
       titles().forEach(function (t) { if (t.prev && t.prev.sure && E.isRated(t)) { var g = E.target(t); if (g) { n++; if (g.y >= E.LIKE) ok++; } } });
       return { v: n ? ok / n : null, n: n };
     },
+    /* E-mail : « Garde tes résultats » en feuille (src/ilots/accueil/FeuilleGarde.tsx) ; promesse vraie quand le compte a son e-mail. */
+    garder: function (raison) { return F.ilots && F.ilots.garder ? F.ilots.garder(raison) : Promise.resolve(false); },
     ouvrir: function (id) { ouvrirFiche(id, ORIG[S.route] || 'pour_toi'); },
     rendre: function () { render(); }
   };

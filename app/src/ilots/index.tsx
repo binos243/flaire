@@ -11,6 +11,7 @@ import {
 } from './abonnement';
 import { Accueil } from './accueil/Accueil';
 import { voulu as accueilVoulu, initialiser as initialiserAccueil } from './accueil/entree';
+import { FeuilleGarde, garder } from './accueil/FeuilleGarde';
 import { GardeProfil } from './accueil/Garde';
 import { repartir as repartirAccueil } from './accueil/store';
 import { BandeAnnonce } from './BandeAnnonce';
@@ -32,6 +33,8 @@ import { FeuillesSociales } from './social/Feuilles';
 import { TitreSocial } from './social/TitreSocial';
 import { bulleValeurSure, donnees, utilisateurAuth, visite } from './store';
 import { VisiteGuidee, visiteApresNote, visiteRelancer } from './VisiteGuidee';
+import { vuNoter } from './vu/etat';
+import { FeuilleVu } from './vu/FeuilleVu';
 
 type Props = Record<string, string>;
 const EN_PLACE: Record<string, ComponentType<Props>> = {
@@ -60,6 +63,8 @@ function Fixes() {
       <BandeauInstall />
       <VisiteGuidee />
       <FeuillesSociales />
+      <FeuilleGarde />
+      <FeuilleVu />
     </>
   );
 }
@@ -90,6 +95,10 @@ export function monterIlots(): void {
     relancerVisite: visiteRelancer,
     /** Vrai si l'e-mail du compte n'est pas confirmé (message de liaison de partenaire). */
     moiNonVerifie,
+    /** « Déjà vu » : ouvre la feuille de note ; promesse 'note', 'vu' ou 'annule' (via `Flair.actions.vuNoter`). */
+    vuNoter,
+    /** « Garde tes résultats » en feuille (via `Flair.actions.garder`). */
+    garder,
     relireVerification,
     /** Règle de l'accueil sans compte (accountGate) : vrai si l'îlot « accueil » doit remplacer l'écran. */
     accueilVoulu,

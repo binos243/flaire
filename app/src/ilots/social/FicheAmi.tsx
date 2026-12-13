@@ -6,7 +6,7 @@ import { afficherToast } from '../pourtoi/toast';
 import { Av } from './commun';
 import { Envoyer } from './Envoyer';
 import { toucherSocial } from './etat';
-import { attire, comparerAdn, note1, pourcentage } from './logique';
+import { attire, comparerAdn, note1, pourcentage, sur10 } from './logique';
 import { mesTitres, monPortrait, notePrevue, type Portrait } from './partage';
 import { type AmiLigne, amiFiche, type FicheAmiDonnees, retirerAmi } from './serveur';
 
@@ -71,7 +71,7 @@ export function FicheAmi({
         </div>
         {pct !== null ? (
           <>
-            <p class="so-grand">{pct} % de goûts communs</p>
+            <p class="so-grand">{sur10(f.accord_pct)} goûts sur 10 en commun</p>
             <p class="pt-petit">
               Calculé sur {f.communs} titres que vous avez tous les deux notés.
             </p>
@@ -92,7 +92,7 @@ export function FicheAmi({
         )}
       </section>
       <section class="so-carte">
-        <h3>Votre ADN commun</h3>
+        <h3>Ce que vous aimez tous les deux</h3>
         {cmp.communs.length ? (
           <p>Vous aimez tous les deux {attire(cmp.communs)}.</p>
         ) : (
@@ -158,7 +158,7 @@ export function FicheAmi({
           nom="Retirer cet ami"
           onFermer={() => setConfirme(false)}
         >
-          <p>Vous ne verrez plus vos ADN ni vos titres adorés.</p>
+          <p>Vous ne verrez plus ce que l’autre aime ni ses titres adorés.</p>
           <button type="button" class="pt-btn pt-p" onClick={retirer}>
             Retirer
           </button>

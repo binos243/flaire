@@ -433,6 +433,72 @@ export function vuJuste(titres: TitreOuLigne[]): VuJuste {
   return { v: r.length ? aimes / r.length : null, n: r.length, aimes, dernieres };
 }
 
+/* ---------- « On a vu juste » : les prévisions vérifiées par les notes (docs/ux-textes-parcours.md, section 7) ---------- */
+
+/* Écart maximal (en points sur 10) entre la prévision figée et la note convertie pour dire « vu juste ». */
+export const ECART_VU_JUSTE = 1.5;
+/* Sources et origines qui ne comptent pas : coups de cœur de l'accueil, titres importés, démo. */
+const SOURCES_EXCLUES = ['seed', 'questionnaire', 'demo', 'import', 'accueil'];
+const ORIGINES_EXCLUES = ['accueil', 'questionnaire', 'import'];
+
+export interface Verifiee {
+  id: string;
+  titre: string;
+  /* note prévue figée avant la note */
+  prevu: number;
+  /* sa note sur 10, ou étoiles converties */
+  reel: number;
+  etoiles: number | null;
+  juste: boolean;
+  quand: number | null;
+}
+export interface Verification {
+  /* titres vus juste / prévisions vérifiées, de 0 à 1 ; null sans prévision vérifiée */
+  v: number | null;
+  n: number;
+  justes: number;
+  /* les 5 prévisions vérifiées les plus récentes */
+  dernieres: Verifiee[];
+}
+
+/* Vrai si la prévision (sur 10) est à 1,5 point ou moins de la note reçue (sur 10). */
+export function estVuJuste(prevu: number, reel: number): boolean {
+  return Math.abs(prevu - reel) <= ECART_VU_JUSTE + 1e-9;
+}
+
+/* Un titre noté avec prévision figée avant la note, hors accueil et import : une ligne, sinon null. */
+export function verifiee(x: TitreOuLigne, majLigne?: number | null): Verifiee | null {
+  const l = aPlat(x);
+  const c = classer(l.doc, majLigne ?? l.maj);
+  if (!c.note || c.y === null) return null;
+  const prev = l.doc.prev as { m?: unknown } | null | undefined;
+  if (!prev || typeof prev !== 'object' || Array.isArray(prev)) return null;
+  const p = texte(prev.m);
+  if (p === null || !SIGNE.test(p)) return null;
+  if (SOURCES_EXCLUES.indexOf(texte(l.doc.source) ?? '') >= 0) return null;
+  if (ORIGINES_EXCLUES.indexOf(texte(l.doc.origine) ?? '') >= 0) return null;
+  const e = texte(l.doc.etoiles);
+  return {
+    id: l.id,
+    titre: String(l.doc.titre ?? ''),
+    prevu: +p,
+    reel: c.y,
+    etoiles: e !== null && /^[1-4]$/.test(e) ? +e : null,
+    juste: estVuJuste(+p, c.y),
+    quand: c.quand,
+  };
+}
+
+export function verification(titres: TitreOuLigne[]): Verification {
+  const r = titres.map((t) => verifiee(t)).filter((x): x is Verifiee => x !== null);
+  const justes = r.filter((x) => x.juste).length;
+  const dernieres = r
+    .slice()
+    .sort((a, b) => (b.quand ?? -Infinity) - (a.quand ?? -Infinity))
+    .slice(0, 5);
+  return { v: r.length ? justes / r.length : null, n: r.length, justes, dernieres };
+}
+
 export function deception(titres: TitreOuLigne[]): Deception {
   const r = recommandes(titres);
   const decus = r.filter((x) => x.c.decu).length;

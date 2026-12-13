@@ -66,7 +66,7 @@ export function EnvieDuMoment({
     <section class="pt-row" aria-label="Envie du moment" data-rangee="envie">
       <div class="pt-hd">
         <h2>Envie du moment</h2>
-        <p class="pt-petit">Choisis une ambiance, Flair cherche.</p>
+        <p class="pt-petit">Choisis une ambiance, on cherche pour toi.</p>
       </div>
       <form class="pt-envie" onSubmit={chercher}>
         {/* biome-ignore lint/a11y/useSemanticElements: groupe de pastilles-boutons */}
@@ -87,7 +87,7 @@ export function EnvieDuMoment({
           Trouver de nouveaux titres
         </button>
         <p class="pt-petit" role="status">
-          {occupe ? 'Je cherche de nouveaux titres pour toi sur TMDB…' : message}
+          {occupe ? 'On cherche de nouveaux titres pour toi…' : message}
         </p>
       </form>
       {cartes.length ? (

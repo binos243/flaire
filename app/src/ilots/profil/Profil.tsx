@@ -10,7 +10,7 @@ import {
   avatar as calculerAvatar,
   deception as calculerDeception,
   phrase as calculerPhrase,
-  vuJuste as calculerVuJuste,
+  verification as calculerVuJuste,
   detailTrait,
   foisSur10,
 } from '../../engine/profil';
@@ -303,7 +303,7 @@ export function Profil(_props: Record<string, string> = {}) {
         <p class="pf-petit">Ce qui fait monter ou baisser ta note.</p>
         {etatP === 'debutant' || forts.length === 0 ? (
           <p class="pf-vide" data-pf="adn-vide">
-            Note 10 titres pour voir ton ADN.
+            Note 10 titres pour voir ce qui fait monter ou baisser ta note.
           </p>
         ) : (
           <>
@@ -348,7 +348,7 @@ export function Profil(_props: Record<string, string> = {}) {
               })}
             </ul>
             <p class="pf-petit pf-legende">À gauche, il baisse ta note. À droite, il la monte.</p>
-            {ui.adn && <p class="pf-petit">Barre pâle : Flair n'est pas encore sûr.</p>}
+            {ui.adn && <p class="pf-petit">Barre pâle : on n’est pas encore sûr.</p>}
             {forts.length < 3 && (
               <>
                 <p class="pf-petit">On ne montre que les traits sûrs.</p>
@@ -377,13 +377,12 @@ export function Profil(_props: Record<string, string> = {}) {
       <section class="pf-carte" id="justesse" aria-labelledby="pf-j-t">
         {justeX === null ? (
           <>
-            <h2 id="pf-j-t">{vj.n === 0 ? 'Flair a vu juste ?' : texteAvantJustesse(vj.n)}</h2>
-            {vj.n === 0 && <p class="pf-petit">{texteAvantJustesse(0)}</p>}
+            <h2 id="pf-j-t">{texteAvantJustesse(vj.n)}</h2>
           </>
         ) : (
           <>
             <div class="pf-j-tete">
-              <h2 id="pf-j-t">Flair a vu juste {justeX} fois sur 10 pour toi</h2>
+              <h2 id="pf-j-t">On a vu juste {justeX} fois sur 10 pour toi</h2>
               <button
                 type="button"
                 class="pf-aide"
@@ -400,13 +399,14 @@ export function Profil(_props: Record<string, string> = {}) {
                 </svg>
               </button>
             </div>
-            <p class="pf-petit">Sur tes {vj.n} titres vérifiés.</p>
+            <p class="pf-petit">Sur tes {vj.n} prévisions vérifiées.</p>
             {ui.definition && (
               <p class="pf-petit">
-                On compte les titres que Flair te conseillait, que tu as notés, et que tu as aimés.
+                On compte les titres que tu as notés quand notre note prévue était à moins de 1,5
+                point de la tienne.
               </p>
             )}
-            <p class="pf-petit">Plus tu notes, plus Flair vise juste.</p>
+            <p class="pf-petit">Plus tu notes, plus on vise juste.</p>
             <button
               type="button"
               class="pf-btn pf-btn-s"
@@ -417,21 +417,25 @@ export function Profil(_props: Record<string, string> = {}) {
                 maj({ predictions: !ui.predictions });
               }}
             >
-              {ui.predictions ? 'Replier' : 'Voir mes 5 dernières prédictions'}
+              {ui.predictions ? 'Replier' : 'Voir mes 5 dernières prévisions'}
             </button>
             {ui.predictions && (
               <div class="pf-preds" data-pf="preds">
                 <ul>
                   {vj.dernieres.map((p) => (
                     <li key={p.id}>
-                      <span class="pf-marque" role="img" aria-label={p.aime ? 'Vu juste' : 'Raté'}>
-                        {p.aime ? '✓' : '✗'}
+                      <span
+                        class="pf-marque"
+                        role="img"
+                        aria-label={p.juste ? 'Vu juste' : 'On corrige'}
+                      >
+                        {p.juste ? '✓' : '✗'}
                       </span>
                       <span>
                         <span class="pf-pt">{p.titre}</span>
                         <span class="pf-petit pf-pl">
-                          {p.prevu !== null ? `Prévu ${fr1(p.prevu)} · ` : ''}Toi :{' '}
-                          {motReel(p.etoiles, p.reel)}
+                          Prévu {fr1(p.prevu)} · {motReel(p.etoiles, p.reel)} ·{' '}
+                          {p.juste ? 'vu juste' : 'on corrige'}
                         </span>
                       </span>
                     </li>

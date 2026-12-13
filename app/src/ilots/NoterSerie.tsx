@@ -6,27 +6,40 @@ import { EmplacementPub } from './EmplacementPub';
 import { useAbonnement } from './flairplus/commun';
 import { lireMoi } from './flairplus/logique';
 import { OffreEssai, offreAFaire } from './flairplus/OffreEssai';
-import { assurerCompte, compterSerieFaite, etat, maj, seriesFaites } from './noter/etat';
+import { LogoPlateforme } from './LogoPlateforme';
+import {
+  assurerCompte,
+  compterSerieFaite,
+  demanderEmail,
+  estAnonyme,
+  etat,
+  maj,
+  seriesFaites,
+} from './noter/etat';
 import {
   annuler,
   comparer,
   compteurs,
-  courant,
   demarrer,
   type Genre,
   libelleBouton,
   ligneFiabilite,
+  ligneReponse,
   ligneTrait,
   MOTS,
   memoriserAvant,
+  nbOuverts,
   type Reponse,
-  repondre,
+  repondreA,
+  reponseDe,
   type Serie,
   TAILLE_SERIE,
   terminee,
   texteReponse,
   titreRecompense,
+  titreVerrou,
 } from './noter/logique';
+import { donnees } from './store';
 import './noter.css';
 
 const ORIGINE = 'noter';
@@ -95,81 +108,148 @@ function Affiche({ t, grand }: { t: Titre; grand?: boolean }) {
   );
 }
 
+/** Vrai tant que le compte est anonyme ; se met à jour sans recharger dès que l'e-mail est confirmé. */
+function useAnonyme(): boolean {
+  const [a, setA] = useState(estAnonyme());
+  useEffect(() => {
+    const relire = () => setA(estAnonyme());
+    relire();
+    const fin = donnees.ecouter(relire);
+    const minuteur = window.setInterval(relire, 1000);
+    window.addEventListener('flair:accueil-fini', relire);
+    return () => {
+      fin();
+      window.clearInterval(minuteur);
+      window.removeEventListener('flair:accueil-fini', relire);
+    };
+  }, []);
+  return a;
+}
+
+/** Arrivée : les 10 titres à noter se chargent et la liste s'affiche, sans bouton intermédiaire. */
 function Accueil() {
-  const [resume, setResume] = useState<Resume | null>(null);
-  const [file, setFile] = useState<Titre[] | null>(null);
+  const [vide, setVide] = useState(false);
   useEffect(() => {
     let vivant = true;
-    lireResume().then((r) => vivant && setResume(r));
-    chercherFile().then((f) => vivant && setFile(f));
+    chercherFile().then((f) => {
+      if (!vivant) return;
+      if (f.length > 0) void lancer(f);
+      else setVide(true);
+    });
     return () => {
       vivant = false;
     };
   }, []);
-  const notes = resume?.notes ?? 0;
-  const fiab = resume?.fiabilite;
-  const sur10 = typeof fiab === 'number' ? Math.round(fiab * 10) : null;
   return (
     <section class="nt-accueil" aria-labelledby="nt-titre">
-      <h1 id="nt-titre" class="nt-h1">
-        Noter
-      </h1>
-      {resume && notes === 0 ? (
-        <>
-          <p class="nt-compteur-zero">Pas encore de note</p>
-          <p class="nt-aide">Dis ce que tu penses de 10 titres. Flair prédira mieux tes notes.</p>
-        </>
-      ) : (
-        <p class="nt-compteur" aria-live="polite">
-          <b>{resume ? notes : ''}</b>
-          <span>{notes === 1 ? ' note' : ' notes'}</span>
-        </p>
-      )}
-      {resume && notes > 0 && (
-        <div class="nt-fiab">
-          <p>
-            {sur10 === null ? (
-              'Ton profil se précise. Continue de noter.'
-            ) : (
-              <>
-                Ton profil est fiable <b>{sur10} fois sur 10</b>.
-              </>
-            )}
-          </p>
-          {sur10 !== null && <p class="nt-petit">Plus tu notes, plus Flair vise juste.</p>}
-          {sur10 !== null && (
-            <div class="nt-jauge" role="img" aria-label={`Fiabilité du profil : ${sur10} sur 10`}>
-              <i style={{ width: `${sur10 * 10}%` }} />
-            </div>
-          )}
-        </div>
-      )}
-      {file === null && (
+      <EnTete notes={null} />
+      {!vide && (
         <p class="nt-aide" aria-live="polite">
           Je prépare tes titres…
         </p>
       )}
-      {file !== null && file.length === 0 && (
-        <p class="nt-vide">Tu as tout noté pour l'instant. Reviens bientôt.</p>
-      )}
-      {file !== null && file.length > 0 && (
-        <div class="nt-fixe">
-          <button type="button" class="nt-btn nt-btn-p" onClick={() => lancer(file)}>
-            {libelleBouton(file.length)}
-          </button>
-        </div>
-      )}
+      {vide && <p class="nt-vide">Tu as tout noté pour l'instant. Reviens bientôt.</p>}
     </section>
+  );
+}
+
+function EnTete({ notes }: { notes: number | null }) {
+  return (
+    <>
+      <h1 id="nt-titre" class="nt-h1">
+        Noter
+      </h1>
+      <p class="nt-aide">
+        Note les films et séries que tu as vus. Chaque note rend tes recommandations plus justes.
+      </p>
+      {notes !== null && (
+        <p class="nt-compteur" aria-live="polite">
+          <b>{notes}</b>
+          <span>{notes <= 1 ? ' titre noté' : ' titres notés'}</span>
+        </p>
+      )}
+    </>
+  );
+}
+
+function Ligne({
+  t,
+  reponse,
+  onRepondre,
+}: {
+  t: Titre;
+  reponse: Reponse | null;
+  onRepondre: (id: string, genre: Genre, etoiles?: Etoiles) => void;
+}) {
+  const sousTitre = [t.type === 'serie' ? 'Série' : t.type === 'film' ? 'Film' : null, t.annee]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <li class={`nt-ligne${reponse ? ' nt-ligne-faite' : ''}`} data-id={t.id}>
+      <Affiche t={t} />
+      <div class="nt-l-corps">
+        <h2 class="nt-l-titre">{t.titre}</h2>
+        <p class="nt-petit nt-l-sous">
+          {sousTitre}
+          {(t.plateformes ?? []).slice(0, 2).map((p) => (
+            <LogoPlateforme key={p} nom={p} taille={18} />
+          ))}
+        </p>
+        {reponse ? (
+          <p class="nt-l-reponse" role="status">
+            {ligneReponse(reponse)}
+          </p>
+        ) : (
+          <>
+            {t.dejaVu && <p class="nt-l-vu">Tu l'as vu : quelle note ?</p>}
+            <div class="nt-notes">
+              {MOTS.map((m) => (
+                <button
+                  type="button"
+                  key={m.etoiles}
+                  class="nt-note"
+                  data-etoiles={m.etoiles}
+                  onClick={() => onRepondre(t.id, 'note', m.etoiles)}
+                >
+                  {m.mot}
+                </button>
+              ))}
+            </div>
+            <div class="nt-autres">
+              <button type="button" data-genre="pas_vu" onClick={() => onRepondre(t.id, 'pas_vu')}>
+                Pas vu
+              </button>
+              <button type="button" data-genre="envie" onClick={() => onRepondre(t.id, 'envie')}>
+                À voir
+              </button>
+              <button
+                type="button"
+                data-genre="deja_vu"
+                onClick={() => onRepondre(t.id, 'deja_vu')}
+              >
+                Vu, je ne sais plus
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </li>
   );
 }
 
 function EcranSerie({ s, restaure }: { s: Serie; restaure: boolean }) {
   const hors = useHorsLigne();
+  const anonyme = useAnonyme();
   const [toast, setToast] = useState<Reponse | null>(null);
   const minuteur = useRef<number | undefined>(undefined);
-  const t = courant(s);
 
   useEffect(() => () => window.clearTimeout(minuteur.current), []);
+
+  // Série finie (tous les titres ouverts répondus) : la récompense, une seule fois par série.
+  const fini = terminee(s, anonyme);
+  useEffect(() => {
+    if (fini) void finir(s);
+  }, [fini, s]);
 
   function montrer(r: Reponse) {
     window.clearTimeout(minuteur.current);
@@ -177,12 +257,11 @@ function EcranSerie({ s, restaure }: { s: Serie; restaure: boolean }) {
     minuteur.current = window.setTimeout(() => setToast(null), DELAI_ANNULER);
   }
 
-  function repondreA(genre: Genre, etoiles?: Etoiles) {
+  function repondreLigne(id: string, genre: Genre, etoiles?: Etoiles) {
     const a = actions();
-    const cur = courant(s);
-    if (!a || !cur) return;
-    const id = cur.id;
-    const suivante = repondre(s, genre, etoiles);
+    const cur = etat.get().serie ?? s;
+    if (!a || reponseDe(cur, id)) return;
+    const suivante = repondreA(cur, id, genre, etoiles);
     const r = suivante.reponses[suivante.reponses.length - 1] as Reponse;
     const p: Promise<unknown> =
       genre === 'note' && etoiles
@@ -193,10 +272,19 @@ function EcranSerie({ s, restaure }: { s: Serie; restaure: boolean }) {
             ORIGINE,
           );
     const suivi = p.then(
-      (avant) => {
+      async (avant) => {
+        // La prévision figée avant la note, lue une fois la note écrite.
+        let prevu: number | null | undefined;
+        if (genre === 'note') {
+          try {
+            prevu = (await a.prevision?.(id)) ?? null;
+          } catch {
+            prevu = null;
+          }
+        }
         const e = etat.get();
         if (e.serie && e.serie.debut === s.debut)
-          maj({ serie: memoriserAvant(e.serie, id, avant) });
+          maj({ serie: memoriserAvant(e.serie, id, avant, prevu) });
         return avant;
       },
       () => undefined,
@@ -204,7 +292,6 @@ function EcranSerie({ s, restaure }: { s: Serie; restaure: boolean }) {
     enCours.set(id, suivi);
     maj({ serie: suivante, restaure: false });
     montrer(r);
-    if (terminee(suivante)) void finir(suivante);
   }
 
   async function defaire() {
@@ -223,78 +310,35 @@ function EcranSerie({ s, restaure }: { s: Serie; restaure: boolean }) {
     }
   }
 
-  if (!t) return null;
-  const n = s.titres.length;
-  const aides = s.premiere && s.index < 3;
-  const sousTitre = [t.type === 'serie' ? 'Série' : t.type === 'film' ? 'Film' : null, t.annee]
-    .filter(Boolean)
-    .join(' · ');
+  const ouverts = nbOuverts(s, anonyme);
+  const verrouilles = s.titres.slice(ouverts);
+  const notes = (s.avant?.notes ?? 0) + s.reponses.filter((r) => r.genre === 'note').length;
   return (
-    <section class="nt-serie" aria-label="Série de titres à noter">
-      <header class="nt-haut">
-        <button type="button" class="nt-retour" onClick={defaire} disabled={s.index === 0}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m15 5-7 7 7 7" />
-          </svg>
-          Retour
-        </button>
-        <span class="nt-prog" role="img" aria-label={`Titre ${s.index + 1} sur ${n}`}>
-          {s.index + 1} / {n}
-        </span>
-      </header>
-      <div class="nt-barre" aria-hidden="true">
-        {s.titres.map((x, i) => (
-          <i key={x.id} class={i < s.index ? 'ok' : i === s.index ? 'on' : ''} />
-        ))}
-      </div>
-      {restaure && (
-        <p class="nt-bandeau">
-          On reprend à {s.index + 1} / {n}.
-        </p>
-      )}
+    <section class="nt-serie" aria-labelledby="nt-titre">
+      <EnTete notes={notes} />
+      {restaure && s.reponses.length > 0 && <p class="nt-bandeau">On reprend où tu en étais.</p>}
       {hors && <p class="nt-bandeau">Hors connexion. Tes réponses sont gardées.</p>}
-      <Affiche t={t} grand />
-      <div class="nt-titre">
-        <h2>{t.titre}</h2>
-        {sousTitre && <p class="nt-petit">{sousTitre}</p>}
-      </div>
-      <p class="nt-question">Et toi, tu en penses quoi ?</p>
-      <div class="nt-notes">
-        {MOTS.map((m) => (
-          <button
-            type="button"
-            key={m.etoiles}
-            class="nt-note"
-            data-etoiles={m.etoiles}
-            onClick={() => repondreA('note', m.etoiles)}
-          >
-            {m.mot}
-          </button>
+      <ul class="nt-liste">
+        {s.titres.slice(0, ouverts).map((t) => (
+          <Ligne key={t.id} t={t} reponse={reponseDe(s, t.id)} onRepondre={repondreLigne} />
         ))}
-      </div>
-      <div class="nt-autres">
-        <Autre
-          genre="deja_vu"
-          mot="Déjà vu"
-          aide="Vu, sans avis à donner"
-          visible={aides}
-          onClick={repondreA}
-        />
-        <Autre
-          genre="pas_vu"
-          mot="Pas vu"
-          aide="Je ne connais pas"
-          visible={aides}
-          onClick={repondreA}
-        />
-        <Autre
-          genre="envie"
-          mot="Envie de le voir"
-          aide="Je le garde pour plus tard"
-          visible={aides}
-          onClick={repondreA}
-        />
-      </div>
+      </ul>
+      {verrouilles.length > 0 && (
+        <div class="nt-verrou" data-verrou>
+          <ul class="nt-liste nt-flou" aria-hidden="true" inert>
+            {verrouilles.map((t) => (
+              <Ligne key={t.id} t={t} reponse={null} onRepondre={() => undefined} />
+            ))}
+          </ul>
+          <div class="nt-appel">
+            <h2>{titreVerrou(verrouilles.length)}</h2>
+            <p>Ajoute ton e-mail pour les débloquer et garder tes notes.</p>
+            <button type="button" class="nt-btn nt-btn-p" onClick={() => demanderEmail('noter')}>
+              Ajouter mon e-mail
+            </button>
+          </div>
+        </div>
+      )}
       {toast && (
         <div class="nt-toast" role="status">
           <span>{texteReponse(toast)}</span>
@@ -307,36 +351,17 @@ function EcranSerie({ s, restaure }: { s: Serie; restaure: boolean }) {
   );
 }
 
-function Autre(p: {
-  genre: Genre;
-  mot: string;
-  aide: string;
-  visible: boolean;
-  onClick: (g: Genre) => void;
-}) {
-  return (
-    <div class="nt-autre">
-      <button
-        type="button"
-        data-genre={p.genre}
-        aria-describedby={`nt-aide-${p.genre}`}
-        onClick={() => p.onClick(p.genre)}
-      >
-        {p.mot}
-      </button>
-      <p id={`nt-aide-${p.genre}`} class={p.visible ? 'nt-aide-bouton' : 'nt-sr'}>
-        {p.aide}
-      </p>
-    </div>
-  );
-}
-
 /** Fin de série : attend les actions en cours, relit le résumé, mesure une seule fois. */
+let finEnCours: number | null = null;
 async function finir(s: Serie) {
+  if (finEnCours === s.debut) return;
+  finEnCours = s.debut;
   await Promise.all(s.titres.map((t) => enCours.get(t.id)));
   const apres = await lireResume();
+  finEnCours = null;
   const e = etat.get();
-  if (!e.serie || e.serie.debut !== s.debut || !terminee(e.serie)) return;
+  if (!e.serie || e.serie.debut !== s.debut || e.phase !== 'serie') return;
+  if (!terminee(e.serie, estAnonyme())) return;
   maj({ phase: 'recompense', apres });
   if (e.mesuree !== s.debut) {
     const c = compteurs(e.serie);
@@ -409,13 +434,7 @@ function Recompense({ s, apres }: { s: Serie; apres: Resume | null }) {
 export function NoterSerie(_props: Record<string, string> = {}) {
   assurerCompte();
   const e = useEtat();
-  if (e.phase === 'serie' && e.serie && !terminee(e.serie))
-    return <EcranSerie s={e.serie} restaure={e.restaure} />;
-  if (e.phase === 'serie' && e.serie && terminee(e.serie)) {
-    // Série finie mais récompense pas encore prête (départ pendant la fin) : on la termine.
-    void finir(e.serie);
-    return <p class="nt-bandeau">Un instant…</p>;
-  }
+  if (e.phase === 'serie' && e.serie) return <EcranSerie s={e.serie} restaure={e.restaure} />;
   if (e.phase === 'recompense' && e.serie) return <Recompense s={e.serie} apres={e.apres} />;
   return <Accueil />;
 }

@@ -7,13 +7,21 @@ import {
   courant,
   demarrer,
   libelleBouton,
+  libelleCompteur,
   ligneFiabilite,
+  ligneReponse,
   ligneTrait,
+  MOTS,
   memoriserAvant,
+  nbOuverts,
+  OUVERTS_ANONYME,
   repondre,
+  repondreA,
+  reponseDe,
   terminee,
   texteReponse,
   titreRecompense,
+  titreVerrou,
 } from '../src/ilots/noter/logique';
 
 const titres = (n: number): Titre[] =>
@@ -73,9 +81,9 @@ describe('annulation', () => {
   });
   test('texte de la barre d annulation', () => {
     expect(texteReponse({ id: 'a', genre: 'note', etoiles: 4 })).toBe('Noté : Adoré.');
-    expect(texteReponse({ id: 'a', genre: 'deja_vu' })).toBe('Déjà vu.');
+    expect(texteReponse({ id: 'a', genre: 'deja_vu' })).toBe('Vu, je ne sais plus.');
     expect(texteReponse({ id: 'a', genre: 'pas_vu' })).toBe('Pas vu.');
-    expect(texteReponse({ id: 'a', genre: 'envie' })).toBe('Envie de le voir.');
+    expect(texteReponse({ id: 'a', genre: 'envie' })).toBe('Gardé dans À voir.');
   });
 });
 
@@ -137,5 +145,61 @@ describe('« Tes goûts ont bougé »', () => {
   });
   test('aucun résumé après : Merci', () => {
     expect(comparer(avant, null, 9).bouge).toEqual({ sorte: 'merci' });
+  });
+});
+
+describe('liste de 10 titres, réponses dans n importe quel ordre', () => {
+  test('les 4 mots', () => {
+    expect(MOTS.map((m) => m.mot)).toEqual(['Adoré', 'Bien', 'Bof', 'Pas aimé']);
+  });
+  test('répondre à une ligne précise, sans toucher aux autres', () => {
+    let s = demarrer(titres(10), null, 1);
+    s = repondreA(s, 't7', 'note', 3);
+    expect(reponseDe(s, 't7')?.etoiles).toBe(3);
+    expect(reponseDe(s, 't0')).toBeNull();
+    expect(courant(s)?.id).toBe('t0');
+    expect(s.index).toBe(1);
+    // une ligne ne reçoit qu'une réponse
+    expect(repondreA(s, 't7', 'note', 1)).toBe(s);
+  });
+  test('série finie : 10 réponses, ou 5 sans e-mail', () => {
+    let s = demarrer(titres(10), null, 1);
+    for (let i = 0; i < 5; i++) s = repondreA(s, `t${i}`, 'pas_vu');
+    expect(terminee(s)).toBe(false);
+    expect(terminee(s, true)).toBe(true);
+    for (let i = 5; i < 10; i++) s = repondreA(s, `t${i}`, 'envie');
+    expect(terminee(s)).toBe(true);
+  });
+  test('verrou anonyme : 5 ouverts, puis tout s ouvre', () => {
+    const s = demarrer(titres(10), null, 1);
+    expect(OUVERTS_ANONYME).toBe(5);
+    expect(nbOuverts(s, true)).toBe(5);
+    expect(nbOuverts(s, false)).toBe(10);
+    expect(nbOuverts(demarrer(titres(3), null, 1), true)).toBe(3);
+    expect(titreVerrou(5)).toBe('5 titres de plus à noter');
+    expect(titreVerrou(1)).toBe('1 titre de plus à noter');
+  });
+  test('la ligne garde la réponse et la prévision figée', () => {
+    expect(ligneReponse({ id: 'a', genre: 'note', etoiles: 4, prevu: 8.4 })).toBe(
+      'Adoré · On avait prévu 8,4 : vu juste',
+    );
+    expect(ligneReponse({ id: 'a', genre: 'note', etoiles: 1, prevu: 6.1 })).toBe(
+      "Pas aimé · On avait prévu 6,1 : c'est noté, on corrige",
+    );
+    expect(ligneReponse({ id: 'a', genre: 'note', etoiles: 3, prevu: null })).toBe('Bien');
+    expect(ligneReponse({ id: 'a', genre: 'pas_vu' })).toBe('Pas vu');
+    expect(ligneReponse({ id: 'a', genre: 'envie' })).toBe('À voir');
+    expect(ligneReponse({ id: 'a', genre: 'deja_vu' })).toBe('Vu, je ne sais plus');
+  });
+  test('mémoriser la prévision après la note', () => {
+    let s = demarrer(titres(3), null, 1);
+    s = repondreA(s, 't1', 'note', 4);
+    s = memoriserAvant(s, 't1', { statut: 'candidat' }, 8.4);
+    expect(reponseDe(s, 't1')?.prevu).toBe(8.4);
+  });
+  test('compteur', () => {
+    expect(libelleCompteur(0)).toBe('0 titre noté');
+    expect(libelleCompteur(1)).toBe('1 titre noté');
+    expect(libelleCompteur(12)).toBe('12 titres notés');
   });
 });

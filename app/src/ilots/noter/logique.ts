@@ -1,7 +1,10 @@
 // Logique pure du parcours Noter (sans DOM) : enchaînement de la série, annulation, « Tes goûts ont bougé ».
 import type { Etoiles, Resume, Titre, Trait } from '../actions';
+import { etaitJuste, fr1 } from '../vu/logique';
 
 export const TAILLE_SERIE = 10;
+/** Sans e-mail (compte anonyme) : seuls les 5 premiers titres de la liste sont ouverts. */
+export const OUVERTS_ANONYME = 5;
 /** Écart de poids (sur l'échelle des traits) en dessous duquel les goûts sont dits « confirmés ». */
 export const SEUIL_TRAIT = 0.05;
 
@@ -13,6 +16,8 @@ export interface Reponse {
   etoiles?: Etoiles;
   /** État du titre avant l'action, rendu à `annuler` (connu une fois l'action terminée). */
   avant?: unknown;
+  /** Note prévue figée avant la note (sur 10), connue une fois la note écrite ; null sans prévision. */
+  prevu?: number | null;
 }
 
 export interface Serie {
@@ -36,24 +41,45 @@ export function demarrer(
   return { titres: titres.slice(0, TAILLE_SERIE), index: 0, reponses: [], avant, debut, premiere };
 }
 
-export function terminee(s: Serie): boolean {
-  return s.index >= s.titres.length;
+/** Nombre de titres ouverts : tous, ou les 5 premiers sans e-mail. */
+export function nbOuverts(s: Serie, anonyme: boolean): number {
+  return anonyme ? Math.min(OUVERTS_ANONYME, s.titres.length) : s.titres.length;
 }
 
+/** Série finie : tous les titres ouverts ont une réponse (sans e-mail : les 5 premiers). */
+export function terminee(s: Serie, anonyme = false): boolean {
+  return s.titres.slice(0, nbOuverts(s, anonyme)).every((t) => reponseDe(s, t.id));
+}
+
+export function reponseDe(s: Serie, id: string): Reponse | null {
+  return s.reponses.find((r) => r.id === id) ?? null;
+}
+
+/** Premier titre sans réponse, ou null. */
 export function courant(s: Serie): Titre | null {
-  return s.titres[s.index] ?? null;
+  return s.titres.find((t) => !reponseDe(s, t.id)) ?? null;
 }
 
-/** Enregistre la réponse au titre courant et passe au suivant. */
+/** Enregistre la réponse à un titre de la liste (dans n'importe quel ordre). */
+export function repondreA(s: Serie, id: string, genre: Genre, etoiles?: Etoiles): Serie {
+  if (!s.titres.some((t) => t.id === id) || reponseDe(s, id)) return s;
+  const r: Reponse = etoiles ? { id, genre, etoiles } : { id, genre };
+  return { ...s, index: s.reponses.length + 1, reponses: [...s.reponses, r] };
+}
+
+/** Enregistre la réponse au premier titre sans réponse. */
 export function repondre(s: Serie, genre: Genre, etoiles?: Etoiles): Serie {
   const t = courant(s);
-  if (!t) return s;
-  const r: Reponse = etoiles ? { id: t.id, genre, etoiles } : { id: t.id, genre };
-  return { ...s, index: s.index + 1, reponses: [...s.reponses, r] };
+  return t ? repondreA(s, t.id, genre, etoiles) : s;
 }
 
-export function memoriserAvant(s: Serie, id: string, avant: unknown): Serie {
-  return { ...s, reponses: s.reponses.map((r) => (r.id === id ? { ...r, avant } : r)) };
+export function memoriserAvant(s: Serie, id: string, avant: unknown, prevu?: number | null): Serie {
+  return {
+    ...s,
+    reponses: s.reponses.map((r) =>
+      r.id === id ? { ...r, avant, ...(prevu === undefined ? {} : { prevu }) } : r,
+    ),
+  };
 }
 
 /** Retire la dernière réponse : le titre revient à l'écran. */
@@ -86,7 +112,7 @@ export const MOTS: { etoiles: Etoiles; mot: string }[] = [
   { etoiles: 4, mot: 'Adoré' },
   { etoiles: 3, mot: 'Bien' },
   { etoiles: 2, mot: 'Bof' },
-  { etoiles: 1, mot: 'Rejeté' },
+  { etoiles: 1, mot: 'Pas aimé' },
 ];
 
 export function motDe(etoiles: Etoiles): string {
@@ -95,9 +121,29 @@ export function motDe(etoiles: Etoiles): string {
 
 export function texteReponse(r: Reponse): string {
   if (r.genre === 'note' && r.etoiles) return `Noté : ${motDe(r.etoiles)}.`;
-  if (r.genre === 'deja_vu') return 'Déjà vu.';
+  if (r.genre === 'deja_vu') return 'Vu, je ne sais plus.';
   if (r.genre === 'pas_vu') return 'Pas vu.';
-  return 'Envie de le voir.';
+  return 'Gardé dans À voir.';
+}
+
+/** Ce que la ligne garde après la réponse : « Adoré · On avait prévu 8,4 : vu juste ». */
+export function ligneReponse(r: Reponse): string {
+  if (r.genre === 'deja_vu') return 'Vu, je ne sais plus';
+  if (r.genre === 'pas_vu') return 'Pas vu';
+  if (r.genre === 'envie') return 'À voir';
+  const mot = r.etoiles ? motDe(r.etoiles) : '';
+  if (!r.etoiles || r.prevu === null || r.prevu === undefined) return mot;
+  return `${mot} · On avait prévu ${fr1(r.prevu)} : ${etaitJuste(r.prevu, r.etoiles) ? 'vu juste' : "c'est noté, on corrige"}`;
+}
+
+/** Titre du bloc de la liste : « N titres notés ». */
+export function libelleCompteur(n: number): string {
+  return n <= 1 ? `${n} titre noté` : `${n} titres notés`;
+}
+
+/** Bloc d'appel à l'e-mail sous les titres floutés. */
+export function titreVerrou(n: number): string {
+  return n === 1 ? '1 titre de plus à noter' : `${n} titres de plus à noter`;
 }
 
 export function libelleBouton(n: number): string {

@@ -15,11 +15,14 @@ import {
   classer,
   deception,
   detailTrait,
+  estVuJuste,
   FRAGMENTS,
   foisSur10,
   PHRASE_VARIANTES,
   phrase,
   TRAITS_PROFIL,
+  verification,
+  verifiee,
   vuJuste,
 } from '../src/engine/profil';
 
@@ -187,5 +190,52 @@ describe('archétype, phrase, avatar', () => {
         /soir|%|modèle|intervalle|erreur moyenne|algorithme|score/,
       );
     });
+  });
+});
+
+describe('On a vu juste : les prévisions vérifiées par les notes (section 7)', () => {
+  const doc = (o: Record<string, unknown>) => ({
+    id: 'x',
+    titre: 'Titre',
+    statut: 'vu',
+    etoiles: 4,
+    prev: { m: 8.4 },
+    origine: 'noter',
+    source: 'tmdb',
+    maj: 1000,
+    ...o,
+  });
+  it('écart d au plus 1,5 point avec la note convertie', () => {
+    expect(E.noteFromStars(4)).toBe(9);
+    expect(estVuJuste(7.5, 9)).toBe(true);
+    expect(estVuJuste(7.4, 9)).toBe(false);
+    expect(verifiee(doc({ prev: { m: 8.4 } }))?.juste).toBe(true);
+    expect(verifiee(doc({ prev: { m: 6.1 } }))?.juste).toBe(false);
+    expect(verifiee(doc({ etoiles: 1, prev: { m: 3.5 } }))?.juste).toBe(true);
+  });
+  it('compte les notes faites depuis Noter, la recherche ou le Profil, pas seulement les recommandés', () => {
+    for (const origine of ['noter', 'chercher', 'pour_toi', 'ma_liste', 'profil'])
+      expect(verifiee(doc({ origine }))).not.toBeNull();
+  });
+  it('exclut l accueil, l import, la démo et les titres sans prévision figée', () => {
+    expect(verifiee(doc({ source: 'accueil', origine: undefined }))).toBeNull();
+    expect(verifiee(doc({ origine: 'accueil' }))).toBeNull();
+    expect(verifiee(doc({ origine: 'import' }))).toBeNull();
+    expect(verifiee(doc({ source: 'import' }))).toBeNull();
+    expect(verifiee(doc({ source: 'questionnaire' }))).toBeNull();
+    expect(verifiee(doc({ source: 'demo' }))).toBeNull();
+    expect(verifiee(doc({ prev: undefined }))).toBeNull();
+    expect(verifiee(doc({ statut: 'deja_vu', etoiles: undefined }))).toBeNull();
+  });
+  it('proportion et 5 dernières', () => {
+    const titres = Array.from({ length: 7 }, (_, i) =>
+      doc({ id: `v${i}`, maj: 1000 + i, prev: { m: i < 2 ? 3 : 8.4 } }),
+    );
+    const v = verification(titres);
+    expect(v.n).toBe(7);
+    expect(v.justes).toBe(5);
+    expect(v.v).toBeCloseTo(5 / 7, 5);
+    expect(v.dernieres.map((d) => d.id)).toEqual(['v6', 'v5', 'v4', 'v3', 'v2']);
+    expect(verification([])).toEqual({ v: null, n: 0, justes: 0, dernieres: [] });
   });
 });

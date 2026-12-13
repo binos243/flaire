@@ -52,14 +52,19 @@ export const messageCouple = (code: string): string =>
 export const messageGroupe = (nom: string, code: string): string =>
   `Rejoins notre groupe « ${nom} » sur Flair : ${lienDe('groupe', code)}`;
 
-/** « X % de goûts communs » : arrondi à 5 près, jamais 0 ni 100 ; rien tant que le serveur ne rend pas de nombre. */
+/** Accord arrondi à 5 près, jamais 0 ni 100 ; rien tant que le serveur ne rend pas de nombre. */
 export function pourcentage(pct: number | null | undefined): number | null {
   if (typeof pct !== 'number' || !Number.isFinite(pct)) return null;
   return Math.max(5, Math.min(95, Math.round(pct / 5) * 5));
 }
-export const phrasePct = (pct: number | null | undefined): string | null => {
+/** « 8 goûts sur 10 en commun » : jamais 0 ni 10 ; rien tant que le serveur ne rend pas de nombre. */
+export const sur10 = (pct: number | null | undefined): number | null => {
   const p = pourcentage(pct);
-  return p === null ? null : `${p} % de goûts communs`;
+  return p === null ? null : Math.max(1, Math.min(9, Math.round(p / 10)));
+};
+export const phrasePct = (pct: number | null | undefined): string | null => {
+  const n = sur10(pct);
+  return n === null ? null : `${n} goûts sur 10 en commun`;
 };
 
 /** Note à la française : 8,2. */

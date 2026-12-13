@@ -5,7 +5,9 @@ import { mesurer } from '../globaux';
 import { Feuille } from '../pourtoi/commun';
 import { afficherToast } from '../pourtoi/toast';
 import { ecrire, lire } from '../store';
+import { useAnonyme } from '../verrou';
 import { Av, SocialFerme, uneFois, useDroit, VerifieTonEmail } from './commun';
+import { ExempleEnsemble } from './Exemple';
 import { copier, partagerTexte } from './diffuser';
 import { feuilleCarte, feuilleEnvoi, versionSocial } from './etat';
 import { FicheAmi } from './FicheAmi';
@@ -86,7 +88,7 @@ function FeuilleAjouter({
       >
         {peutPartager ? 'Envoyer mon lien' : 'Copier le message'}
       </button>
-      <p class="pt-petit">Ton ami verra ton ADN et tes titres adorés.</p>
+      <p class="pt-petit">Ton ami verra ce que tu aimes et tes titres adorés.</p>
       <p class="so-sep">ou</p>
       <div class="so-champ">
         <label for="so-code">Son code</label>
@@ -144,7 +146,11 @@ function TitreRecu({ e, onFait }: { e: Envoi; onFait: (id: number) => void }) {
     const ac = actions();
     if (r && ac) {
       if (a === 'regarde') await ac.jeRegarde(r.id, { origine: 'ami', zone: 'titres_recus' });
-      else if (a === 'deja_vu') await ac.marquer(r.id, 'deja_vu', 'ami');
+      else if (a === 'deja_vu') {
+        if (ac.vuNoter) {
+          if ((await ac.vuNoter(r.id, 'ami')) === 'annule') return;
+        } else await ac.marquer(r.id, 'deja_vu', 'ami');
+      }
       else await ac.pasPourMoi(r.id, 'ami');
     }
     try {
@@ -177,6 +183,7 @@ function TitreRecu({ e, onFait }: { e: Envoi; onFait: (id: number) => void }) {
 
 export function Amis() {
   const { soc, erreur } = useDroit();
+  const anonyme = useAnonyme();
   const [amis, setAmis] = useState<AmiLigne[] | null>(null);
   const [pcts, setPcts] = useState<Record<string, string | null>>({});
   const [recus, setRecus] = useState<Envoi[]>([]);
@@ -220,6 +227,10 @@ export function Amis() {
     }
   }, [soc?.verifie, version]);
 
+  if (anonyme) {
+    uneFois('offre_100_vue');
+    return <ExempleEnsemble onglet="amis" sansEmail />;
+  }
   if (erreur && !soc)
     return (
       <section class="so-carte">
@@ -262,16 +273,12 @@ export function Amis() {
         </section>
       ) : null}
       {amis && amis.length === 0 ? (
-        <section class="so-carte">
-          <h2>Compare tes goûts</h2>
-          <p>Ajoute un ami. Flair te dit ce que vous aimez tous les deux.</p>
-          <button type="button" class="pt-btn pt-p" data-so="ajouter" onClick={ouvrir}>
-            Ajouter un ami
-          </button>
+        <>
+          <ExempleEnsemble onglet="amis" sansEmail={false} bouton={ouvrir} dataSo="ajouter" />
           <button type="button" class="pt-lien" onClick={ouvrir}>
             J'ai un code
           </button>
-        </section>
+        </>
       ) : (
         <section class="so-sec" aria-labelledby="so-amis">
           <h2 id="so-amis">Amis</h2>

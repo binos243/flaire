@@ -9,6 +9,7 @@ import {
   type Filtres,
   filtrer,
 } from '../../engine/pourtoi';
+import { PLATEFORMES_PRINCIPALES } from '../LogoPlateforme';
 import { ecrire, lire } from '../store';
 
 export const TITRE_COURT = 24;
@@ -156,16 +157,7 @@ export function plateformesDe(t: Title, siennes: string[]): string[] {
   return pl.sort((a, b) => +siennes.includes(b) - +siennes.includes(a));
 }
 
-export const LOGOS: Record<string, [string, string]> = {
-  Netflix: ['N', '#c0121f'],
-  'Prime Video': ['P', '#1a98ff'],
-  'Disney+': ['D', '#1b3b8f'],
-  'Canal+': ['C', '#333333'],
-  'Apple TV+': ['A', '#444444'],
-  'HBO Max': ['H', '#5a2ca0'],
-  'Paramount+': ['P', '#0064ff'],
-};
-export const CHOIX_PLATEFORMES = ['Netflix', 'Prime Video', 'Disney+', 'Canal+', 'Apple TV+'];
+export const CHOIX_PLATEFORMES = PLATEFORMES_PRINCIPALES;
 
 /** Affiche valide (TMDB seulement), sinon null. */
 export function urlAffiche(u: unknown): string | null {

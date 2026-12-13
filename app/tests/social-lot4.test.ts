@@ -44,7 +44,7 @@ describe('mot et pourcentage', () => {
     expect(pourcentage(74)).toBe(75);
     expect(pourcentage(null)).toBeNull();
     expect(pourcentage(100)).toBe(95);
-    expect(phrasePct(61)).toBe('60 % de goûts communs');
+    expect(phrasePct(61)).toBe('6 goûts sur 10 en commun');
     expect(phrasePct(undefined)).toBeNull();
   });
 });
