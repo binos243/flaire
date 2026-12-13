@@ -99,7 +99,7 @@ test('Profil replié avec 13 traits, ADN ouvert, déception visible seulement si
     await page.screenshot({ path: `${CAPTURES}/profil.png` });
 
     // ADN ouvert : les 13 traits, dans l'ordre du tableau, un détail au toucher.
-    await page.getByRole('button', { name: 'Voir tout mon ADN' }).click();
+    await page.getByRole('button', { name: 'Voir tout ce que tu aimes' }).click();
     await expect(page.locator('#adn .pf-trait')).toHaveCount(13);
     await expect(page.locator('#adn .pf-nom').first()).toHaveText('Énigme');
     await expect(page.locator('#adn .pf-nom').last()).toHaveText('Vraie fin');

@@ -69,7 +69,7 @@ export function nombresSurCarte(blocs: Bloc[]): number {
 }
 
 export function messagePartage(s: SpecCarte, lien: string): string {
-  if (s.modele === 'adn') return `Voilà mon ADN de goûts sur Flair. Et toi ? ${lien}`;
+  if (s.modele === 'adn') return `Voilà mes goûts de films et séries sur Flair. Et toi ? ${lien}`;
   if (s.modele === 'compare')
     return `Compare-toi à moi : combien de goûts a-t-on en commun ? ${lien}`;
   return s.prenoms

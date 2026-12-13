@@ -22,7 +22,7 @@ test('premier écran : l’accueil, sans erreur', async ({ page }) => {
   const errors: string[] = [];
   await firstScreen(page, '/', 'nouvelle', errors);
   expect(await page.locator('.ac-hero h1').textContent()).toBe(
-    'L’IA qui prédit ta note avant que tu regardes.',
+    'Flair prédit ta note avant que tu regardes.',
   );
   expect(errors).toEqual([]);
 });

@@ -360,7 +360,7 @@ export function Grille({ redo }: { redo: boolean }) {
   const court = (lienTitre?.titre ?? '').length <= 18;
   const titreH1 = lienTitre
     ? `Tu viens pour ${court ? lienTitre.titre : 'ce titre'} ? On part de là.`
-    : 'L’IA qui prédit ta note avant que tu regardes.';
+    : 'Flair prédit ta note avant que tu regardes.';
   const suite = n >= 3;
   const versRevelation = () => {
     if (n < 3) {

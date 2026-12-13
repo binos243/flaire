@@ -299,7 +299,7 @@ export function Profil(_props: Record<string, string> = {}) {
 
       {/* 2. ADN */}
       <section class="pf-carte" id="adn" aria-labelledby="pf-adn-t">
-        <h2 id="pf-adn-t">Ton ADN</h2>
+        <h2 id="pf-adn-t">Ce que tu aimes</h2>
         <p class="pf-petit">Ce qui fait monter ou baisser ta note.</p>
         {etatP === 'debutant' || forts.length === 0 ? (
           <p class="pf-vide" data-pf="adn-vide">
@@ -367,7 +367,7 @@ export function Profil(_props: Record<string, string> = {}) {
                 maj({ adn: !ui.adn, trait: null });
               }}
             >
-              {ui.adn ? 'Replier' : 'Voir tout mon ADN'}
+              {ui.adn ? 'Replier' : 'Voir tout ce que tu aimes'}
             </button>
           </>
         )}
