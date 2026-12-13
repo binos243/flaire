@@ -175,34 +175,116 @@ function FicheContenu({ f, retour }: { f: Fiche; retour: () => void }) {
   );
 }
 
+function Tableau({
+  liste,
+  ouvrir,
+  apres,
+}: {
+  liste: Ligne[];
+  ouvrir: (l: Ligne) => void;
+  apres: () => void;
+}) {
+  const [cible, setCible] = useState<string>('');
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState('');
+  async function supprimer(u: Ligne) {
+    setOccupe(true);
+    setErreur('');
+    try {
+      await action('supprimer_utilisateur', u.user_id);
+      setCible('');
+      apres();
+    } catch (e) {
+      setErreur(messageErreur(e).replace('charger ces chiffres', 'terminer cette action'));
+    }
+    setOccupe(false);
+  }
+  const reels = liste.filter((u) => !u.exclu);
+  const total = reels.reduce((n, u) => n + (u.notes || 0), 0);
+  return (
+    <>
+      <div class="carte">
+        {reels.length} comptes (hors tests et admin) · {total} notes au total
+      </div>
+      {erreur && <Erreur message={erreur} />}
+      <div class="tableau-defile">
+        <table class="tableau" data-testid="utilisateurs-tableau">
+          <thead>
+            <tr>
+              <th>Personne</th>
+              <th>Inscrit</th>
+              <th>Vu</th>
+              <th>Notes</th>
+              <th>Vérifiées</th>
+              <th>Justesse</th>
+              <th>Abo.</th>
+              <th>Avis</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {liste.map((u) => (
+              <tr key={u.user_id} class={u.exclu ? 'exclu' : ''}>
+                <td>
+                  <button type="button" class="lien" onClick={() => ouvrir(u)}>
+                    {u.prenom || u.email || 'Sans nom'}
+                  </button>
+                  <div class="sous">
+                    {u.prenom && u.email ? u.email : ''}
+                    {u.exclu ? ` ${u.exclu === 'admin' ? 'admin' : 'test'}` : ''}
+                  </div>
+                </td>
+                <td>{dateCourte(u.inscrit)}</td>
+                <td>{dateCourte(u.derniere_activite)}</td>
+                <td>{u.notes}</td>
+                <td>{u.verifiees}</td>
+                <td>{valeur(u.justesse, 'sur10')}</td>
+                <td>{u.abonnement || '–'}</td>
+                <td>{u.avis ?? '–'}</td>
+                <td>
+                  {u.exclu === 'admin' ? null : cible === u.user_id ? (
+                    <span class="pile">
+                      <button
+                        type="button"
+                        class="danger"
+                        disabled={occupe}
+                        onClick={() => supprimer(u)}
+                      >
+                        Oui, supprimer
+                      </button>
+                      <button type="button" class="sec" onClick={() => setCible('')}>
+                        Non
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" class="sec" onClick={() => setCible(u.user_id)}>
+                      Supprimer
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 export function UtilisateursTab() {
   const [choisi, setChoisi] = useState<Ligne | null>(null);
+  const [version, setVersion] = useState(0);
   if (choisi) return <FicheVue ligne={choisi} retour={() => setChoisi(null)} />;
   return (
     <>
-      <Vue<Ligne[]> nom="admin_utilisateurs">
-        {(liste) => (
-          <>
-            {liste.length === 0 && <div class="carte mu">Aucun compte pour l'instant.</div>}
-            {liste.map((u) => (
-              <button
-                type="button"
-                class={`ligne${u.exclu ? ' exclu' : ''}`}
-                key={u.user_id}
-                onClick={() => setChoisi(u)}
-              >
-                <span>
-                  <strong>{u.prenom || u.email || 'Sans nom'}</strong>
-                  <div class="sous">
-                    {u.prenom && u.email ? `${u.email} · ` : ''}
-                    {u.notes} notes · vu {dateCourte(u.derniere_activite)}
-                  </div>
-                </span>
-                {u.exclu && <span class="etiq">{u.exclu === 'admin' ? 'admin' : 'test'}</span>}
-              </button>
-            ))}
-          </>
-        )}
+      <Vue<Ligne[]> nom="admin_utilisateurs" key={version}>
+        {(liste) =>
+          liste.length === 0 ? (
+            <div class="carte mu">Aucun compte pour l'instant.</div>
+          ) : (
+            <Tableau liste={liste} ouvrir={setChoisi} apres={() => setVersion((v) => v + 1)} />
+          )
+        }
       </Vue>
       <h2>Avis des testeurs</h2>
       <Vue<Avis[]> nom="admin_avis">

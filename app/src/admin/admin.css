@@ -449,3 +449,35 @@ input[type="checkbox"] {
   width: 20px;
   height: 20px;
 }
+
+/* Utilisateurs : tous les comptes d'un coup d'œil */
+.tableau-defile {
+  overflow-x: auto;
+  margin: 8px 0 16px;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 10px;
+}
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.tableau th,
+.tableau td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line, #ddd);
+  vertical-align: top;
+}
+.tableau th {
+  font-weight: 600;
+  opacity: 0.7;
+}
+.tableau tr.exclu {
+  opacity: 0.55;
+}
+.tableau .sous {
+  font-size: 11px;
+  opacity: 0.7;
+}

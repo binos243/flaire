@@ -33,6 +33,9 @@ function Cadre({ children, sortie }: { children: preact.ComponentChildren; sorti
     <>
       <div class="entete">
         <h1>Seriiz · admin</h1>
+        <a class="lien" href={LIEN_APPLI} data-testid="retour-appli">
+          ← Mon compte Seriiz
+        </a>
         {sortie && (
           <button
             type="button"
