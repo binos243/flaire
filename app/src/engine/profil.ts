@@ -499,6 +499,15 @@ export function verification(titres: TitreOuLigne[]): Verification {
   return { v: r.length ? justes / r.length : null, n: r.length, justes, dernieres };
 }
 
+/* Les prévisions réussies seulement (les ratées ne s'affichent jamais), les plus récentes d'abord. */
+export function reussites(titres: TitreOuLigne[], max = 5): Verifiee[] {
+  return titres
+    .map((t) => verifiee(t))
+    .filter((x): x is Verifiee => x !== null && x.juste)
+    .sort((a, b) => (b.quand ?? -Infinity) - (a.quand ?? -Infinity))
+    .slice(0, max);
+}
+
 export function deception(titres: TitreOuLigne[]): Deception {
   const r = recommandes(titres);
   const decus = r.filter((x) => x.c.decu).length;

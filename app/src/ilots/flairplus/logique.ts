@@ -73,27 +73,32 @@ export interface Ligne {
 export function ligneProfil(m: Moi, interrupteur: boolean, maintenant = Date.now()): Ligne | null {
   if (m.actif) {
     if (m.statut === 'impaye')
-      return { type: 'impaye', titre: 'Flair+ : paiement à mettre à jour', gerer: true };
+      return { type: 'impaye', titre: 'Seriiz+ : paiement à mettre à jour', gerer: true };
     if (m.statut === 'essai') {
       const n = joursRestants(m.finPeriode, maintenant);
       const titre =
         n === null || n === 0
-          ? 'Essai Flair+, dernier jour'
+          ? 'Essai Seriiz+, dernier jour'
           : n === 1
-            ? 'Essai Flair+, encore 1 jour'
-            : `Essai Flair+, encore ${n} jours`;
+            ? 'Essai Seriiz+, encore 1 jour'
+            : `Essai Seriiz+, encore ${n} jours`;
       return { type: 'essai', titre, gerer: true };
     }
-    return { type: 'actif', titre: 'Flair+ actif', gerer: true };
+    return { type: 'actif', titre: 'Seriiz+ actif', gerer: true };
   }
   if (estDebloque(m, maintenant))
     return {
       type: 'debloque',
-      titre: `Flair+ jusqu'à demain, ${heureCourte(m.debloqueJusqua)}`,
+      titre: `Seriiz+ jusqu'à demain, ${heureCourte(m.debloqueJusqua)}`,
       gerer: false,
     };
   if (!interrupteur) return null;
-  return { type: 'proposition', titre: 'Flair+', sous: 'Voir ce que Flair+ ajoute.', gerer: false };
+  return {
+    type: 'proposition',
+    titre: 'Seriiz+',
+    sous: 'Voir ce que Seriiz+ ajoute.',
+    gerer: false,
+  };
 }
 
 /** Rappel de fin d'essai (J-2) : en essai, deux jours ou moins avant la fin. */
@@ -142,7 +147,7 @@ export function messageErreur(
       if (typeof ctx.notes === 'number' && ctx.notes < 30) return "L'essai arrive après 30 notes.";
       return "L'essai n'est pas possible pour ce compte. Tu peux choisir une formule.";
     case 'deja_abonne':
-      return 'Tu es déjà abonné à Flair+.';
+      return 'Tu es déjà abonné à Seriiz+.';
     case 'non_verifie':
       return "Pour t'abonner, garde d'abord tes résultats.";
     case 'reseau':

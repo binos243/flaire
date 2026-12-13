@@ -75,6 +75,10 @@ export interface FlairActions {
    * (`noter`, `pour_toi`, `ensemble`, `profil`…). Rend vrai quand le compte a son e-mail (tout se débloque sans recharger).
    */
   garder?(raison: string): Promise<boolean>;
+  /** Vrai si le compte connecté est l'administrateur (boutons du Profil). */
+  estAdmin?(): boolean;
+  /** Déconnecte le compte et vide les clés locales de la session. */
+  deconnecter?(): void;
 }
 
 interface FlairGlobal {

@@ -11,9 +11,9 @@ describe('verdict de la prévision figée', () => {
     expect(verdict(8.4, 4)).toBe('On avait prévu 8,4 : vu juste.');
     expect(etaitJuste(7.5, 4)).toBe(true);
   });
-  test('on corrige', () => {
-    expect(verdict(6.1, 4)).toBe("On avait prévu 6,1 : c'est noté, on corrige.");
-    expect(verdict(7.4, 4)).toContain('on corrige');
+  test('une prévision ratée n’affiche rien', () => {
+    expect(verdict(6.1, 4)).toBe("C'est noté.");
+    expect(verdict(7.4, 4)).toBe("C'est noté.");
   });
   test('sans prévision', () => {
     expect(verdict(null, 3)).toBe("C'est noté.");

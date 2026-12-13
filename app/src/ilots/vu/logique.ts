@@ -22,10 +22,8 @@ export function etaitJuste(prevu: number, etoiles: number): boolean {
   return reel !== null && estVuJuste(prevu, reel);
 }
 
-/** « On avait prévu 8,4 : vu juste. » ou « On avait prévu 6,1 : c'est noté, on corrige. » ; sans prévision : « C'est noté. » */
+/** « On avait prévu 8,4 : vu juste. » seulement quand c'est juste ; sinon (ou sans prévision) : « C'est noté. » */
 export function verdict(prevu: number | null | undefined, etoiles: number): string {
   if (prevu === null || prevu === undefined) return "C'est noté.";
-  return etaitJuste(prevu, etoiles)
-    ? `On avait prévu ${fr1(prevu)} : vu juste.`
-    : `On avait prévu ${fr1(prevu)} : c'est noté, on corrige.`;
+  return etaitJuste(prevu, etoiles) ? `On avait prévu ${fr1(prevu)} : vu juste.` : "C'est noté.";
 }

@@ -44,15 +44,15 @@ test('achat de l’essai, retour, puis annulation par le portail : 3 touchers au
     };
 
     // Profil : la ligne Flair+ propose la page (non abonné, interrupteur allumé).
-    const ligne = page.locator('#view button.pf-ligne', { hasText: 'Voir ce que Flair+ ajoute.' });
+    const ligne = page.locator('#view button.pf-ligne', { hasText: 'Voir ce que Seriiz+ ajoute.' });
     await expect(ligne).toBeVisible({ timeout: 30000 });
     await toucher(ligne);
 
     // Page Flair+ : dans l'ordre de la maquette, sans alertes ni « Préviens-moi ».
     const page_ = page.locator('[data-fp="page"]');
-    await expect(page_.getByRole('heading', { name: 'Flair+', level: 1 })).toBeVisible();
+    await expect(page_.getByRole('heading', { name: 'Seriiz+', level: 1 })).toBeVisible();
     await expect(page_).toContainText('Ce qui reste gratuit pour toujours');
-    await expect(page_).toContainText('Ce que Flair+ ajoute');
+    await expect(page_).toContainText('Ce que Seriiz+ ajoute');
     await expect(page_).toContainText('Essaie 7 jours');
     await expect(page_).toContainText('puis 19,99 € par an (1,67 € par mois)');
     await expect(page_).toContainText('puis 2,99 € par mois');
@@ -85,7 +85,7 @@ test('achat de l’essai, retour, puis annulation par le portail : 3 touchers au
       .click();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('#pour-toi');
     await ouvrir(page, '#profil');
-    const ligneEssai = page.locator('#view details.pf-ligne', { hasText: 'Essai Flair+, encore' });
+    const ligneEssai = page.locator('#view details.pf-ligne', { hasText: 'Essai Seriiz+, encore' });
     await expect(ligneEssai).toBeVisible({ timeout: 20000 });
     await expect(ligneEssai).toContainText('encore 6 jours');
 
@@ -94,7 +94,7 @@ test('achat de l’essai, retour, puis annulation par le portail : 3 touchers au
     await toucher(ligneEssai.locator('summary'));
     await toucher(ligneEssai.getByRole('button', { name: 'Gérer mon abonnement' }));
     await expect(
-      page.locator('#view button.pf-ligne', { hasText: 'Voir ce que Flair+ ajoute.' }),
+      page.locator('#view button.pf-ligne', { hasText: 'Voir ce que Seriiz+ ajoute.' }),
     ).toBeVisible({
       timeout: 20000,
     });
@@ -107,7 +107,7 @@ test('achat de l’essai, retour, puis annulation par le portail : 3 touchers au
   }
 });
 
-test('abonné : page Flair+ et ligne du Profil ; sans essai, deux prix', async ({
+test('abonné : page Seriiz+ et ligne du Profil ; sans essai, deux prix', async ({
   page,
   baseURL,
 }) => {
@@ -151,12 +151,14 @@ test('abonné : page Flair+ et ligne du Profil ; sans essai, deux prix', async (
     await page.screenshot({ path: `${CAPTURES}/flairplus-abonne.png` });
     // Profil : « Flair+ actif », crayon de l'avatar (palette), pas de feuille Flair+.
     await ouvrir(page, '#profil');
-    await expect(page.locator('#view details.pf-ligne', { hasText: 'Flair+ actif' })).toBeVisible();
+    await expect(
+      page.locator('#view details.pf-ligne', { hasText: 'Seriiz+ actif' }),
+    ).toBeVisible();
     // Non abonné avec interrupteur allumé : le crayon ouvre la feuille d'une fonction.
     sim.moi = { ...GRATUIT, essai_possible: false };
     await page.goto('/#profil');
     await expect(
-      page.locator('#view button.pf-ligne', { hasText: 'Voir ce que Flair+ ajoute.' }),
+      page.locator('#view button.pf-ligne', { hasText: 'Voir ce que Seriiz+ ajoute.' }),
     ).toBeVisible({
       timeout: 30000,
     });
@@ -225,7 +227,7 @@ test('offre d’essai : aucune avant 30 notes, une à 30 notes à la place de la
     const offre = page.locator('[data-fp="offre"]');
     await expect(offre).toBeVisible({ timeout: 30000 });
     await expect(offre).toContainText('Tu as noté 30 titres');
-    await expect(offre).toContainText('Pour te remercier : 7 jours de Flair+, sans carte.');
+    await expect(offre).toContainText('Pour te remercier : 7 jours de Seriiz+, sans carte.');
     await page.getByRole('button', { name: 'Essayer 7 jours' }).click();
     await expect.poll(() => sim.paiements.length).toBe(1);
     expect(sim.paiements[0]).toEqual({ formule: 'annuel', essai: true });

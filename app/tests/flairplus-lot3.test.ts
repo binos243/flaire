@@ -56,37 +56,37 @@ describe('lecture de mon_flairplus', () => {
   });
 });
 
-describe('ligne Flair+ du Profil (3.9)', () => {
+describe('ligne Seriiz+ du Profil (3.9)', () => {
   const m = (o: Record<string, unknown>) => lireMoi({ actif: true, ...o });
   it('interrupteur éteint : aucune ligne, sauf pour un abonné', () => {
     expect(ligneProfil(lireMoi({}), false, NOW)).toBeNull();
-    expect(ligneProfil(m({ statut: 'actif' }), false, NOW)?.titre).toBe('Flair+ actif');
+    expect(ligneProfil(m({ statut: 'actif' }), false, NOW)?.titre).toBe('Seriiz+ actif');
   });
   it('non abonné, interrupteur allumé', () => {
     expect(ligneProfil(lireMoi({}), true, NOW)).toMatchObject({
-      titre: 'Flair+',
-      sous: 'Voir ce que Flair+ ajoute.',
+      titre: 'Seriiz+',
+      sous: 'Voir ce que Seriiz+ ajoute.',
       gerer: false,
     });
   });
   it('essai : jours restants, 1 jour, dernier jour', () => {
     expect(ligneProfil(m({ statut: 'essai', fin_periode: jours(4) }), true, NOW)?.titre).toBe(
-      'Essai Flair+, encore 4 jours',
+      'Essai Seriiz+, encore 4 jours',
     );
     expect(ligneProfil(m({ statut: 'essai', fin_periode: jours(1) }), true, NOW)?.titre).toBe(
-      'Essai Flair+, encore 1 jour',
+      'Essai Seriiz+, encore 1 jour',
     );
     expect(ligneProfil(m({ statut: 'essai', fin_periode: jours(0) }), true, NOW)?.titre).toBe(
-      'Essai Flair+, dernier jour',
+      'Essai Seriiz+, dernier jour',
     );
   });
   it('impayé et déblocage', () => {
     expect(ligneProfil(m({ statut: 'impaye' }), true, NOW)).toMatchObject({
-      titre: 'Flair+ : paiement à mettre à jour',
+      titre: 'Seriiz+ : paiement à mettre à jour',
       gerer: true,
     });
     const d = ligneProfil(lireMoi({ debloque_jusqua: '2026-12-21T09:30:00' }), true, NOW);
-    expect(d?.titre).toBe("Flair+ jusqu'à demain, 9 h 30");
+    expect(d?.titre).toBe("Seriiz+ jusqu'à demain, 9 h 30");
   });
   it('aucun mot interdit', () => {
     for (const t of [
@@ -127,7 +127,7 @@ describe('erreurs de paiement (4.4)', () => {
     expect(codeErreur(403, 'non_verifie')).toBe('non_verifie');
     expect(codeErreur(502, 'stripe')).toBe('ouverture');
     expect(codeErreur(400, 'requete')).toBe('inattendu');
-    expect(messageErreur('deja_abonne')).toBe('Tu es déjà abonné à Flair+.');
+    expect(messageErreur('deja_abonne')).toBe('Tu es déjà abonné à Seriiz+.');
     expect(messageErreur('essai_impossible', { dejaAbonne: true })).toBe(
       'Tu as déjà eu ton essai de 7 jours.',
     );

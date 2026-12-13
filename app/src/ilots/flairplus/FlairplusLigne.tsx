@@ -26,7 +26,7 @@ function Suppression() {
   if (!vu || !ui().delAbo) return null;
   return (
     <div class="fp-erreur" role="alert" data-fp="suppression-abonne">
-      <p>Ton abonnement Flair+ est encore actif. Arrête-le d'abord, puis supprime ton compte.</p>
+      <p>Ton abonnement Seriiz+ est encore actif. Arrête-le d'abord, puis supprime ton compte.</p>
       <button type="button" class="fp-btn" onClick={() => void gerer('suppression', dire)}>
         Gérer mon abonnement
       </button>
@@ -81,7 +81,7 @@ export function FlairplusLigne(props: Record<string, string> = {}) {
         )}
         {ligne.type === 'essai' && (
           <button type="button" class="fp-btn fp-btn-p" onClick={() => void gerer('profil')}>
-            Garder Flair+
+            Garder Seriiz+
           </button>
         )}
         <button type="button" class="fp-btn" data-fp="gerer" onClick={() => void gerer('profil')}>
@@ -89,7 +89,7 @@ export function FlairplusLigne(props: Record<string, string> = {}) {
         </button>
         <p class="pf-petit">Annuler, changer de formule ou de carte.</p>
         <button type="button" class="fp-lien" onClick={() => ouvrirPage('profil')}>
-          Voir Flair+
+          Voir Seriiz+
         </button>
       </div>
     </details>

@@ -46,11 +46,11 @@ export const lienDe = (type: TypeLien, code: string): string => {
 };
 
 export const messageAmi = (code: string): string =>
-  `Compare tes goûts avec les miens sur Flair : ${lienDe('ami', code)}`;
+  `Compare tes goûts avec les miens sur Seriiz : ${lienDe('ami', code)}`;
 export const messageCouple = (code: string): string =>
-  `Viens voir ce qu’on aimerait regarder à deux sur Flair. Réponds à quelques questions : ${lienDe('couple', code)}`;
+  `Viens voir ce qu’on aimerait regarder à deux sur Seriiz. Réponds à quelques questions : ${lienDe('couple', code)}`;
 export const messageGroupe = (nom: string, code: string): string =>
-  `Rejoins notre groupe « ${nom} » sur Flair : ${lienDe('groupe', code)}`;
+  `Rejoins notre groupe « ${nom} » sur Seriiz : ${lienDe('groupe', code)}`;
 
 /** Accord arrondi à 5 près, jamais 0 ni 100 ; rien tant que le serveur ne rend pas de nombre. */
 export function pourcentage(pct: number | null | undefined): number | null {

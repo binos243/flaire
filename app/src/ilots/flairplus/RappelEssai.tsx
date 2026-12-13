@@ -16,11 +16,11 @@ export function RappelEssai(_props: Record<string, string> = {}) {
   return (
     <section class="fp-rappel" aria-label="Fin de l'essai" data-fp="rappel">
       <p>
-        Ton essai Flair+ finit dans 2 jours. Pour le garder, ajoute ta carte. Sinon, tu reviens au
+        Ton essai Seriiz+ finit dans 2 jours. Pour le garder, ajoute ta carte. Sinon, tu reviens au
         gratuit.
       </p>
       <button type="button" class="fp-btn fp-btn-p" onClick={() => void gerer('rappel')}>
-        Garder Flair+
+        Garder Seriiz+
       </button>
       <button
         type="button"

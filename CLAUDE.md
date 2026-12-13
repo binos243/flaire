@@ -25,7 +25,7 @@ Tant que la bascule n'est pas faite : pousser `main` et `main:gh-pages`, puis v�
 
 1. **Aucun secret dans le dépôt.** Ni clé TMDB, ni clé secrète Stripe, RevenueCat ou régie pub, ni mot de passe, ni e-mail d'Aubin. Avant chaque commit : `npm run check` dans `app/` (il cherche les motifs de clés, de jetons et d'adresses e-mail personnelles dans tout le dépôt, `.git` exclu, et dans le bundle construit). Les secrets vivent dans Supabase Vault ou dans les secrets des fonctions edge.
 2. **Ne jamais modifier les données du compte d'Aubin** (titres, profil, ligne admin). Lecture seule. Pour tester, créer des comptes `*@example.com`, puis les supprimer (titres, profil, puis `auth.users`).
-3. **Jamais son nom ni celui de l'appli** dans une requête vers un service externe, recherche web comprise.
+3. **Jamais son nom ni celui de l'appli (Flair, Seriiz)** dans une requête vers un service externe, recherche web comprise.
 4. **Ni identifiant de modèle ni contournement de droits d'auteur** dans le code ou les commits. Aucun extrait de film.
 5. **Le site en ligne ne casse jamais.** L'ancienne version reste servie tant que la nouvelle n'est pas vérifiée en production.
 6. **Pas de boucle autonome ni de tâche planifiée** sans demande explicite d'Aubin.

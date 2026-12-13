@@ -40,7 +40,7 @@ export function titreDeQuestion(
   return { titre: "Alors, il t'a plu ?", sous: titre ?? null };
 }
 
-/** Ligne « prévu contre réel » : vu juste pour Adoré (4) ou Bien (3), « Pas cette fois » sinon. */
+/** Ligne « prévu contre réel » : vu juste pour Adoré (4) ou Bien (3) ; rien du tout sinon. */
 export function ligneJuste(
   prevu: number | null | undefined,
   etoiles: number,
@@ -49,9 +49,7 @@ export function ligneJuste(
   aide: string | null;
 } | null {
   if (typeof prevu !== 'number' || !Number.isFinite(prevu)) return null;
-  if (etoiles >= 3) return { ligne: `Flair avait prévu ${fr1(prevu)}. Vu juste.`, aide: null };
-  return {
-    ligne: `Flair avait prévu ${fr1(prevu)}. Pas cette fois.`,
-    aide: "Ta note l'aide à mieux viser.",
-  };
+  if (etoiles >= 3) return { ligne: `On avait prévu ${fr1(prevu)}. Vu juste.`, aide: null };
+  // une prévision ratée n'affiche rien : on ne montre que les réussites
+  return null;
 }

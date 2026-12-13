@@ -44,20 +44,20 @@ if (typeof window !== 'undefined') {
 
 const TEXTES: Record<Exclude<CasBandeau, 'aucun'>, { t: string; p: string; b?: string }> = {
   direct: {
-    t: 'Garde Flair sur ton téléphone',
+    t: 'Garde Seriiz sur ton téléphone',
     p: 'Une icône sur ton écran d’accueil. Rien à télécharger.',
     b: 'Installer',
   },
   ordinateur: {
-    t: 'Garde Flair sur ton écran',
+    t: 'Garde Seriiz sur ton écran',
     p: 'Ouvre le menu du navigateur, puis « Installer l’application ».',
   },
   'safari-iphone': {
-    t: 'Garde Flair sur ton iPhone',
+    t: 'Garde Seriiz sur ton iPhone',
     p: 'Appuie sur Partager, puis sur « Sur l’écran d’accueil ».',
   },
   integre: {
-    t: 'Ouvre Flair dans ton navigateur',
+    t: 'Ouvre Seriiz dans ton navigateur',
     p: 'Ici, l’installation ne marche pas. Copie le lien et ouvre-le dans ton navigateur.',
     b: 'Copier le lien',
   },
@@ -120,7 +120,7 @@ export function BandeauInstall(_props: Record<string, string> = {}) {
   return (
     <>
       {texte && (
-        <section class="bi" aria-label="Installer Flair" data-cas={cas}>
+        <section class="bi" aria-label="Installer Seriiz" data-cas={cas}>
           <button type="button" class="bi-x" aria-label="Fermer" onClick={fermer}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />

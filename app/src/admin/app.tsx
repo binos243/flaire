@@ -32,7 +32,7 @@ function Cadre({ children, sortie }: { children: preact.ComponentChildren; sorti
   return (
     <>
       <div class="entete">
-        <h1>Flair · admin</h1>
+        <h1>Seriiz · admin</h1>
         {sortie && (
           <button
             type="button"
@@ -49,7 +49,14 @@ function Cadre({ children, sortie }: { children: preact.ComponentChildren; sorti
 }
 
 function Connexion({ apres }: { apres: () => void }) {
-  const [email, setEmail] = useState('');
+  // L'adresse du compte est gardée sur l'appareil par le bouton « Espace admin » du Profil : un champ de moins à remplir.
+  const [email, setEmail] = useState(() => {
+    try {
+      return localStorage.getItem('seriiz-admin-mail') ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [mdp, setMdp] = useState('');
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
@@ -66,7 +73,7 @@ function Connexion({ apres }: { apres: () => void }) {
         else apres();
       }}
     >
-      <p class="mu">Connecte-toi avec ton compte Flair.</p>
+      <p class="mu">Connecte-toi avec ton compte Seriiz.</p>
       <div>
         <label for="a-mail">Adresse e-mail</label>
         <input
@@ -178,7 +185,7 @@ function Activation({ apres }: { apres: () => void }) {
     <div class="centre">
       <h2 style={{ marginTop: 0 }}>Active la double sécurité</h2>
       <p>
-        Installe une appli comme Google Authenticator sur ton téléphone, puis ajoute Flair avec le
+        Installe une appli comme Google Authenticator sur ton téléphone, puis ajoute Seriiz avec le
         code ci-dessous. Entre ensuite le code à 6 chiffres qu'elle affiche.
       </p>
       {erreur && (
@@ -207,7 +214,7 @@ function CodeExistant({ apres }: { apres: () => void }) {
   return (
     <div class="centre">
       <h2 style={{ marginTop: 0 }}>Code de sécurité</h2>
-      <p>Ouvre ton appli d'authentification et entre le code à 6 chiffres de Flair.</p>
+      <p>Ouvre ton appli d'authentification et entre le code à 6 chiffres de Seriiz.</p>
       {facteur && <SaisieCode facteur={facteur} apres={apres} titre="Code à 6 chiffres" />}
     </div>
   );
@@ -281,7 +288,7 @@ export function App() {
             href={LIEN_APPLI}
             style={{ textAlign: 'center', textDecoration: 'none' }}
           >
-            Retourner à l'appli Flair
+            Retourner à l'appli Seriiz
           </a>
         </div>
       </Cadre>

@@ -428,3 +428,114 @@ p.muted.small a[rel~="noopener"] {
 .sw input {
   flex: none;
 }
+
+/* Ce que tu aimes : trois lignes fortes, le positif d'abord */
+.pf-aime {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.pf-aime li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 18px / 1.25 var(--ui);
+}
+.pf-coeur {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(76, 214, 138, 0.16);
+  color: var(--ok);
+  font-size: 16px;
+}
+.pf-moins {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pf-moins h3 {
+  font: 600 14px / 1.3 var(--ui);
+  color: var(--mu);
+}
+.pf-moins ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  color: var(--mu);
+  font-size: 15px;
+}
+.pf-moins li::before {
+  content: "–";
+  margin-right: 8px;
+}
+
+/* Archétype : un personnage connu et le titre parfait */
+.pf-perso {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.pf-perso-n {
+  font: 700 17px / 1.25 var(--ui);
+}
+.pf-perso-t {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.pf-parfait {
+  flex: none;
+  width: 92px;
+  display: grid;
+  gap: 4px;
+}
+.pf-parfait img {
+  width: 64px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--s2);
+}
+.pf-parfait .pf-perso-n {
+  font-size: 14px;
+}
+
+/* On a vu juste : seulement des réussites */
+.pf-preds-liste {
+  list-style: none;
+  margin: 10px 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.pf-preds-liste li {
+  display: flex;
+  gap: 10px;
+}
+
+/* Compte */
+.pf-compte {
+  display: grid;
+  gap: 10px;
+}
+.pf-compte .pf-btn {
+  min-height: 48px;
+  text-align: center;
+  text-decoration: none;
+}
+.pf-sortie {
+  display: grid;
+  gap: 10px;
+}

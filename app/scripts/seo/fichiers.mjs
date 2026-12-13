@@ -26,12 +26,12 @@ export function sitemap(base, pages, date) {
 export function llms(base, pages, infos = []) {
   const liste = pages.map((p) => `- [${p.h1}](${base}${p.slug}/) : ${p.meta}`).join('\n');
   const liste2 = infos.map((p) => `- [${p.h1}](${base}${p.slug}/) : ${p.meta}`).join('\n');
-  return `# Flair
+  return `# Seriiz
 
-> Flair prédit la note que tu donnerais à un film ou une série avant que tu le regardes.
+> Seriiz prédit la note que tu donnerais à un film ou une série avant que tu le regardes.
 Il explique pourquoi, en « X fois sur 10 », sans jargon.
 Il dit aussi où voir chaque titre, toutes plateformes confondues.
-Les affiches et les données viennent de TMDB ; Flair n'est ni approuvé ni certifié par TMDB.
+Les affiches et les données viennent de TMDB ; Seriiz n'est ni approuvé ni certifié par TMDB.
 Chaque page ci-dessous est un classement expliqué, en français.
 
 ## Pages

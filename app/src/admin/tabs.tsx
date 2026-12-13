@@ -408,7 +408,7 @@ type PourToi = Record<
 export function PourToiBloc() {
   return (
     <>
-      <h2>Pour toi et Flair+</h2>
+      <h2>Pour toi et Seriiz+</h2>
       <Vue<PourToi> nom="admin_pourtoi">
         {(d) => (
           <div class="grille">
@@ -429,7 +429,7 @@ export function PourToiBloc() {
               ind={d.refus_sponsorise}
               format="sur10"
             />
-            <Indicateur nom="Essais Flair+" ind={d.essais} />
+            <Indicateur nom="Essais Seriiz+" ind={d.essais} />
             <Indicateur nom="Essais devenus payants" ind={d.essais_payants} format="pct" />
           </div>
         )}
@@ -450,7 +450,7 @@ export function RevenusTab() {
         <div class="grille">
           <Indicateur nom="Pub par jour" ind={d.pub_jour} />
           <Indicateur nom="Pub pour 1 000 pages vues" ind={d.pub_rpm} />
-          <Indicateur nom="Passage vers Flair+" ind={d.conversion} format="pct" />
+          <Indicateur nom="Passage vers Seriiz+" ind={d.conversion} format="pct" />
           <Indicateur nom="Essais devenus payants" ind={d.essais_payants} format="pct" />
           <Indicateur nom="Désabonnements" ind={d.desabonnements} />
           <Indicateur nom="Revenu mensuel" ind={d.mrr} />
@@ -511,7 +511,7 @@ type Reglages = {
 
 const NOMS: Record<string, string> = {
   pub_active: 'Publicité',
-  flairplus_actif: 'Flair+ (abonnement)',
+  flairplus_actif: 'Seriiz+ (abonnement)',
   sponsorise_actif: 'Cartes sponsorisées dans Pour toi',
   affiliation_active: 'Liens partenaires',
   offre_100_premiers: 'Offre des 100 premiers',
@@ -520,7 +520,7 @@ const NOMS: Record<string, string> = {
 /** Messages en français simple pour les refus du serveur sur l'abonnement (409 et 403). */
 export const MESSAGES_REFUS: Record<string, string> = {
   abonnement_actif:
-    "Cette personne a un abonnement Flair+ en cours. Il faut d'abord l'arrêter, puis recommencer.",
+    "Cette personne a un abonnement Seriiz+ en cours. Il faut d'abord l'arrêter, puis recommencer.",
   essai_impossible:
     "L'essai gratuit n'est plus possible pour ce compte : il a déjà été utilisé ou un abonnement existe.",
 };

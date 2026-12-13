@@ -174,7 +174,7 @@ function Balayage({
   const courant = tour?.ids.find((x) => !tour.reponses[x]);
   const t = courant ? cartes[courant] : null;
   const note = courant ? notePrevue(courant) : null;
-  const message = `J'ai fini mes ${TOUR} titres sur Flair. À ton tour : ${lienDe('couple', '').replace(/#.*/, '#ensemble')}`;
+  const message = `J'ai fini mes ${TOUR} titres sur Seriiz. À ton tour : ${lienDe('couple', '').replace(/#.*/, '#ensemble')}`;
   return (
     <div class="so-pleine" role="dialog" aria-label="Chacun balaie" data-so="balayage">
       <button type="button" class="so-retour" onClick={onFermer}>

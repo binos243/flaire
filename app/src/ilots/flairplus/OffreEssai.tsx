@@ -58,8 +58,8 @@ export function OffreEssai({ palier }: { palier: Palier }) {
       <h2 id="fp-offre-t">{palier === 30 ? 'Tu as noté 30 titres' : 'Tu as noté 60 titres'}</h2>
       <p>
         {palier === 30
-          ? 'Pour te remercier : 7 jours de Flair+, sans carte.'
-          : 'Tes 7 jours de Flair+ t’attendent toujours.'}
+          ? 'Pour te remercier : 7 jours de Seriiz+, sans carte.'
+          : 'Tes 7 jours de Seriiz+ t’attendent toujours.'}
       </p>
       <button
         type="button"

@@ -6,7 +6,7 @@ import { nouvelleSimul, simuler } from './lot3-simul';
 
 const ROUTES = ['pour-toi', 'noter', 'ensemble', 'chercher', 'liste', 'profil'];
 
-test('interrupteurs éteints : aucune trace de Flair+, #flairplus renvoie vers Pour toi', async ({
+test('interrupteurs éteints : aucune trace de Seriiz+, #flairplus renvoie vers Pour toi', async ({
   page,
   baseURL,
 }) => {

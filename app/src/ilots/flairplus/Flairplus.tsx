@@ -69,7 +69,7 @@ function lancerAttente(): void {
 abonnement.ecouter((e) => {
   if (e.abonne && MERCI.get() === 'attente') {
     MERCI.set('actif');
-    dire('Flair+ est actif.');
+    dire('Seriiz+ est actif.');
   }
 });
 
@@ -205,7 +205,7 @@ function PubVolontaire() {
     if (r.issue === 'accordee') {
       PUB.set('accordee');
       await import('../abonnement').then((m) => m.relire());
-      dire(`Flair+ est débloqué jusqu'à demain, ${heureCourte(r.jusqua)}.`);
+      dire(`Seriiz+ est débloqué jusqu'à demain, ${heureCourte(r.jusqua)}.`);
       return;
     }
     PUB.set('repos');
@@ -220,9 +220,9 @@ function PubVolontaire() {
         disabled={phase === 'encours'}
         onClick={lancer}
       >
-        Regarde une pub, débloque Flair+ pendant 24 h
+        Regarde une pub, débloque Seriiz+ pendant 24 h
       </button>
-      <p class="fp-petit">Regarde-la jusqu'au bout pour débloquer Flair+.</p>
+      <p class="fp-petit">Regarde-la jusqu'au bout pour débloquer Seriiz+.</p>
     </div>
   );
 }
@@ -257,7 +257,7 @@ function Gratuit() {
 function Ajoute({ sponsorise }: { sponsorise: boolean }) {
   return (
     <section class="fp-carte fp-plus" aria-labelledby="fp-a">
-      <h2 id="fp-a">Ce que Flair+ ajoute</h2>
+      <h2 id="fp-a">Ce que Seriiz+ ajoute</h2>
       <ul class="fp-liste">
         {[
           'Des filtres plus fins',
@@ -285,7 +285,7 @@ function Abonne() {
       </p>
       <section class="fp-carte" aria-labelledby="fp-actif">
         <div class="fp-tete">
-          <h2 id="fp-actif">{ligne?.titre ?? 'Flair+ actif'}</h2>
+          <h2 id="fp-actif">{ligne?.titre ?? 'Seriiz+ actif'}</h2>
           {ligne?.type === 'actif' && <span class="fp-pastille">Actif</span>}
         </div>
         {ligne?.type === 'essai' && (
@@ -295,7 +295,7 @@ function Abonne() {
             style={{ marginTop: '12px' }}
             onClick={() => void gerer('page')}
           >
-            Garder Flair+
+            Garder Seriiz+
           </button>
         )}
         <button
@@ -371,7 +371,7 @@ function RetourPaiement({ retour }: { retour: string }) {
         <h2>
           {moi.statut === 'essai'
             ? `Ton essai commence. Il finit le ${dateLongue(moi.finPeriode)}.`
-            : 'Merci. Flair+ est actif.'}
+            : 'Merci. Seriiz+ est actif.'}
         </h2>
         <button type="button" class="fp-btn fp-btn-p" onClick={sortir}>
           Retour à Pour toi
@@ -380,7 +380,7 @@ function RetourPaiement({ retour }: { retour: string }) {
     );
   return (
     <section class="fp-carte fp-etat" aria-live="polite" data-fp="verif">
-      <h2>{phase === 'attente' ? "Paiement reçu, l'activation arrive." : 'On active Flair+…'}</h2>
+      <h2>{phase === 'attente' ? "Paiement reçu, l'activation arrive." : 'On active Seriiz+…'}</h2>
     </section>
   );
 }
@@ -421,7 +421,7 @@ export function Flairplus(_props: Record<string, string> = {}) {
             <path d="m15 5-7 7 7 7" />
           </svg>
         </a>
-        <h1 id="fp-h1">Flair+</h1>
+        <h1 id="fp-h1">Seriiz+</h1>
       </div>
       {enRetour && <RetourPaiement retour={retour as string} />}
       {!enRetour && abonne && <Abonne />}
@@ -437,7 +437,7 @@ export function Flairplus(_props: Record<string, string> = {}) {
                   <h2 id="fp-p">Essaie 7 jours</h2>
                   <p style={{ marginTop: '6px' }}>Tu testes tout, sans carte bancaire.</p>
                   <p class="fp-petit" style={{ marginTop: '6px' }}>
-                    Au 7ᵉ jour, Flair+ s'arrête tout seul. Tu reviens au gratuit, sans rien perdre.
+                    Au 7ᵉ jour, Seriiz+ s'arrête tout seul. Tu reviens au gratuit, sans rien perdre.
                   </p>
                   <p class="fp-petit" style={{ marginTop: '6px' }}>
                     Pour le garder, ajoute ta carte avant la fin.
@@ -452,7 +452,7 @@ export function Flairplus(_props: Record<string, string> = {}) {
                 Sans engagement : tu arrêtes en quelques touchers depuis ton Profil.
               </p>
               <p class="fp-petit" style={{ marginTop: '4px' }}>
-                Flair+ dure jusqu'à la fin de la période payée.
+                Seriiz+ dure jusqu'à la fin de la période payée.
               </p>
             </section>
           ) : (

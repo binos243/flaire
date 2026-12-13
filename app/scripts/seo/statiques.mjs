@@ -6,14 +6,14 @@ export const PAGES_STATIQUES = [
   {
     slug: 'comment-ca-marche',
     h1: 'Comment ça marche',
-    meta: 'En 4 étapes : tu notes quelques titres, Flair prédit ta note, explique pourquoi et dit où voir chaque titre.',
+    meta: 'En 4 étapes : tu notes quelques titres, Seriiz prédit ta note, explique pourquoi et dit où voir chaque titre.',
     intro:
-      'Flair te dit si un film ou une série va te plaire avant que tu le regardes. Voici comment, en 4 étapes.',
+      'Seriiz te dit si un film ou une série va te plaire avant que tu le regardes. Voici comment, en 4 étapes.',
     corps: `<ol class="etapes">
 <li><h2>1. Tu notes quelques titres</h2><p>Tu choisis des films et des séries que tu connais et tu les notes. Quelques-uns suffisent pour démarrer.</p></li>
-<li><h2>2. Flair prédit ta note</h2><p>Pour un titre que tu n'as pas vu, Flair te donne la note que tu lui donnerais, en « X fois sur 10 ».</p></li>
-<li><h2>3. Flair explique pourquoi</h2><p>Chaque prédiction vient avec une raison simple, tirée de ce que tu as déjà aimé ou non.</p></li>
-<li><h2>4. Tu vois où le regarder</h2><p>Flair indique où voir chaque titre, sur toutes les plateformes, sans te limiter à une seule.</p></li>
+<li><h2>2. Seriiz prédit ta note</h2><p>Pour un titre que tu n'as pas vu, Seriiz te donne la note que tu lui donnerais, en « X fois sur 10 ».</p></li>
+<li><h2>3. Seriiz explique pourquoi</h2><p>Chaque prédiction vient avec une raison simple, tirée de ce que tu as déjà aimé ou non.</p></li>
+<li><h2>4. Tu vois où le regarder</h2><p>Seriiz indique où voir chaque titre, sur toutes les plateformes, sans te limiter à une seule.</p></li>
 </ol>
 <h2>Tes données, tu gardes la main</h2>
 <p>Tes notes servent à te conseiller, toi. Tu peux les modifier ou les retirer quand tu veux.</p>`,
@@ -21,7 +21,7 @@ export const PAGES_STATIQUES = [
   {
     slug: 'mentions-legales',
     h1: 'Mentions légales',
-    meta: 'Éditeur, hébergement et sources des données de Flair : les informations légales du site.',
+    meta: 'Éditeur, hébergement et sources des données de Seriiz : les informations légales du site.',
     intro:
       "Les informations ci-dessous sont à compléter par l'éditeur du site avant la mise en ligne définitive.",
     corps: `<h2>Éditeur du site</h2>

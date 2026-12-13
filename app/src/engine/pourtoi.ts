@@ -121,7 +121,7 @@ const AUDACIEUX_MIN = 6.5;
 export const MOINS_CONNUS_PLACES = 6;
 
 export const TEXTES_RANGEES = {
-  valeurs_sures: { titre: 'Valeurs sûres', sous: 'Des titres dont Flair est très sûr.' },
+  valeurs_sures: { titre: 'Valeurs sûres', sous: 'Des titres dont Seriiz est très sûr.' },
   nouveautes: { titre: 'Nouveautés pour toi', sous: 'Des sorties récentes à ton goût.' },
   nouveautes_loin: {
     titre: 'Sorties récentes pour toi',
@@ -135,7 +135,7 @@ export const TEXTES_RANGEES = {
     sous: "Des séries qu'on enchaîne sans lever la tête.",
   },
   comedie: { titre: 'Comédie chaleureuse', sous: 'Du rire sans cynisme.' },
-  pieges: { titre: 'Pièges à éviter', sous: 'Connus, mais Flair prévoit une note basse.' },
+  pieges: { titre: 'Pièges à éviter', sous: 'Connus, mais Seriiz prévoit une note basse.' },
 } as const;
 
 /* Rangées nommées d'après l'ADN (§1.6) : un trait qui fait monter la note. Ça traîne et Énigme dévoilée trop tôt

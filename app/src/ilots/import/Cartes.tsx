@@ -31,7 +31,7 @@ export function CarteImport() {
   return (
     <section class="so-carte" data-so="carte-import">
       <h2>Importe ton historique</h2>
-      <p>Netflix, Letterboxd ou Trakt : Flair marque ce que tu as déjà vu.</p>
+      <p>Netflix, Letterboxd ou Trakt : Seriiz marque ce que tu as déjà vu.</p>
       <button
         type="button"
         class="pt-btn pt-p"

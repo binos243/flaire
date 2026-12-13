@@ -94,7 +94,7 @@ export function rendrePage(page, base) {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Flair', item: base },
+        { '@type': 'ListItem', position: 1, name: 'Seriiz', item: base },
         { '@type': 'ListItem', position: 2, name: page.h1, item: url },
       ],
     },
@@ -106,14 +106,14 @@ export function rendrePage(page, base) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${ech(page.h1)} | Flair</title>
+<title>${ech(page.h1)} | Seriiz</title>
 <meta name="description" content="${ech(page.meta)}">
 <meta name="robots" content="index,follow">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0e0e12">
 <link rel="canonical" href="${ech(url)}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Flair">
+<meta property="og:site_name" content="Seriiz">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="${ech(page.h1)}">
 <meta property="og:description" content="${ech(page.meta)}">
@@ -126,7 +126,7 @@ ${ld}
 </head>
 <body>
 <div class="w">
-<header><a class="logo" href="${ech(base)}">Flair</a><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a></header>
+<header><a class="logo" href="${ech(base)}">Seriiz</a><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a></header>
 <main>
 <h1>${ech(page.h1)}</h1>
 <p>${ech(page.intro)}</p>
@@ -137,7 +137,7 @@ ${bouton}
 ${faq}
 </section>
 </main>
-<footer><p>Les affiches et les données viennent de TMDB. Flair n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
+<footer><p>Les affiches et les données viennent de TMDB. Seriiz n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
 </div>
 </body>
 </html>
@@ -149,7 +149,7 @@ function rendrePageStatique(page, base, url) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Flair', item: base },
+      { '@type': 'ListItem', position: 1, name: 'Seriiz', item: base },
       { '@type': 'ListItem', position: 2, name: page.h1, item: url },
     ],
   };
@@ -158,14 +158,14 @@ function rendrePageStatique(page, base, url) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${ech(page.h1)} | Flair</title>
+<title>${ech(page.h1)} | Seriiz</title>
 <meta name="description" content="${ech(page.meta)}">
 <meta name="robots" content="index,follow">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0e0e12">
 <link rel="canonical" href="${ech(url)}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Flair">
+<meta property="og:site_name" content="Seriiz">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="${ech(page.h1)}">
 <meta property="og:description" content="${ech(page.meta)}">
@@ -178,13 +178,13 @@ function rendrePageStatique(page, base, url) {
 </head>
 <body>
 <div class="w">
-<header><a class="logo" href="${ech(base)}">Flair</a><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a></header>
+<header><a class="logo" href="${ech(base)}">Seriiz</a><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a></header>
 <main>
 <h1>${ech(page.h1)}</h1>
 <p>${ech(page.intro)}</p>
 ${page.corps}
 </main>
-<footer><p>Les affiches et les données viennent de TMDB. Flair n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
+<footer><p>Les affiches et les données viennent de TMDB. Seriiz n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
 </div>
 </body>
 </html>

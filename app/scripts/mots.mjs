@@ -27,8 +27,8 @@ const INTERDITS = [
   [/\bTMDB\b/, 'TMDB (hors mentions légales)'],
   [/\btwists?\b/i, 'twist'],
   [/(^|[«"'>\s])Touche\b/, '« Touche »'],
-  [/\bFlair a vu juste\b/, '« Flair a vu juste »'],
-  [/\bFlair (te )?(devine|prédit)\b/, 'Flair sujet qui prédit'],
+  [/\bSeriiz a vu juste\b/, '« Flair a vu juste »'],
+  [/\b(Flair|Seriiz) (te )?(devine|prédit)\b/, 'Flair sujet qui prédit'],
 ];
 // Mentions obligatoires (attribution TMDB et JustWatch) : autorisées.
 const PERMIS = [/ni approuvé ni certifié/, /JustWatch/];

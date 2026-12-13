@@ -94,7 +94,7 @@ test('Profil replié avec 13 traits, ADN ouvert, déception visible seulement si
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     expect(await tout(page)).not.toMatch(INTERDITS);
     // Aucune trace de Flair+ ni de taux de déception tant que rien n'est ouvert.
-    expect(await tout(page)).not.toContain('Flair+');
+    expect(await tout(page)).not.toContain('Seriiz+');
     expect(await tout(page)).not.toMatch(/déçu/i);
     await page.screenshot({ path: `${CAPTURES}/profil.png` });
 

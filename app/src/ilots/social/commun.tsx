@@ -44,11 +44,11 @@ export function VerifieTonEmail({ places }: { places: number | null }) {
 export function SocialFerme({ onPlusTard }: { onPlusTard?: () => void }) {
   return (
     <section class="so-carte so-centre" data-so="ferme">
-      <h2>Amis et groupes : Flair+</h2>
-      <p>Les 100 places gratuites sont prises. Les amis sont dans Flair+.</p>
+      <h2>Amis et groupes : Seriiz+</h2>
+      <p>Les 100 places gratuites sont prises. Les amis sont dans Seriiz+.</p>
       <p class="pt-petit">Le couple reste gratuit.</p>
       <a class="pt-btn pt-p" href="#flairplus">
-        Voir Flair+
+        Voir Seriiz+
       </a>
       {onPlusTard ? (
         <button type="button" class="pt-lien" onClick={onPlusTard}>

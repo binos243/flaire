@@ -183,9 +183,7 @@ describe('liste de 10 titres, réponses dans n importe quel ordre', () => {
     expect(ligneReponse({ id: 'a', genre: 'note', etoiles: 4, prevu: 8.4 })).toBe(
       'Adoré · On avait prévu 8,4 : vu juste',
     );
-    expect(ligneReponse({ id: 'a', genre: 'note', etoiles: 1, prevu: 6.1 })).toBe(
-      "Pas aimé · On avait prévu 6,1 : c'est noté, on corrige",
-    );
+    expect(ligneReponse({ id: 'a', genre: 'note', etoiles: 1, prevu: 6.1 })).toBe('Pas aimé');
     expect(ligneReponse({ id: 'a', genre: 'note', etoiles: 3, prevu: null })).toBe('Bien');
     expect(ligneReponse({ id: 'a', genre: 'pas_vu' })).toBe('Pas vu');
     expect(ligneReponse({ id: 'a', genre: 'envie' })).toBe('À voir');

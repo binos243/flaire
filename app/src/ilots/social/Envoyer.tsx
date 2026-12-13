@@ -63,7 +63,7 @@ export function Envoyer({
   const ailleurs = async () => {
     try {
       await partagerTexte(
-        `Je pense à toi pour ${t?.titre ?? 'un titre'}. Compare nos goûts sur Flair : ${lienDe('ami', await monCodeAmi())}`,
+        `Je pense à toi pour ${t?.titre ?? 'un titre'}. Compare nos goûts sur Seriiz : ${lienDe('ami', await monCodeAmi())}`,
         'Message copié.',
       );
     } catch {

@@ -62,7 +62,7 @@ test('10 titres en liste, verrou anonyme, déblocage, récompense, feuille Déj�
     // Une note : la ligne garde la réponse et la prévision figée.
     await lignes.first().getByRole('button', { name: 'Adoré', exact: true }).click();
     await expect(lignes.first().locator('.nt-l-reponse')).toContainText(
-      /^Adoré( · On avait prévu \d,\d : (vu juste|c'est noté, on corrige))?$/,
+      /^Adoré( · On avait prévu \d,\d : vu juste)?$/,
       { timeout: 15000 },
     );
     await expect(lignes.first().locator('.nt-l-reponse')).toContainText('On avait prévu');
@@ -113,12 +113,9 @@ test('10 titres en liste, verrou anonyme, déblocage, récompense, feuille Déj�
       ).Flair.actions.vuNoter(i as string, 'pour_toi');
     }, id);
     await feuille.locator('.vu-note[data-etoiles="4"]').click();
-    await expect(feuille).toContainText(
-      /On avait prévu \d,\d : (vu juste|c'est noté, on corrige)\./,
-      {
-        timeout: 10000,
-      },
-    );
+    await expect(feuille).toContainText(/(On avait prévu \d,\d : vu juste|C'est noté)\./, {
+      timeout: 10000,
+    });
     await expect(feuille).toHaveCount(0, { timeout: 8000 });
     expect(
       await page.evaluate(() => (window as unknown as { __issue: Promise<string> }).__issue),

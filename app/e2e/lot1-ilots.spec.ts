@@ -97,13 +97,13 @@ test('bulle Valeur sûre : chiffre perso, chiffre des testeurs, aucun chiffre', 
   await expect(bulle).toHaveCount(0);
 
   await ouvrir({ v: 1, n: 3 });
-  await expect(bulle).toContainText('les testeurs de Flair les ont aimés 8 fois sur 10');
+  await expect(bulle).toContainText('les testeurs de Seriiz les ont aimés 8 fois sur 10');
   await page.mouse.click(190, 60); // toucher hors de la feuille
   await expect(bulle).toHaveCount(0);
 
   rpc = { v: 0.8, n: 12, personnes: 3 };
   await ouvrir({ v: 1, n: 3 });
-  await expect(bulle).toContainText('Flair est très confiant pour ce titre.');
+  await expect(bulle).toContainText('Seriiz est très confiant pour ce titre.');
   await expect(bulle).not.toContainText('fois sur 10');
   await bulle.getByRole('button', { name: 'Compris' }).click();
   await expect(bulle).toHaveCount(0);

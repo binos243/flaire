@@ -16,15 +16,15 @@ export function useAbonnement(): { etat: EtatAbonnement; moi: Moi } {
 const FEUILLES: Record<Fonction, { titre: string; phrase: string }> = {
   filtres: {
     titre: 'Des filtres plus fins',
-    phrase: 'C’est dans Flair+. Les filtres de base restent gratuits.',
+    phrase: 'C’est dans Seriiz+. Les filtres de base restent gratuits.',
   },
   avatar: {
     titre: 'Ton avatar, à ton goût',
-    phrase: 'Change ses couleurs et sa carte avec Flair+.',
+    phrase: 'Change ses couleurs et sa carte avec Seriiz+.',
   },
   statistiques: {
     titre: 'Tes statistiques',
-    phrase: 'Ton bilan et tes chiffres sont dans Flair+.',
+    phrase: 'Ton bilan et tes chiffres sont dans Seriiz+.',
   },
 };
 
@@ -58,7 +58,7 @@ function Feuille() {
           data-fp="voir"
           onClick={() => ouvrirPage('feuille', f.fonction)}
         >
-          Voir Flair+
+          Voir Seriiz+
         </button>
         <button type="button" class="fp-lien" onClick={() => feuille.set(null)}>
           Pas maintenant

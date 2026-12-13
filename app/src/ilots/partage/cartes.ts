@@ -40,14 +40,14 @@ export function textesCarte(s: SpecCarte): Bloc[] {
       b.push({ t: 'corps', texte: `${t.nom} · ${t.force}` });
     b.push({ t: 'grand', texte: 'Et toi, tu aimes quoi ?' });
   } else if (s.modele === 'compare') {
-    b.push({ t: 'petit', texte: 'Flair' });
+    b.push({ t: 'petit', texte: 'Seriiz' });
     b.push({ t: 'grand', texte: 'Compare-toi à moi' });
     b.push({ t: 'corps', texte: 'Combien de goûts a-t-on en commun ?' });
     b.push({ t: 'petit', texte: 'Une minute, sans compte.' });
   } else {
     b.push({
       t: 'petit',
-      texte: s.prenoms ? `${s.prenoms[0]} et ${s.prenoms[1]} sur Flair` : 'Nous deux sur Flair',
+      texte: s.prenoms ? `${s.prenoms[0]} et ${s.prenoms[1]} sur Seriiz` : 'Nous deux sur Seriiz',
     });
     b.push({ t: 'grand', texte: s.pct != null ? 'Vos goûts se ressemblent' : 'On regarde à deux' });
     if (s.attire && s.format === 'story')
@@ -69,13 +69,13 @@ export function nombresSurCarte(blocs: Bloc[]): number {
 }
 
 export function messagePartage(s: SpecCarte, lien: string): string {
-  if (s.modele === 'adn') return `Voilà mes goûts de films et séries sur Flair. Et toi ? ${lien}`;
+  if (s.modele === 'adn') return `Voilà mes goûts de films et séries sur Seriiz. Et toi ? ${lien}`;
   if (s.modele === 'compare')
     return `Compare-toi à moi : combien de goûts a-t-on en commun ? ${lien}`;
   const phrase = s.pct != null ? 'nos goûts se ressemblent' : 'on cherche quoi regarder à deux';
   return s.prenoms
-    ? `${s.prenoms[0]} et moi : ${phrase} sur Flair. ${lien}`
-    : `Nous deux : ${phrase} sur Flair. ${lien}`;
+    ? `${s.prenoms[0]} et moi : ${phrase} sur Seriiz. ${lien}`
+    : `Nous deux : ${phrase} sur Seriiz. ${lien}`;
 }
 
 const POLICES = {

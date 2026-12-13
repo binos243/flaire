@@ -133,7 +133,10 @@ export function ligneReponse(r: Reponse): string {
   if (r.genre === 'envie') return 'À voir';
   const mot = r.etoiles ? motDe(r.etoiles) : '';
   if (!r.etoiles || r.prevu === null || r.prevu === undefined) return mot;
-  return `${mot} · On avait prévu ${fr1(r.prevu)} : ${etaitJuste(r.prevu, r.etoiles) ? 'vu juste' : "c'est noté, on corrige"}`;
+  // une prévision ratée n'affiche rien
+  return etaitJuste(r.prevu, r.etoiles)
+    ? `${mot} · On avait prévu ${fr1(r.prevu)} : vu juste`
+    : mot;
 }
 
 /** Titre du bloc de la liste : « N titres notés ». */

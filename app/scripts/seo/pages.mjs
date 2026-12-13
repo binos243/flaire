@@ -64,11 +64,11 @@ function pageComme(catalogue, [slug, nom, cle, h1], serie) {
       serie
         ? [
             'Où regarder ces séries ?',
-            'Chaque carte indique la plateforme. Flair te dit où voir chaque titre, toutes plateformes confondues.',
+            'Chaque carte indique la plateforme. Seriiz te dit où voir chaque titre, toutes plateformes confondues.',
           ]
         : [
             'Ces films sont-ils récents ?',
-            "Chaque carte donne l'année. Flair privilégie les titres que tu peux voir maintenant.",
+            "Chaque carte donne l'année. Seriiz privilégie les titres que tu peux voir maintenant.",
           ],
     ],
   };
@@ -98,7 +98,7 @@ export function construirePages(catalogue) {
         ],
         [
           "Comment choisir quand on n'aime pas les mêmes choses ?",
-          "Dans Flair, chacun note quelques titres et l'appli propose ce qui plaît aux deux (fonction Ensemble).",
+          "Dans Seriiz, chacun note quelques titres et l'appli propose ce qui plaît aux deux (fonction Ensemble).",
         ],
       ],
     ),
@@ -115,7 +115,7 @@ export function construirePages(catalogue) {
         ],
         [
           'Comment savoir si une série a une vraie fin ?',
-          'Flair le repère dans chaque fiche : le détail « histoire bouclée » est affiché.',
+          'Seriiz le repère dans chaque fiche : le détail « histoire bouclée » est affiché.',
         ],
       ],
     ),
@@ -132,7 +132,7 @@ export function construirePages(catalogue) {
         ],
         [
           'Ces valeurs sûres sont-elles faites pour moi ?',
-          'Ici, elles sont choisies pour tout le monde. Dans Flair, elles sont calculées pour toi après quelques notes.',
+          'Ici, elles sont choisies pour tout le monde. Dans Seriiz, elles sont calculées pour toi après quelques notes.',
         ],
       ],
     ),

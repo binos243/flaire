@@ -51,7 +51,7 @@ export function BulleValeurSure(_props: Record<string, string> = {}) {
 
   if (!ouverte) return null;
   const fermer = () => bulleValeurSure.set(null);
-  let phrase: preact.ComponentChildren = 'Flair est très confiant pour ce titre.';
+  let phrase: preact.ComponentChildren = 'Seriiz est très confiant pour ce titre.';
   let base = 'On te donnera un chiffre quand on aura assez de titres vérifiés.';
   if (chiffre?.source === 'perso') {
     phrase = (
@@ -63,8 +63,8 @@ export function BulleValeurSure(_props: Record<string, string> = {}) {
   } else if (chiffre?.source === 'collectif') {
     phrase = (
       <>
-        Les titres avec ce badge, les testeurs de Flair les ont aimés <b>{chiffre.x} fois sur 10</b>
-        .
+        Les titres avec ce badge, les testeurs de Seriiz les ont aimés{' '}
+        <b>{chiffre.x} fois sur 10</b>.
       </>
     );
     base = `Sur ${chiffre.n} titres. Le tien viendra avec tes notes.`;

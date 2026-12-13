@@ -9,7 +9,11 @@ export default defineConfig({
   plugins: [preact()],
   build: {
     rollupOptions: {
-      input: { main: resolve(__dirname, 'index.html'), admin: resolve(__dirname, 'admin.html') },
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        admin: resolve(__dirname, 'admin.html'),
+        adminCourt: resolve(__dirname, 'admin/index.html'),
+      },
     },
   },
   server: { fs: { allow: ['..'] } },

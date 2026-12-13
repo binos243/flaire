@@ -120,7 +120,7 @@
     var w = pendingWrites; pendingWrites = {};
     Object.keys(w).forEach(function (k) {
       try { window.localStorage.setItem(k, JSON.stringify(w[k])); }
-      catch (e) { if (window.console) console.warn('Flair : stockage local plein ou interdit'); }
+      catch (e) { if (window.console) console.warn('Seriiz : stockage local plein ou interdit'); }
     });
   }
   function saveCache() { if (state.compte.userId) lsSet(cacheKey('titres'), dbDocs); }
@@ -139,7 +139,7 @@
     inflight[id] = (inflight[id] || 0) + 1;
     var done = function () { if (--inflight[id] <= 0) delete inflight[id]; };
     return p.then(function (r) { done(); if (state.error === 'sauvegarde') { state.error = null; emit(); } return r; }, function (e) {
-      done(); state.error = 'sauvegarde'; emit(); if (window.console) console.warn('Flair : sauvegarde échouée', e && e.code); return null;
+      done(); state.error = 'sauvegarde'; emit(); if (window.console) console.warn('Seriiz : sauvegarde échouée', e && e.code); return null;
     });
   }
   function writeDoc(id, doc) {
@@ -692,7 +692,7 @@
     return new Promise(function (resolve, reject) {
       var d;
       try { d = JSON.parse(s); } catch (e) { return reject(err('invalid_json', 'JSON illisible')); }
-      if (!d || d.app !== 'flair' || !Array.isArray(d.titres)) return reject(err('invalid_json', 'Fichier Flair non reconnu'));
+      if (!d || d.app !== 'flair' || !Array.isArray(d.titres)) return reject(err('invalid_json', 'Fichier Seriiz non reconnu'));
       var ajoutes = 0, maj = 0, jobs = [];
       d.titres.forEach(function (o) {
         if (!o || typeof o !== 'object' || !o.titre || !o.annee) return;

@@ -234,14 +234,14 @@
   function cp() { return ds().compte || { etat: 'chargement' }; }
   function partner() { return ds().partenaire || null; }
   function partnerName() { var p = partner(); return (p && p.prenom) || 'Partenaire'; }
-  function viewLoading() { return '<div class="auth"><h1>Flair</h1><div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow">Ouverture de ton compte…</div></div></div>'; }
+  function viewLoading() { return '<div class="auth"><h1>Seriiz</h1><div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow">Ouverture de ton compte…</div></div></div>'; }
   var EYE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   function passField(id, bind, label, auto, val) {
     return '<div class="field"><label for="' + id + '">' + label + '</label><div class="pw"><input type="' + (S.aShow ? 'text' : 'password') + '" id="' + id + '" name="' + (auto === 'current-password' ? 'password' : id) + '" data-bind="' + bind + '" value="' + esc(val) + '" autocomplete="' + auto + '" autocapitalize="off" spellcheck="false" required>' +
       '<button type="button" class="eye" data-act="eye" aria-label="' + (S.aShow ? 'Masquer le mot de passe' : 'Afficher le mot de passe') + '" aria-pressed="' + S.aShow + '">' + EYE + '</button></div></div>';
   }
   function viewAuth() {
-    var two = S.aStep === 2, h = '<div class="auth">' + (cp().etat === 'deconnecte' ? '<button class="linkbtn dback" type="button" data-act="dback">← Retour</button>' : '') + '<h1>Flair</h1>';
+    var two = S.aStep === 2, h = '<div class="auth">' + (cp().etat === 'deconnecte' ? '<button class="linkbtn dback" type="button" data-act="dback">← Retour</button>' : '') + '<h1>Seriiz</h1>';
     if (demoPicks().length && cp().etat === 'deconnecte') h += '<p class="dnote" role="status">Tes ' + (demoPicks().length > 1 ? demoPicks().length + ' coups de cœur seront gardés' : 'coup de cœur sera gardé') + '.</p>';
     if (!two) {
       h += '<p class="lead">Des films et des séries choisis pour toi, avec la note que tu vas leur donner.</p><form class="form panel" data-form="auth" novalidate>' +
@@ -253,7 +253,7 @@
       else h += '<p class="fnote">Pas encore de compte ? Saisis ton adresse et un mot de passe : on te propose de le créer.</p>';
       return h + '</form>' + ATTR + '</div>';
     }
-    h += '<h2 style="margin:6px 0 0">Bienvenue sur Flair</h2><p class="lead">Aucun compte avec cette adresse : créons le tien.</p><form class="form panel" data-form="creer" novalidate>' +
+    h += '<h2 style="margin:6px 0 0">Bienvenue sur Seriiz</h2><p class="lead">Aucun compte avec cette adresse : créons le tien.</p><form class="form panel" data-form="creer" novalidate>' +
       '<p style="margin:0;overflow-wrap:anywhere"><b>' + esc(S.aEmail.trim()) + '</b><br><button class="linkbtn" type="button" data-act="notme" style="padding:0">Ce n’est pas mon adresse</button></p>' +
       '<input type="email" name="email" value="' + esc(S.aEmail.trim()) + '" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="ghost">' +
       '<div class="field"><label for="a-prenom">Prénom</label><input type="text" id="a-prenom" name="prenom" data-bind="aPrenom" value="' + esc(S.aPrenom) + '" autocomplete="given-name" required></div>' +
@@ -264,7 +264,7 @@
     h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : 'Créer mon compte') + '</button></form>' + ATTR + '</div>';
     return h;
   }
-  var AUTH_ERR = { deja_inscrit: 'Cette adresse a déjà un compte.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais depuis cette connexion, réessaie dans une heure.', reseau: 'Pas de connexion au serveur.', identifiants: 'Mot de passe incorrect.', reserve: 'Cette action est réservée.', confirme: 'Les deux mots de passe ne sont pas identiques.', abonnement_actif: 'Ton abonnement Flair+ est encore actif. Arrête-le d’abord dans Profil, puis supprime ton compte.' };
+  var AUTH_ERR = { deja_inscrit: 'Cette adresse a déjà un compte.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais depuis cette connexion, réessaie dans une heure.', reseau: 'Pas de connexion au serveur.', identifiants: 'Mot de passe incorrect.', reserve: 'Cette action est réservée.', confirme: 'Les deux mots de passe ne sont pas identiques.', abonnement_actif: 'Ton abonnement Seriiz+ est encore actif. Arrête-le d’abord dans Profil, puis supprime ton compte.' };
   function authErr(e) { return AUTH_ERR[e && e.code] || 'Une erreur est survenue. Réessaie dans un instant.'; }
   function doAuth() {
     if (S.aBusy || !D) return;
@@ -300,7 +300,7 @@
   }
   function viewImport() {
     var n = (ds().importLocal && ds().importLocal.n) || 0;
-    return '<div class="auth"><h1>Bienvenue</h1><section class="panel" aria-labelledby="imp-h"><h2 id="imp-h">Tes notes sont déjà là</h2><p>Tu as déjà des notes Flair sur cet appareil (' + n + ' titre' + (n > 1 ? 's' : '') + '). Les reprendre dans ton compte ?</p>' +
+    return '<div class="auth"><h1>Bienvenue</h1><section class="panel" aria-labelledby="imp-h"><h2 id="imp-h">Tes notes sont déjà là</h2><p>Tu as déjà des notes Seriiz sur cet appareil (' + n + ' titre' + (n > 1 ? 's' : '') + '). Les reprendre dans ton compte ?</p>' +
       (S.err.imp ? '<div class="banner" role="alert"><span>' + esc(S.err.imp) + '</span></div>' : '') +
       '<div class="form"><button class="btn btn-p" type="button" data-act="importlocal"' + (S.impBusy ? ' disabled' : '') + '>' + (S.impBusy ? 'Reprise en cours…' : 'Reprendre mes notes') + '</button><button class="btn" type="button" data-act="noimport"' + (S.impBusy ? ' disabled' : '') + '>Non, faire le questionnaire</button></div></section></div>';
   }
@@ -555,7 +555,7 @@
     h += '<div data-ilot="rappel-essai"></div>';
     h += '<div data-ilot="pourtoi"></div>';
     h += '<div data-ilot="lendemain"></div>';
-    h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Flair ?</button></p>';
+    h += '<p style="text-align:center;margin:24px 0 0"><button class="linkbtn" type="button" data-act="gotoavis">Un avis sur Seriiz ?</button></p>';
     return h;
   }
 
@@ -567,7 +567,7 @@
   /* ---------- Ensemble ---------- */
   function inviteMsg() {
     var code = (ds().profil || {}).code_partage || '', adr = location.origin + location.pathname;
-    return 'Viens voir ce qu’on aimerait regarder à deux sur Flair. Réponds à quelques questions : ' + adr + '#/i/' + code;
+    return 'Viens voir ce qu’on aimerait regarder à deux sur Seriiz. Réponds à quelques questions : ' + adr + '#/i/' + code;
   }
   function viewEnsemble() { return '<div data-ilot="ensemble"></div>'; }
   function coupleHtml() {
@@ -728,7 +728,7 @@
     if (S.fDone) return h + '<p style="margin:0" role="status"><b>Merci, Aubin le lira.</b></p><button class="btn" type="button" data-act="avisagain" style="margin-top:12px">Écrire un autre avis</button></div></section>';
     h += '<form class="form" data-form="avis" novalidate><div><p class="lbl" style="margin-top:0" id="f-l">Ta note de 1 à 5</p><div class="chips" role="group" aria-labelledby="f-l">' +
       [1, 2, 3, 4, 5].map(function (n) { return '<button class="chip" type="button" data-act="fnote" data-v="' + n + '" aria-pressed="' + (S.fNote === n) + '" aria-label="' + n + ' sur 5" style="min-width:48px;justify-content:center">' + n + '</button>'; }).join('') + '</div></div>' +
-      '<div><p class="lbl" id="f-r">Recommanderais-tu Flair à un ami ? <span class="muted">(facultatif)</span></p><div class="reco" role="group" aria-labelledby="f-r">' +
+      '<div><p class="lbl" id="f-r">Recommanderais-tu Seriiz à un ami ? <span class="muted">(facultatif)</span></p><div class="reco" role="group" aria-labelledby="f-r">' +
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button class="chip" type="button" data-act="freco" data-v="' + n + '" aria-pressed="' + (S.fReco === n) + '" aria-label="' + n + ' sur 10">' + n + '</button>'; }).join('') + '</div><div class="reco-l"><span>Pas du tout</span><span>Sans hésiter</span></div></div>' +
       '<div class="field"><label for="f-text">Ton message</label><textarea id="f-text" data-bind="fText" maxlength="2000" placeholder="Ce qui marche, ce qui te gêne, ce qui manque">' + esc(S.fText) + '</textarea></div>' +
       (S.fErr ? '<p class="fnote" role="alert" style="color:var(--ac)">' + esc(S.fErr) + '</p>' : '') +
@@ -853,11 +853,11 @@
     h += '<div class="panel pgs">' + prog('Testeurs actifs sur 7 jours (objectif : 15 testeurs actifs sur 4 semaines)', +m.actifs_7j || 0, 15, (m.inscrits || 0) + ' inscrits au total') + prog('Prédictions vérifiées', tt.n || 0, 100) + '</div>';
     h += '<div class="inds">';
     h += ind('Justesse des recommandations', '<b>' + fp(I.i1) + '</b>', 'dont adorés : ' + esc(fp(I.i1b)), '75 % ou plus', I.s1, 'n = ' + (reco.n || 0) + ' (min. 20)', 'Part des titres recommandés que tu as ensuite aimés.', I.i1 == null || (reco.n || 0) < 20);
-    h += ind('Fiabilité du mode « Sûr à 95 % »', '<b>' + fp(I.i2) + '</b>', '', '90 % ou plus', I.s2, 'n = ' + (sur.n || 0) + ' (min. 20)', 'Quand Flair affirme que tu vas aimer, il a raison dans ce pourcentage des cas.', I.i2 == null || (sur.n || 0) < 20);
-    h += ind('Activation', '<b>' + fp(I.i3) + '</b>', '', '70 % ou plus', I.s3, 'n = ' + (act.inscrits || 0) + ' inscrits (min. 5)', 'Inscrits qui ont noté au moins 10 titres : Flair les connaît assez pour bien conseiller.', I.i3 == null || (act.inscrits || 0) < 5);
+    h += ind('Fiabilité du mode « Sûr à 95 % »', '<b>' + fp(I.i2) + '</b>', '', '90 % ou plus', I.s2, 'n = ' + (sur.n || 0) + ' (min. 20)', 'quand Seriiz affirme que tu vas aimer, il a raison dans ce pourcentage des cas.', I.i2 == null || (sur.n || 0) < 20);
+    h += ind('Activation', '<b>' + fp(I.i3) + '</b>', '', '70 % ou plus', I.s3, 'n = ' + (act.inscrits || 0) + ' inscrits (min. 5)', 'Inscrits qui ont noté au moins 10 titres : Seriiz les connaît assez pour bien conseiller.', I.i3 == null || (act.inscrits || 0) < 5);
     var retVide = (s2.eligibles || 0) === 0;
     h += ind('Rétention', '<b>' + esc(fp(I.r2)) + '</b><span class="and">à 2 sem.</span><b>' + esc(fp(I.r4)) + '</b><span class="and">à 4 sem.</span>', retVide ? 'mesurable 14 jours (puis 28) après les premières inscriptions' : '', '40 % à 2 semaines, 25 % à 4 semaines', I.sret, 'éligibles : ' + (s2.eligibles || 0) + ' et ' + (s4.eligibles || 0) + ' (min. 5)', 'Testeurs qui reviennent la 2e puis la 4e semaine après leur inscription.', retVide && !(s4.eligibles));
-    h += ind('Satisfaction', '<b>' + (I.moy == null ? '–' : fr1(I.moy) + '/5') + '</b><span class="and">NPS</span><b>' + (I.nps == null ? '–' : (I.nps > 0 ? '+' : '') + Math.round(I.nps)) + '</b>', '', 'note 4/5 ou plus, NPS +30 ou plus', I.ssat, (sat.n || 0) + ' avis (min. 5)', 'Note moyenne des avis, et part des testeurs qui recommandent Flair moins ceux qui le déconseillent.', !(sat.n > 0));
+    h += ind('Satisfaction', '<b>' + (I.moy == null ? '–' : fr1(I.moy) + '/5') + '</b><span class="and">NPS</span><b>' + (I.nps == null ? '–' : (I.nps > 0 ? '+' : '') + Math.round(I.nps)) + '</b>', '', 'note 4/5 ou plus, NPS +30 ou plus', I.ssat, (sat.n || 0) + ' avis (min. 5)', 'Note moyenne des avis, et part des testeurs qui recommandent Seriiz moins ceux qui le déconseillent.', !(sat.n > 0));
     h += '</div>';
     h += '<p class="sec2">Justesse sur toutes les prédictions vérifiées : <b>' + esc(fp(pc(tt.justes, tt.n))) + '</b> (n = ' + esc(tt.n || 0) + ')</p>';
     h += '<div class="charts"><div class="panel"><h3 class="ch-t">Inscrits et actifs</h3><p class="ch-s">30 derniers jours</p><div class="leg"><span><i class="lg lb"></i>Actifs par jour</span><span><i class="lg ll"></i>Inscrits cumulés</span></div><div class="vz" data-chart="jours"></div></div>';
@@ -941,7 +941,7 @@
   document.addEventListener('pointerdown', function (e) { var t = e.target && e.target.getAttribute && e.target.getAttribute('data-tip'); tipShow(t, e.clientX, e.clientY); });
   document.addEventListener('scroll', function () { tipShow(null); }, true);
   function viewAdmin() {
-    var h = head('Tableau de bord', 'Suivi des testeurs de Flair.');
+    var h = head('Tableau de bord', 'Suivi des testeurs de Seriiz.');
     h += '<p><a href="#profil">← Retour au profil</a></p>';
     if (S.adminChecked !== cp().userId) return h + '<div class="loader" role="status"><span class="spin" aria-hidden="true"></span><div class="grow">Vérification…</div></div>';
     if (!S.isAdmin) return h + '<div class="empty"><p>Cet écran est réservé à l’administrateur.</p></div>';
@@ -1195,7 +1195,7 @@
     if (r === 'flairplus' && F.ilots && F.ilots.flairplusOuvert && !F.ilots.flairplusOuvert() && !(F.ilots.abonnementEnAttente && F.ilots.abonnementEnAttente())) { r = 'pour-toi'; if (location.hash.split('?')[0] === '#flairplus') history.replaceState(null, '', '#pour-toi' + (location.hash.indexOf('?') >= 0 ? location.hash.slice(location.hash.indexOf('?')) : '')); }
     var changed = r !== S.route; S.route = r;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a, .loupe'), function (a) { if (a.getAttribute('data-route') === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    document.title = 'Flair';
+    document.title = 'Seriiz';
     if (changed) window.scrollTo(0, 0);
   }
 
@@ -1574,6 +1574,9 @@
     },
     /* E-mail : « Garde tes résultats » en feuille (src/ilots/accueil/FeuilleGarde.tsx) ; promesse vraie quand le compte a son e-mail. */
     garder: function (raison) { return F.ilots && F.ilots.garder ? F.ilots.garder(raison) : Promise.resolve(false); },
+    /* Seriiz : compte administrateur (lu une fois par compte) et déconnexion, pour les boutons du Profil (îlot). */
+    estAdmin: function () { return !!S.isAdmin; },
+    deconnecter: function () { doLogout(); },
     ouvrir: function (id) { ouvrirFiche(id, ORIG[S.route] || 'pour_toi'); },
     rendre: function () { render(); }
   };

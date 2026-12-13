@@ -365,7 +365,9 @@ export function Import() {
             </>
           )}
           {bilan.deja > 0 ? (
-            <p class="pt-petit">{bilan.deja} titres étaient déjà dans Flair. On n’a rien changé.</p>
+            <p class="pt-petit">
+              {bilan.deja} titres étaient déjà dans Seriiz. On n’a rien changé.
+            </p>
           ) : null}
           {tronque ? <p class="pt-petit">On prend les 1 500 plus récents.</p> : null}
           {bilan.nonReconnus.length > 0 ? (

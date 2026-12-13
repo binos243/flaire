@@ -97,3 +97,74 @@ export function ligneDeception(
 
 /** Teintes proposées par le crayon de l'avatar (Flair+). */
 export const TEINTES_AVATAR = [350, 20, 45, 140, 210, 280] as const;
+
+/* ---------- « Ce que tu aimes » : ce qui plaît d'abord, ce qui plaît moins ensuite ---------- */
+
+/** Un trait en mots simples, dit pour ce qui plaît (`aime`) et pour ce qui plaît moins (`moins`). */
+export const MOTS_GOUTS: Readonly<Record<string, { aime: string; moins: string }>> = {
+  eni: { aime: 'Les énigmes à résoudre', moins: 'Les énigmes compliquées' },
+  ruse: { aime: 'Les malins qui gagnent par la tête', moins: 'Les jeux de malins' },
+  emp: { aime: 'Le suspense qui serre le ventre', moins: 'Les menaces qui s’installent' },
+  com: { aime: 'Les comédies chaleureuses', moins: 'Les comédies' },
+  ado: { aime: 'Le surnaturel et les ados', moins: 'Le surnaturel' },
+  act: { aime: 'L’action et le grand spectacle', moins: 'Les films d’action' },
+  sat: { aime: 'L’humour qui pique', moins: 'La satire' },
+  proc: {
+    aime: 'Une affaire bouclée à chaque épisode',
+    moins: 'Les affaires bouclées par épisode',
+  },
+  lent: { aime: 'Les histoires qui prennent leur temps', moins: 'Les rythmes lents' },
+  tot: { aime: 'Les mystères vite expliqués', moins: 'Un mystère expliqué trop tôt' },
+  ryt: { aime: 'Un coup de théâtre à chaque épisode', moins: 'Les coups de théâtre à répétition' },
+  real: { aime: 'Les enquêtes réalistes avec une chute', moins: 'Les enquêtes réalistes' },
+  fin: { aime: 'Les histoires qui ont une vraie fin', moins: 'Les histoires bouclées' },
+};
+
+export interface Gout {
+  k: string;
+  texte: string;
+  /** Fort : effet d'au moins un point sur la note. */
+  fort: boolean;
+}
+export interface Gouts {
+  /** Ce qui plaît : les 3 plus forts, toujours devant. */
+  aime: Gout[];
+  /** Ce qui plaît moins : 2 au plus, toujours derrière. */
+  moins: Gout[];
+}
+interface LigneMin {
+  k: string;
+  sens: 'monte' | 'baisse';
+  sur: boolean;
+  effet: number;
+  force: 'beaucoup' | 'un_peu';
+}
+
+/** Les goûts d'après l'ADN : le positif d'abord (3 lignes), le négatif ensuite (2 lignes), les traits sûrs avant les autres. */
+export function gouts(lignes: readonly LigneMin[]): Gouts {
+  const par = (sens: 'monte' | 'baisse', max: number, cle: 'aime' | 'moins'): Gout[] => {
+    const tous = lignes.filter((l) => l.sens === sens && MOTS_GOUTS[l.k]);
+    const surs = tous.filter((l) => l.sur);
+    const base = (surs.length >= (sens === 'monte' ? 1 : 0) ? surs : tous).slice();
+    return base
+      .sort((a, b) => Math.abs(b.effet) - Math.abs(a.effet))
+      .slice(0, max)
+      .map((l) => ({
+        k: l.k,
+        texte: (MOTS_GOUTS[l.k] as { aime: string; moins: string })[cle],
+        fort: l.force === 'beaucoup',
+      }));
+  };
+  const aime = par('monte', 3, 'aime');
+  // le négatif ne montre que des traits sûrs : une barre pâle ne doit jamais dire « tu n'aimes pas »
+  const moins = par('baisse', 2, 'moins').filter((g) => lignes.some((l) => l.k === g.k && l.sur));
+  return { aime, moins };
+}
+
+/* ---------- « On a vu juste » : seulement les réussites ---------- */
+
+/** Au moins 6 sur 10 pour montrer le chiffre ; en dessous on ne montre que les réussites, sans chiffre. */
+export const SEUIL_CHIFFRE = 6;
+export function montrerChiffre(x: number | null): x is number {
+  return x !== null && x >= SEUIL_CHIFFRE;
+}
