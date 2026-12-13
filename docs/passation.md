@@ -74,3 +74,11 @@ Aubin a demandé, le 12 décembre 2026, **une nouvelle conversation Claude Code 
   - Textes corrigés : « Votre ADN commun » devient « Vos goûts en commun », « voir ton ADN » devient « voir tes goûts » ; deux e2e périmés (titre de l'accueil) remis à jour.
   - **Contrôle final** : `npm run check` vert (274 tests) ; e2e complets 46 passés au premier passage, les 2 échecs étaient des textes périmés, corrigés puis revérifiés ; `lot3-profil` reste instable (`semerPredictions`, passe à la relance). Captures : `docs/captures/lot6/`. Nettoyage : 8 vrais comptes à la fin.
   - **Reste (hors lot 6)** : écran « Bloquer » ; alertes Flair+ (tâche planifiée, accord d'Aubin) ; secrets d'e-mail ; compte Stripe ; bascule (placer `robots.txt`, `sitemap.xml`, `llms.txt` à la racine d'un nom de domaine).
+
+## Seriiz sur Cloudflare (13 décembre 2026)
+- L'appli s'appelle Seriiz. Elle est servie par Cloudflare Pages à https://seriiz.pages.dev/ (branche `main`, dossier `app`, build `npm ci && npm run build`, sortie `dist`). Il n'y a plus de site famille ni de préversion GitHub : un push sur `main` met en ligne.
+- Espace admin : https://seriiz.pages.dev/admin/ (bouton « Espace admin » dans le Profil du compte admin). Premier onglet : Utilisateurs (liste, e-mail, notes, fiche).
+- Questionnaire d'accueil : une question à la fois (J'adore / Bof / Pas vu), moteur `app/src/engine/questions.ts`, 4 profils testés.
+- Profil : « Ce que tu aimes », personnage et titre parfait, « On a vu juste » (réussites seulement), Se déconnecter.
+- Fonction `compte` déployée avec l'adresse pages.dev autorisée. `paiement` et `portail` ne sont pas déployées (paiements éteints).
+- Reste : vérifier l'adresse de redirection Supabase, la 401 sur `mon_flairplus` pour un compte anonyme (sans effet visible), nom de domaine plus tard si Aubin en achète un.
