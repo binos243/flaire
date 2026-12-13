@@ -105,7 +105,7 @@ import { messagePartage, nombresSurCarte, textesCarte } from '../src/ilots/parta
 
 describe('cartes à partager', () => {
   const base = { format: 'story' as const, adresse: 'flair.example/app' };
-  it('« Mon ADN » et « Compare-toi à moi » ne portent aucun chiffre', () => {
+  it('« Mon portrait » et « Compare-toi à moi » ne portent aucun chiffre', () => {
     expect(
       nombresSurCarte(
         textesCarte({

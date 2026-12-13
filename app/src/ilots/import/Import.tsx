@@ -40,7 +40,7 @@ const GUIDES: Record<SourceImport, { titre: string; etapes: string[]; petit: str
     titre: 'Importer depuis Letterboxd',
     etapes: [
       'Sur letterboxd.com, ouvre Réglages, puis Données.',
-      'Touche Exporter tes données.',
+      'Appuie sur Exporter tes données.',
       'Ouvre le dossier reçu, puis choisis ratings.csv.',
     ],
     petit: ['Pour tes films vus sans note, choisis aussi watched.csv.'],
@@ -269,7 +269,7 @@ export function Import() {
             </button>
           ))}
           <button type="button" class="pt-lien pt-souligne" onClick={versPourToi}>
-            Pas de fichier ? Touche ce que tu as vu.
+            Pas de fichier ? Note directement ce que tu as vu.
           </button>
         </>
       ) : null}
@@ -361,7 +361,7 @@ export function Import() {
               <p>
                 {bilan.notes} notés, {bilan.vus} marqués Déjà vu.
               </p>
-              <p class="pt-petit">Les notes importées ne comptent pas dans « Flair a vu juste ».</p>
+              <p class="pt-petit">Les notes importées ne comptent pas dans « On a vu juste ».</p>
             </>
           )}
           {bilan.deja > 0 ? (

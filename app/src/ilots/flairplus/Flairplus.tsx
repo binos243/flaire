@@ -239,7 +239,7 @@ function Gratuit() {
           'Je regarde et Déjà vu',
           'Ma liste, sans limite',
           'Ensemble, pour un couple',
-          'Ton profil et ton ADN',
+          'Ton portrait de spectateur',
         ].map((t) => (
           <li key={t}>
             <Coche />

@@ -127,7 +127,7 @@ const TRAITS: Trait[] = [
   {
     k: 'real',
     label: 'Enquête réaliste à retournement',
-    court: 'Twist réaliste',
+    court: 'Enquête à rebondissements',
     kind: 'modif',
     desc: 'Thriller ou enquête réaliste dont le sel est un retournement final (Harlan Coben, Gone Girl).',
   },
@@ -177,7 +177,7 @@ const ABS: Record<string, string> = {
   lent: 'Ne traîne pas',
   tot: "L'énigme tient jusqu'au bout",
   ryt: 'Peu de retournements',
-  real: "Pas qu'une enquête à twist",
+  real: "Plus qu'une simple enquête",
   fin: 'Pas de vraie fin',
   serie: 'Format film',
   mot: 'Aucun moteur',
@@ -732,12 +732,12 @@ function predict(model: Model, t: Title): Prediction {
     hors.push(
       'Moins bien reçu que tout ce que tu as vu (' +
         t.vote.toFixed(1).replace('.', ',') +
-        ' sur TMDB)',
+        ' auprès du public)',
     );
     m -= (6.2 - t.vote) * 1.5;
   }
-  if (typeof t.votes === 'number' && t.votes < 150) hors.push('Peu connu : son ADN est incertain');
-  if (inf) hors.push('ADN déduit des mots-clés TMDB');
+  if (typeof t.votes === 'number' && t.votes < 150) hors.push('Peu connu : prévision moins sûre');
+  if (inf) hors.push('Prévision faite avec peu d’informations');
   if (tv(t, 'real') >= 2 && tv(t, 'emp') < 3 && tv(t, 'eni') < 3 && tv(t, 'ruse') < 3 && m > 8.2) {
     m = 8.2;
     cap = true;
@@ -945,13 +945,13 @@ interface RowDef {
 const ROWS: RowDef[] = [
   {
     id: 'sur',
-    titre: 'Sûr à 95 %',
-    sous: 'Le modèle est sûr à 95 % ou plus que tu vas aimer. En test, il a eu raison 97 fois sur 100 dans ce cas.',
+    titre: 'Valeurs sûres',
+    sous: 'Les titres qu’on est le plus sûr que tu aimeras.',
   },
   {
     id: 'chances',
-    titre: 'Tes meilleures chances',
-    sous: 'Classées par le modèle, variées, un pari glissé tous les cinq titres.',
+    titre: 'Nos recommandations pour toi',
+    sous: 'Variées, avec un pari de temps en temps.',
   },
   {
     id: 'nouveau',
@@ -1295,7 +1295,7 @@ function snapshot(p: Prediction): Snapshot {
     sure: !!p.sure,
     at: Date.now(),
   };
-} // sure : pour mesurer la fiabilité réelle du mode « Sûr à 95 % »
+} // sure : pour mesurer la fiabilité réelle du mode « Valeurs sûres »
 
 export const engine = {
   TRAITS: TRAITS,
