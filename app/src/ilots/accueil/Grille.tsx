@@ -1,19 +1,17 @@
-// Accueil : une page qui se déplie dans l'ordre (arrivée, coups de cœur, réglages, duels, déçu, bouton collé).
+// Accueil : hero, réglages rapides, puis une seule question à la fois (J'adore, Bof, Pas vu).
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { type ChoixDuel, choisirDuels, modeleAccueil, nombreDuels } from '../../engine/duels';
 import type { Title } from '../../engine/engine';
+import { cibleAffichee, coeursDe, fini, prochaine, type Repondu } from '../../engine/questions';
 import { PLATEFORMES_PRINCIPALES } from '../LogoPlateforme';
-import { Affiche, COCHE, COEUR, defiler, Jauge, Logo, OEIL, useEtat } from './commun';
+import { Affiche, defiler, Jauge, Logo, useEtat } from './commun';
 import { L, mesurer } from './legacy';
 import {
   coeurs,
-  duelsFinis,
-  etatDe,
   libelleBouton,
   noterQuestionnaireVus,
   pool,
+  reponsesQuestions,
   titreParId,
-  titresGrille,
 } from './logique';
 import { ChampRecherche, MessageRecherche, useRecherche } from './Recherche';
 import { accueil, type Format, maj } from './store';
@@ -31,75 +29,34 @@ const FORMATS: [Format, string][] = [
   ['les deux', 'Les deux'],
 ];
 
-/* ---------- toucher une affiche : rien, puis cœur, puis « Vu, sans plus », puis rien ---------- */
-function toucher(t: Title): void {
+/** Enregistre une réponse : J'adore = cœur, Bof = vu sans plus, Pas vu = juste noté pour ne pas le reproposer. */
+function repondre(
+  t: Title,
+  r: 'adore' | 'bof' | 'pas_vu',
+  origine: 'question' | 'recherche',
+): void {
   const e = accueil.get();
-  const cur = etatDe(e, t.id);
+  if (e.picks.some((p) => p.id === t.id) || (e.montres ?? []).includes(t.id)) return;
+  unefois('demo_debut');
+  mesurer('reponse_accueil', { bloc: origine, choix: r });
   const horsPool = !pool().some((x) => x.id === t.id);
-  if (cur === null) {
-    unefois('demo_debut');
+  const titres = horsPool ? { ...e.titres, [t.id]: t } : e.titres;
+  if (r === 'adore')
     mesurer('coup_de_coeur', { origine: 'questionnaire', lien: e.lien?.id === t.id });
+  if (r === 'pas_vu')
+    maj({ debut: e.debut || Date.now(), montres: [...(e.montres ?? []), t.id], titres });
+  else
     maj({
       debut: e.debut || Date.now(),
-      picks: [...e.picks, { id: t.id, e: 'coeur' }],
-      titres: horsPool ? { ...e.titres, [t.id]: t } : e.titres,
+      picks: [...e.picks, { id: t.id, e: r === 'adore' ? 'coeur' : 'vu' }],
+      titres,
     });
-    if (!t.t && t.tmdb)
-      void completer(t).then((plein) => {
-        if (plein !== t) maj((x) => ({ titres: { ...x.titres, [t.id]: plein } }));
-        void synchro();
-      });
-  } else if (cur === 'coeur') {
-    maj({ picks: e.picks.map((p) => (p.id === t.id ? { ...p, e: 'vu' as const } : p)) });
-  } else {
-    maj({ picks: e.picks.filter((p) => p.id !== t.id) });
-  }
+  if (r !== 'pas_vu' && !t.t && t.tmdb)
+    void completer(t).then((plein) => {
+      if (plein !== t) maj((x) => ({ titres: { ...x.titres, [t.id]: plein } }));
+      void synchro();
+    });
   void session().then(() => synchro());
-}
-
-function Tuile({ t, etiquette }: { t: Title; etiquette?: boolean }) {
-  const e = useEtat();
-  const etat = etatDe(e, t.id);
-  const libelle =
-    etat === null
-      ? `J’adore : ${t.titre}`
-      : etat === 'coeur'
-        ? `Vu, sans plus : ${t.titre}`
-        : `Retirer ce choix : ${t.titre}`;
-  return (
-    <button
-      type="button"
-      class="ac-tuile"
-      data-etat={etat ?? 'rien'}
-      data-id={t.id}
-      aria-label={libelle}
-      aria-pressed={etat !== null}
-      onClick={() => toucher(t)}
-    >
-      <span class="ac-aff-pos">
-        <Affiche t={t} />
-        {etat === 'coeur' ? <span class="ac-voile coeur">{COEUR}</span> : null}
-        {etat === 'vu' ? (
-          <span class="ac-voile vu">
-            <span>
-              {OEIL}
-              Vu,
-              <br />
-              sans plus
-            </span>
-          </span>
-        ) : null}
-        {etiquette ? (
-          <span class="ac-etiq">
-            <span>Tu viens pour lui</span>
-          </span>
-        ) : null}
-      </span>
-      <span class="ac-nom" style={{ display: 'block' }}>
-        {t.titre}
-      </span>
-    </button>
-  );
 }
 
 /* ---------- réglages ---------- */
@@ -184,153 +141,95 @@ function Reglages() {
   );
 }
 
-/* ---------- duels ---------- */
-function Duels() {
-  const e = useEtat();
-  const [choisi, setChoisi] = useState<'a' | 'b' | null>(null);
-  const info = useMemo(() => {
-    const picks = coeurs(e)
-      .map((p) => titreParId(p.id, e))
-      .filter((t): t is Title => !!t && !!t.t);
-    const modele = modeleAccueil(picks, e.duels);
-    const total = e.duelsTotal ?? nombreDuels(modele);
-    const liste = choisirDuels(modele, pool(), e.duels, {
-      total,
-      exclure: e.picks.map((p) => p.id),
-      minYear: e.epoque ?? 2010,
-    });
-    return { total, duel: liste[0] ?? null };
-    // biome-ignore lint/correctness/useExhaustiveDependencies: l'état complet suffit
-  }, [e.picks, e.titres, e.duels, e.duelsTotal, e.epoque]);
-  useEffect(() => {
-    if (e.duelsTotal === null) maj({ duelsTotal: info.total });
-    else if (!info.duel && e.duels.length < e.duelsTotal) maj({ duelsTotal: e.duels.length });
-  }, [e.duelsTotal, e.duels.length, info]);
-  const duel = info.duel;
-  const idA = duel?.titreA.id;
-  const idB = duel?.titreB.id;
-  useEffect(() => {
-    noterQuestionnaireVus([idA, idB]);
-  }, [idA, idB]);
-  if (!duel || duelsFinis(e)) return null;
-  const repondre = (choix: ChoixDuel) => {
-    maj((x) => ({ duels: [...x.duels, { a: duel.a.k, b: duel.b.k, choix }] }));
-    mesurer('reponse_accueil', { bloc: 'duel', choix });
-    setChoisi(null);
-  };
-  const carte = (cote: 'a' | 'b') => {
-    const amb = cote === 'a' ? duel.a : duel.b;
-    const t = cote === 'a' ? duel.titreA : duel.titreB;
-    const on = choisi === cote;
-    return (
-      <button
-        type="button"
-        class="ac-carte-duel"
-        data-duel={cote}
-        aria-pressed={on}
-        onClick={() => {
-          if (choisi) return;
-          setChoisi(cote);
-          setTimeout(() => repondre(cote), 220);
-        }}
-      >
-        <p>{amb.texte}</p>
-        <span class="bas">
-          <span class="ac-petit">{t.titre}</span>
-          {on ? <span style={{ color: 'var(--ac-rouge)' }}>{COCHE}</span> : null}
-        </span>
-      </button>
-    );
-  };
-  return (
-    <div class="ac-bloc" data-bloc="duels">
-      <p class="ac-petit">
-        Question {e.duels.length + 1} sur {info.total}
-      </p>
-      <h1 style={{ marginTop: '4px' }}>Lequel te ressemble le plus ?</h1>
-      <p class="ac-petit" style={{ marginTop: '2px' }}>
-        Pas besoin d’avoir vu les titres.
-      </p>
-      <div class="ac-duel">
-        {carte('a')}
-        {carte('b')}
-      </div>
-      <div class="ac-duel-btns">
-        <button type="button" class="ac-btn" onClick={() => repondre('deux')}>
-          Les deux
-        </button>
-        <button type="button" class="ac-btn" onClick={() => repondre('aucun')}>
-          Aucun des deux
-        </button>
-      </div>
-      <button type="button" class="ac-btn ac-discret" onClick={() => repondre('passe')}>
-        Je ne sais pas
-      </button>
-    </div>
-  );
-}
-
-/* ---------- déçu ---------- */
-function Decu() {
+/* ---------- la question ---------- */
+function Question({ lienTitre }: { lienTitre: Title | null }) {
   const e = useEtat();
   const [q, setQ] = useState('');
   const r = useRecherche(q);
-  const t = e.decu ? titreParId(e.decu, e) : null;
-  if (!duelsFinis(e) || e.decuPasse) return null;
-  const choisir = (x: Title) => {
-    const horsPool = !pool().some((p) => p.id === x.id);
-    noterQuestionnaireVus([x.id]);
-    maj((s) => ({ decu: x.id, titres: horsPool ? { ...s.titres, [x.id]: x } : s.titres }));
-    mesurer('reponse_accueil', { bloc: 'decu', choix: 'titre' });
-    setQ('');
-    void session().then(() => synchro());
-  };
+  const reps: Repondu[] = useMemo(() => reponsesQuestions(e), [e.picks, e.montres]);
+  const suivante = useMemo(() => {
+    const titres = reps.map((x) => titreParId(x.id, e)).filter((t): t is Title => !!t && !!t.t);
+    return prochaine(
+      pool(),
+      titres,
+      reps,
+      { plats: e.plats, format: e.format, minYear: e.epoque, connus: L().ONBOARD ?? [] },
+      lienTitre,
+    );
+    // biome-ignore lint/correctness/useExhaustiveDependencies: les réponses et réglages suffisent
+  }, [reps, e.plats, e.format, e.epoque, lienTitre]);
+  const t = suivante?.t ?? null;
+  const id = t?.id;
+  useEffect(() => {
+    noterQuestionnaireVus([id]);
+  }, [id]);
+  const cible = cibleAffichee(reps);
   return (
-    <div class="ac-bloc" data-bloc="decu">
-      <h1>Un titre qui t’a déçu récemment ?</h1>
-      <p class="ac-petit" style={{ marginTop: '4px' }}>
-        On évitera ce qui lui ressemble.
-      </p>
+    <div class="ac-bloc ac-pad" data-bloc="question">
+      <ChampRecherche id="ac-q" valeur={q} onChange={setQ} />
+      <MessageRecherche q={q} r={r} />
+      <div class="ac-resultats-liste">
+        {q.trim().length >= 1
+          ? r.titres.slice(0, 6).map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                class="ac-resultat"
+                onClick={() => {
+                  noterQuestionnaireVus([x.id]);
+                  repondre(x, 'adore', 'recherche');
+                  setQ('');
+                }}
+              >
+                <span class="mini">
+                  <Affiche t={x} />
+                </span>
+                <b>{x.titre}</b>
+              </button>
+            ))
+          : null}
+      </div>
+      <h2 id="ac-grille-h" style={{ marginTop: '16px', scrollMarginTop: '130px' }}>
+        {t ? 'Tu connais ce titre ?' : 'Merci, c’est noté.'}
+      </h2>
       {t ? (
-        <div class="ac-decu">
-          <div class="mini">
+        <div class="ac-question" data-id={t.id}>
+          <p class="ac-petit">
+            Question {Math.min(reps.length + 1, cible)} sur {cible}
+          </p>
+          <div class="ac-q-aff">
             <Affiche t={t} />
           </div>
-          <b>{t.titre}</b>
-          <button type="button" class="ac-puce" onClick={() => maj({ decu: null })}>
-            Retirer
-          </button>
+          <p class="ac-q-titre">{t.titre}</p>
+          <div class="ac-q-btns">
+            <button
+              type="button"
+              class="ac-btn plein"
+              data-rep="adore"
+              onClick={() => repondre(t, 'adore', 'question')}
+            >
+              J’adore
+            </button>
+            <button
+              type="button"
+              class="ac-btn"
+              data-rep="bof"
+              onClick={() => repondre(t, 'bof', 'question')}
+            >
+              Bof
+            </button>
+            <button
+              type="button"
+              class="ac-btn"
+              data-rep="pas_vu"
+              onClick={() => repondre(t, 'pas_vu', 'question')}
+            >
+              Pas vu
+            </button>
+          </div>
         </div>
       ) : (
-        <>
-          <div style={{ marginTop: '16px' }}>
-            <ChampRecherche id="ac-decu-q" valeur={q} onChange={setQ} />
-          </div>
-          <MessageRecherche q={q} r={r} />
-          <div class="ac-resultats-liste">
-            {q.trim().length >= 1
-              ? r.titres.slice(0, 6).map((x) => (
-                  <button key={x.id} type="button" class="ac-resultat" onClick={() => choisir(x)}>
-                    <span class="mini">
-                      <Affiche t={x} />
-                    </span>
-                    <b>{x.titre}</b>
-                  </button>
-                ))
-              : null}
-          </div>
-          <button
-            type="button"
-            class="ac-lien"
-            style={{ marginTop: '14px' }}
-            onClick={() => {
-              maj({ decuPasse: true });
-              mesurer('reponse_accueil', { bloc: 'decu', choix: 'passe' });
-            }}
-          >
-            Passer
-          </button>
-        </>
+        <p class="ac-petit">Tu as assez répondu : appuie sur le bouton en bas.</p>
       )}
     </div>
   );
@@ -339,39 +238,31 @@ function Decu() {
 /* ---------- la page ---------- */
 export function Grille({ redo }: { redo: boolean }) {
   const e = useEtat();
-  const [q, setQ] = useState('');
-  const r = useRecherche(q);
   const n = coeurs(e).length;
   const lienTitre = e.lien?.id ? titreParId(e.lien.id, e) : null;
-  const [max, setMax] = useState(18);
-  const grille = useMemo(() => {
-    const base = titresGrille(max);
-    return (lienTitre ? [lienTitre, ...base.filter((t) => t.id !== lienTitre.id)] : base).slice(
-      0,
-      max,
-    );
-  }, [lienTitre, max]);
-  useEffect(() => {
-    noterQuestionnaireVus(grille.map((t) => t.id));
-  }, [grille]);
-  const encore = (L().ONBOARD?.length ?? 0) > max;
   const court = (lienTitre?.titre ?? '').length <= 18;
   const titreH1 = lienTitre
     ? `Tu viens pour ${court ? lienTitre.titre : 'ce titre'} ? On part de là.`
     : 'Note ce que tu as vu. Découvre ce que tu vas aimer.';
-  const suite = n >= 3;
+  const reps = reponsesQuestions(e);
+  const termine = fini(reps);
+  const prete = n >= 2;
   const versRevelation = () => {
-    if (n < 3) {
+    if (!prete && !termine) {
       defiler('ac-grille-h');
       return;
     }
     const duree = e.debut ? Math.round((Date.now() - e.debut) / 1000) : 0;
     maj({ etape: 'revelation', revoila: false });
-    mesurer('demo_resultats', { n_coups: n, duree_s: duree });
+    mesurer('demo_resultats', { n_coups: coeursDe(reps), duree_s: duree });
     mesurer('questionnaire_fini');
     window.scrollTo(0, 0);
     void toutSauver();
   };
+  useEffect(() => {
+    if (termine && e.etape === 'grille') versRevelation();
+    // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché seulement par la fin
+  }, [termine]);
   return (
     <div class="ac" data-ecran="grille">
       <Jauge e={e} />
@@ -406,51 +297,13 @@ export function Grille({ redo }: { redo: boolean }) {
           <p class="ac-petit">Gratuit, sans inscription.</p>
         </div>
       </div>
-      <div class="ac-pad" style={{ marginTop: '20px' }}>
-        <ChampRecherche id="ac-q" valeur={q} onChange={setQ} />
-        <h2 id="ac-grille-h" style={{ marginTop: '16px', scrollMarginTop: '130px' }}>
-          Quels titres as-tu aimés ?
-        </h2>
-        <p class="ac-petit" style={{ marginTop: '2px' }}>
-          Choisis-en au moins 3. Vu mais pas aimé ? Appuie une deuxième fois.
-        </p>
-      </div>
-      <MessageRecherche q={q} r={r} />
-      {q.trim().length >= 1 && r.titres.length > 0 ? (
-        <div class="ac-grille">
-          {r.titres.map((t) => (
-            <Tuile key={t.id} t={t} />
-          ))}
-        </div>
-      ) : null}
-      <div class="ac-grille">
-        {grille.map((t) => (
-          <Tuile key={t.id} t={t} etiquette={!!lienTitre && t.id === lienTitre.id} />
-        ))}
-      </div>
-      {encore ? (
-        <div class="ac-pad" style={{ marginTop: '14px' }}>
-          <button
-            type="button"
-            class="ac-btn petit"
-            data-act="plus-de-titres"
-            onClick={() => {
-              setMax(max + 18);
-              mesurer('reponse_accueil', { bloc: 'plus_de_titres', choix: String(max + 18) });
-            }}
-          >
-            Plus de titres
-          </button>
-        </div>
-      ) : null}
-      {suite ? <Reglages /> : null}
-      {suite ? <Duels /> : null}
-      {suite ? <Decu /> : null}
+      <Reglages />
+      <Question lienTitre={lienTitre} />
       <div class="ac-colle">
         <button
           type="button"
-          class={`ac-btn ${n >= 3 ? 'plein' : 'off'}`}
-          aria-disabled={n < 3}
+          class={`ac-btn ${prete ? 'plein' : 'off'}`}
+          aria-disabled={!prete}
           data-act="voir-reco"
           onClick={versRevelation}
         >

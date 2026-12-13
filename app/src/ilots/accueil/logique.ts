@@ -1,6 +1,7 @@
 // Accueil : calculs sans écran (pool, recherche locale, jauge, révélation, phrase de profil, code de reprise).
 import { AMBIANCES, type ReponseDuel, reponsesDuels } from '../../engine/duels';
 import { engine as E, type Title } from '../../engine/engine';
+import { fini, type Repondu } from '../../engine/questions';
 import { L, type ReponsesReprise } from './legacy';
 import type { EtatAccueil, Format, Pick } from './store';
 
@@ -23,17 +24,6 @@ export function cleTmdb(t: Title): string | null {
 }
 export function parTmdb(media: string, id: number): Title | null {
   return pool().find((t) => t.tmdb && t.tmdb.media === media && t.tmdb.id === id) ?? null;
-}
-/** Les titres de la grille : la bibliothèque du questionnaire d'origine, dans son ordre. */
-export function titresGrille(max = 18): Title[] {
-  pool();
-  const out: Title[] = [];
-  for (const id of L().ONBOARD ?? []) {
-    const t = PAR_ID[id] ?? L().libraryTitle?.(id);
-    if (t) out.push(t);
-    if (out.length >= max) break;
-  }
-  return out;
 }
 export function rechercheLocale(q: string): Title[] {
   const n = E.norm(q);
@@ -78,8 +68,15 @@ export const etatDe = (e: EtatAccueil, id: string): 'coeur' | 'vu' | null =>
 export function reponsesDe(e: EtatAccueil): Record<string, number> {
   return e.duels.length ? reponsesDuels(e.duels) : (e.reponses ?? {});
 }
-export function duelsFinis(e: EtatAccueil): boolean {
-  return !!e.duelsTotal && e.duels.length >= e.duelsTotal;
+/** Les réponses au questionnaire : cœur = « J'adore », vu sans plus = « Bof », montrés sans les avoir vus = « Pas vu ». */
+export function reponsesQuestions(e: EtatAccueil): Repondu[] {
+  return [
+    ...e.picks.map((p) => ({
+      id: p.id,
+      r: p.e === 'coeur' ? ('adore' as const) : ('bof' as const),
+    })),
+    ...(e.montres ?? []).map((id) => ({ id, r: 'pas_vu' as const })),
+  ];
 }
 
 /* ---------- jauge « Précision de tes recommandations » ---------- */
@@ -93,16 +90,15 @@ export const PALIERS = [
 ];
 export function palier(e: EtatAccueil): number {
   const n = coeurs(e).length;
-  if (duelsFinis(e) && (e.decu || e.decuPasse)) return 5;
-  if (duelsFinis(e)) return 4;
-  if (n >= 3 && (e.epoque != null || e.format != null || e.plats != null || e.duels.length > 0))
-    return 3;
-  if (n >= 3) return 2;
-  return n >= 1 ? 1 : 0;
+  const reglages = e.epoque != null || e.format != null || e.plats != null ? 1 : 0;
+  return Math.min(
+    5,
+    Math.min(n, 3) + (n >= 2 ? reglages : 0) + (fini(reponsesQuestions(e)) ? 1 : 0),
+  );
 }
 export function libelleBouton(n: number): string {
-  if (n >= 3) return 'Voir mes recommandations';
-  return n === 2 ? 'Encore 1 titre à choisir' : `Encore ${3 - n} titres à choisir`;
+  if (n >= 2) return 'Voir mes recommandations';
+  return n === 1 ? 'Encore 1 titre à aimer' : 'Encore 2 titres à aimer';
 }
 
 /* ---------- mots de la phrase de profil ---------- */

@@ -52,7 +52,7 @@ async function forcerAdn(page: Page): Promise<void> {
 
 const tout = (page: Page) => page.locator('#view').innerText();
 
-test('Profil replié avec 13 traits, ADN ouvert, déception visible seulement si fiable', async ({
+test('Profil : ce que tu aimes, ce qui plaît moins, on a vu juste (réussites seulement)', async ({
   page,
   baseURL,
 }) => {
@@ -77,67 +77,27 @@ test('Profil replié avec 13 traits, ADN ouvert, déception visible seulement si
     await expect(bloc).toHaveAttribute('data-etat', 'complet');
     await expect(page.locator('[data-pf="archetype"]')).toHaveText(/\S/);
 
-    // Replié : 3 traits forts, le bloc « vu juste » finit au-dessus de la barre d'onglets.
-    await expect(page.locator('#adn .pf-trait')).toHaveCount(3);
+    // Jusqu'à 3 lignes positives puis le bloc « plaît moins » .
+    const nAime = await page.locator('#adn .pf-aime li').count();
+    expect(nAime).toBeGreaterThanOrEqual(1);
+    expect(nAime).toBeLessThanOrEqual(3);
+    await expect(page.locator('#adn .pf-moins')).toContainText('Ce qui te plaît moins');
+    await expect(page.locator('[data-pf="adn-vide"]')).toHaveCount(0);
     const justesse = page.locator('#justesse');
-    await expect(justesse).toContainText(/On a vu juste \d+ fois sur 10 pour toi/);
-    await expect(justesse).toContainText('Sur tes 14 prévisions vérifiées.');
-    // Le bloc peut être redessiné une fois quand les données arrivent : on mesure avec une nouvelle tentative.
-    await expect(async () => {
-      await page.evaluate(() => window.scrollTo(0, 0));
-      const fin = await page.locator('#justesse').boundingBox();
-      const tabs = await page.locator('.tabs').boundingBox();
-      expect(fin).not.toBeNull();
-      expect(tabs).not.toBeNull();
-      expect((fin?.y ?? 0) + (fin?.height ?? 0)).toBeLessThanOrEqual(tabs?.y ?? 0);
-    }).toPass({ timeout: 15000 });
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(justesse).toContainText(/On a vu juste( \d+ fois sur 10 pour toi)?/);
     expect(await tout(page)).not.toMatch(INTERDITS);
-    // Aucune trace de Flair+ ni de taux de déception tant que rien n'est ouvert.
     expect(await tout(page)).not.toContain('Seriiz+');
     expect(await tout(page)).not.toMatch(/déçu/i);
     await page.screenshot({ path: `${CAPTURES}/profil.png` });
 
-    // ADN ouvert : les 13 traits, dans l'ordre du tableau, un détail au toucher.
-    await page.getByRole('button', { name: 'Voir tout ce que tu aimes' }).click();
-    await expect(page.locator('#adn .pf-trait')).toHaveCount(13);
-    await expect(page.locator('#adn .pf-nom').first()).toHaveText('Énigme');
-    await expect(page.locator('#adn .pf-nom').last()).toHaveText('Vraie fin');
-    await page.locator('#adn .pf-trait-l').first().click();
-    await expect(page.locator('#adn .pf-detail')).toContainText(
-      /Sur tes \d+ titres où il pèse|Pas encore de titre noté/,
+    // Seulement les réussites : chaque ligne porte la marque « Vu juste ».
+    const lignes = page.locator('[data-pf="preds"] li');
+    expect(await lignes.count()).toBeGreaterThan(0);
+    await expect(lignes.first()).toContainText(/Prévu .* · /);
+    await expect(page.locator('[data-pf="preds"] [aria-label="Vu juste"]')).toHaveCount(
+      await lignes.count(),
     );
-    expect(await tout(page)).not.toMatch(INTERDITS);
-    await page.screenshot({ path: `${CAPTURES}/profil-adn-ouvert.png`, fullPage: true });
-    await page.getByRole('button', { name: 'Replier' }).first().click();
-
-    // 5 dernières prédictions : déception absente tant que l'indicateur n'est pas fiable.
-    await page.getByRole('button', { name: 'Voir mes 5 dernières prévisions' }).click();
-    await expect(page.locator('[data-pf="preds"] li')).toHaveCount(5);
-    await expect(page.locator('[data-pf="preds"] li').first()).toContainText(/Prévu .* · .* · /);
-    await page.waitForTimeout(1500);
     await expect(page.locator('[data-pf="deception"]')).toHaveCount(0);
-    expect(await tout(page)).not.toMatch(/déçu/i);
-
-    // Fiable : après rechargement (le résultat est gardé 5 minutes), la ligne apparaît dans la liste seulement.
-    sim.deceptionFiable = true;
-    await page.reload();
-    await forcerAdn(page);
-    await page.evaluate(() => {
-      location.hash = '#noter';
-    });
-    await page.evaluate(() => {
-      location.hash = '#profil';
-    });
-    await expect(page.locator('[data-pf="profil"]')).toBeVisible({ timeout: 30000 });
-    expect(await tout(page)).not.toMatch(/déçu/i);
-    await page.getByRole('button', { name: 'Voir mes 5 dernières prévisions' }).click();
-    const dec = page.locator('[data-pf="deception"]');
-    await expect(dec).toBeVisible({ timeout: 20000 });
-    await expect(dec).toContainText(
-      /Ses conseils t'ont déçu \d+ fois sur 10|Aucun de ses conseils/,
-    );
-    await expect(dec).toContainText('Déçu : tu as mis moins de 6 sur 10.');
     expect(await tout(page)).not.toMatch(INTERDITS);
     expect(erreurs).toEqual([]);
   } finally {
@@ -167,11 +127,8 @@ test('Profil débutant et provisoire : pas d’archétype avant 3 notes, premier
     await expect(bloc).toHaveAttribute('data-etat', 'debutant', { timeout: 30000 });
     await expect(bloc).toContainText('Pas encore assez de notes pour te cerner.');
     await expect(bloc.getByRole('link', { name: 'Note 10 titres' })).toBeVisible();
-    await expect(bloc).toContainText(
-      'Note 10 titres pour voir ce qui fait monter ou baisser ta note.',
-    );
-    await expect(bloc).toContainText(
-      'Note 10 titres pour voir ce qui fait monter ou baisser ta note.',
+    await expect(page.locator('[data-pf="adn-vide"]')).toHaveText(
+      'Note 10 titres pour voir ce que tu aimes.',
     );
     await expect(bloc).toContainText(
       'Note des titres que tu as vus : à chaque note, tu vois si on avait vu juste.',

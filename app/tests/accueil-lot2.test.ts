@@ -50,9 +50,9 @@ describe('phrase de profil', () => {
     expect(phraseProfil(e, []).join(' ')).not.toMatch(/Tu regardes surtout/);
   });
   it('le texte du bouton collé suit la charte', () => {
-    expect(libelleBouton(0)).toBe('Encore 3 titres à choisir');
-    expect(libelleBouton(2)).toBe('Encore 1 titre à choisir');
-    expect(libelleBouton(3)).toBe('Voir mes recommandations');
+    expect(libelleBouton(0)).toBe('Encore 2 titres à aimer');
+    expect(libelleBouton(1)).toBe('Encore 1 titre à aimer');
+    expect(libelleBouton(2)).toBe('Voir mes recommandations');
   });
 });
 

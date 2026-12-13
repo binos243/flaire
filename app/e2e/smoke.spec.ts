@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { supprimerAnonyme } from './compte';
+import { aimerTrois, supprimerAnonyme } from './compte';
 
 // La RPC « evenement » (mesure.js) n'existe pas encore sur le serveur : 404 connu, à retirer une fois la migration appliquée.
 const KNOWN_404 = '/rest/v1/rpc/evenement';
@@ -34,10 +34,7 @@ test('la démo sans compte donne des recommandations', async ({ page }) => {
   });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  const tiles = page.locator('.ac-tuile');
-  await expect(tiles.first()).toBeVisible();
-  for (let i = 0; i < 3; i++) await tiles.nth(i).click();
-  await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
+  await aimerTrois(page);
   await expect(page.locator('.ac-titre')).toHaveCount(3);
   await page.screenshot({ path: `${OUT}/demo-resultats.png` });
   expect(errors).toEqual([]);

@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { creerCompte, motDePasseTest, supprimerAnonyme } from './compte';
+import { aimerTrois, creerCompte, motDePasseTest, supprimerAnonyme } from './compte';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -461,10 +461,7 @@ test('Pour toi sans e-mail : cartes ouvertes, reste flouté, tout se débloque d
   test.setTimeout(240000);
   try {
     await page.goto('/');
-    const tuiles = page.locator('.ac-tuile');
-    await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
-    for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
-    await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
+    await aimerTrois(page);
     await page.locator('[data-act="sans-email"]').click();
     await attendrePage(page);
     // le carrousel et la première rangée sont ouverts, le reste est flouté sous un seul bloc

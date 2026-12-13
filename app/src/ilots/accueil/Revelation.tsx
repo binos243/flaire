@@ -185,6 +185,15 @@ export function Revelation() {
     <div class="ac" data-ecran="revelation">
       <div class="ac-pad" style={{ paddingTop: '18px' }}>
         <h1>Tes premières recommandations</h1>
+        {picks.length ? (
+          <p class="ac-petit" data-info="parce-que" style={{ marginTop: '6px' }}>
+            Parce que tu as adoré :{' '}
+            {picks
+              .slice(0, 3)
+              .map((x) => x.titre)
+              .join(' · ')}
+          </p>
+        ) : null}
         <div class="ac-profil">
           {phrase.map((l) => (
             <p key={l}>{l}</p>

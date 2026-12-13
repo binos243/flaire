@@ -1,6 +1,12 @@
 // Lot 4 : parcours d'une personne invitée par lien de couple, jusqu'à « Garde tes résultats ».
 import { expect, test } from '@playwright/test';
-import { creerCompte, motDePasseTest, supprimerAnonyme, supprimerCompte } from './compte';
+import {
+  aimerTrois,
+  creerCompte,
+  motDePasseTest,
+  supprimerAnonyme,
+  supprimerCompte,
+} from './compte';
 
 test('Invité par lien de couple : prénom gardé, un seul départ, résultats à garder', async ({
   browser,
@@ -36,10 +42,7 @@ test('Invité par lien de couple : prénom gardé, un seul départ, résultats �
     await c.getByRole('button', { name: 'Commencer' }).click();
     await expect(c.locator('[data-so="bandeau-invite"]')).toContainText('Testeur');
     await expect(c.getByRole('button', { name: 'Je commence' })).toHaveCount(0);
-    const tuiles = c.locator('.ac-tuile');
-    await expect(tuiles.first()).toBeVisible({ timeout: 30000 });
-    for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
-    await c.getByRole('button', { name: 'Voir mes recommandations' }).click();
+    await aimerTrois(c);
     await expect(
       c.getByRole('heading', { name: 'Débloque toutes tes recommandations' }),
     ).toBeVisible({

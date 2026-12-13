@@ -358,74 +358,30 @@
   color: #fff;
 }
 
-/* duels */
-.ac-duel {
-  display: flex;
-  gap: 12px;
+/* question */
+.ac-question {
+  margin-top: 8px;
+  text-align: center;
+}
+.ac-q-aff {
+  width: 55%;
+  max-width: 220px;
+  aspect-ratio: 2 / 3;
+  margin: 10px auto 0;
+  position: relative;
+}
+.ac-q-titre {
+  font: 700 20px / 1.25 var(--ui);
   margin-top: 10px;
 }
-.ac-carte-duel {
-  flex: 1;
-  min-height: 190px;
-  border-radius: 16px;
-  background: var(--ac-s2);
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-  padding: 16px 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  text-align: left;
-  color: var(--ac-tx);
-}
-.ac-carte-duel p:first-child {
-  font: 700 19px / 1.25 var(--ui);
-}
-.ac-carte-duel[aria-pressed="true"] {
-  background: rgba(255, 79, 94, 0.16);
-  border: 3px solid var(--ac-rouge);
-  box-shadow: 0 0 0 4px rgba(255, 79, 94, 0.18);
-}
-.ac-carte-duel .bas {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.ac-duel-btns {
-  display: flex;
-  gap: 12px;
+.ac-q-btns {
+  display: grid;
+  gap: 10px;
   margin-top: 16px;
 }
-.ac-duel-btns .ac-btn {
-  padding: 8px;
-}
-.ac-discret {
-  margin-top: 8px;
-  min-height: 44px;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: var(--ac-tx);
-  font-weight: 600;
-  font-size: 15px;
-}
-.ac-decu {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 10px;
-  border-radius: 12px;
-  background: var(--ac-s1);
-  border: 1px solid var(--ac-line);
-}
-.ac-decu .mini {
-  position: relative;
-  width: 44px;
-  height: 66px;
-  flex: none;
-}
-.ac-decu b {
-  flex: 1;
+.ac-q-btns .ac-btn {
+  min-height: 56px;
+  font-size: 18px;
 }
 .ac-resultats-liste {
   display: grid;
