@@ -38,7 +38,9 @@ interface EtatBrut {
   titles?: Title[];
   settings?: { plateformes?: string[]; toutAcces?: boolean; epoque?: number | null };
   partenaire?: { titles?: Title[]; alpha?: number; priors?: unknown } | null;
-  compte?: { userId?: string | null };
+  profil?: { questionnaire?: { format?: unknown } | null } | null;
+  compte?: { userId?: string | null; etat?: string };
+  busy?: unknown;
 }
 function etatBrut(): EtatBrut {
   const w = window as unknown as { Flair?: { data?: { state?: EtatBrut } } };
@@ -50,6 +52,8 @@ export interface Donnees {
   plateformes: string[];
   minYear: number | null;
   toutAcces: boolean;
+  /** Films ou séries choisi à l'accueil. */
+  format: 'films' | 'series' | 'les deux' | null;
   /** Modèle du partenaire lié (pastille « À deux »), ou null. */
   partenaire: Model | null;
   uid: string | null;
@@ -71,6 +75,16 @@ function modelePartenaire(p: EtatBrut['partenaire']): Model | null {
   return m;
 }
 
+/** Les données du compte arrivent encore (ou un import tourne) : la page ne doit pas conclure qu'il n'y a rien. */
+export function enChargement(): boolean {
+  const s = etatBrut();
+  return s.compte?.etat === 'chargement' || !!s.busy;
+}
+
+function formatDe(f: unknown): 'films' | 'series' | 'les deux' | null {
+  return f === 'films' || f === 'series' || f === 'les deux' ? f : null;
+}
+
 export function lireDonnees(): Donnees {
   const s = etatBrut();
   const r = s.settings ?? {};
@@ -79,6 +93,7 @@ export function lireDonnees(): Donnees {
     plateformes: r.plateformes ?? [],
     minYear: r.epoque == null ? E.EPOQUE_DEFAUT : +r.epoque || 0,
     toutAcces: r.toutAcces !== false,
+    format: formatDe(s.profil?.questionnaire?.format),
     partenaire: modelePartenaire(s.partenaire),
     uid: s.compte?.userId ?? null,
   };
@@ -145,6 +160,7 @@ export function contexte(
     partenaire: filtres.aDeux ? d.partenaire : null,
     minYear: d.minYear,
     toutAcces: d.toutAcces,
+    format: d.format,
     ...o,
   };
 }

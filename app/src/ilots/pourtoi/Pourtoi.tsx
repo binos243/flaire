@@ -33,6 +33,7 @@ import {
   contexte,
   decouverteVoulue,
   dejaVuDuJour,
+  enChargement,
   garderDe,
   jourCourant,
   type LigneSponsorisee,
@@ -431,7 +432,9 @@ export function Pourtoi(_props: Record<string, string> = {}) {
   const aSponso = !!sponso;
   // La carte sponsorisée prend sa place entre Valeurs sûres et Nouveautés : après la rangée d'indice position - 2.
   const indexSponso = sponso ? Math.max(0, sponso.position - 2) : -1;
-  const vide = !!page && carrousel.length === 0;
+  const charge = enChargement();
+  const vide = !!page && !charge && carrousel.length === 0;
+  const squelette = !page || (charge && carrousel.length === 0);
   const rienAvecFiltres = vide && nomsFiltres.length > 0;
 
   const lignes: { el: JSX.Element; rangee: boolean }[] = rangees.flatMap((r, i) => {
@@ -505,6 +508,11 @@ export function Pourtoi(_props: Record<string, string> = {}) {
             </span>
           ) : null}
         </div>
+        {page?.elargiPlateformes && carrousel.length ? (
+          <p class="pt-petit" role="status">
+            On élargit à toutes les plateformes
+          </p>
+        ) : null}
         {vide ? (
           <div class="pt-vide">
             {rienAvecFiltres ? (
@@ -530,7 +538,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
             onScroll={surDefilement}
             aria-label="Nos recommandations pour toi"
           >
-            {page
+            {!squelette
               ? carrousel.map((c, i) => (
                   <li class="pt-li" key={c.id}>
                     <GrandeCarte
