@@ -21,7 +21,14 @@ export const TRAITS_PROFIL: readonly { k: string; nom: string; ligne: string }[]
   { k: 'ryt', nom: 'Rythme rapide', ligne: 'Un coup de théâtre à chaque épisode.' },
   { k: 'real', nom: 'Chute finale', ligne: 'Une enquête réaliste, avec sa chute à la fin.' },
   { k: 'fin', nom: 'Vraie fin', ligne: 'Une histoire qui a une vraie fin.' },
+  /* audit 2.0 et 2.4 : traits tirés des genres et mots-clés TMDB */
+  { k: 'rom', nom: 'Romance', ligne: 'Une histoire d’amour au cœur du titre.' },
+  { k: 'emo', nom: 'Émotion', ligne: 'Un drame qui serre le cœur.' },
+  { k: 'peur', nom: 'Frisson', ligne: 'La peur, l’épouvante, les sursauts.' },
+  { k: 'feel', nom: 'Feel-good', ligne: 'Un titre qui fait du bien.' },
 ];
+/* Les 13 traits d'origine : l'avatar reste le même qu'avant l'ajout des 4 traits TMDB. */
+const TRAITS_AVATAR = TRAITS_PROFIL.slice(0, 13);
 /* « beaucoup » dès un effet d'un point sur la note */
 export const FORCE_BEAUCOUP = 1;
 
@@ -36,6 +43,8 @@ export interface LigneAdn {
   /* effet sur la note, en points (jamais affiché) : sert à la longueur de la barre */
   effet: number;
   detail: { titres: number; adores: number; rates: number };
+  /* audit 2.4 : titres notés qui portent ce trait (niveau 2 ou plus), aimés (Bien ou Adoré) et pas aimés */
+  soutien: { aimes: number; pasAimes: number };
 }
 export interface Adn {
   lignes: LigneAdn[];
@@ -51,8 +60,37 @@ function poids(model: Model): Record<string, Weight> {
   return w;
 }
 
+/* Audit 2.4 : le portrait vient des titres notés. Un trait ne « monte » que si au moins un titre aimé (Bien ou
+   Adoré) le porte, et ne « baisse » que si au moins un titre pas aimé le porte. Les réponses aux duels seules
+   (« Aucun des deux » partout, par exemple) ne font jamais une affirmation. */
+export function soutiens(titres: Title[]): Record<string, { aimes: number; pasAimes: number }> {
+  const out: Record<string, { aimes: number; pasAimes: number }> = {};
+  for (const tr of TRAITS_PROFIL) out[tr.k] = { aimes: 0, pasAimes: 0 };
+  for (const t of titres || []) {
+    if (!E.isRated(t)) continue;
+    const y = (E.target(t) as { y: number }).y;
+    for (const tr of TRAITS_PROFIL) {
+      if (E.tv(t, tr.k) < 2) continue;
+      const s = out[tr.k] as { aimes: number; pasAimes: number };
+      if (y >= E.LIKE) s.aimes++;
+      else s.pasAimes++;
+    }
+  }
+  return out;
+}
+function soutenu(
+  sou: Record<string, { aimes: number; pasAimes: number }> | null,
+  k: string,
+  sens: 'monte' | 'baisse',
+): boolean {
+  if (!sou) return true;
+  const s = sou[k];
+  return !!s && (sens === 'monte' ? s.aimes > 0 : s.pasAimes > 0);
+}
+
 export function adn(model: Model, titres: Title[]): Adn {
   const w = poids(model);
+  const sou = soutiens(titres);
   const st: Record<string, { n: number; love: number; bad: number }> = {};
   E.traitStats(titres).forEach((s) => {
     if (s.k) st[s.k] = s;
@@ -60,19 +98,21 @@ export function adn(model: Model, titres: Title[]): Adn {
   const lignes = TRAITS_PROFIL.map((tr): LigneAdn => {
     const x = w[tr.k] as Weight;
     const s = st[tr.k] || { n: 0, love: 0, bad: 0 };
+    const sens = x.mean >= 0 ? 'monte' : 'baisse';
     return {
       k: tr.k,
       nom: tr.nom,
       ligne: tr.ligne,
-      sens: x.mean >= 0 ? 'monte' : 'baisse',
+      sens,
       force: Math.abs(x.mean) >= FORCE_BEAUCOUP ? 'beaucoup' : 'un_peu',
-      sur: x.lo > 0 || x.hi < 0,
+      sur: (x.lo > 0 || x.hi < 0) && soutenu(sou, tr.k, sens),
       effet: x.mean,
       detail: {
         titres: s.n,
         adores: Math.round(s.love * s.n),
         rates: Math.round(s.bad * s.n),
       },
+      soutien: sou[tr.k] as { aimes: number; pasAimes: number },
     };
   });
   const forts = lignes
@@ -154,17 +194,19 @@ export interface Archetype {
   traits: string[];
 }
 
-function traitsQuiAttirent(model: Model): Weight[] {
+function traitsQuiAttirent(model: Model, titres?: Title[] | null): Weight[] {
   const w = poids(model);
+  const sou = titres ? soutiens(titres) : null;
   return TRAITS_PROFIL.map((t) => w[t.k] as Weight)
-    .filter((x) => x.mean > 0)
+    .filter((x) => x.mean > 0 && soutenu(sou, x.k, 'monte'))
     .sort((a, b) => b.mean - a.mean);
 }
 
-/* null avant 3 notes (pas d'archétype). */
-export function archetype(model: Model, nNotes: number): Archetype | null {
+/* null avant 3 notes (pas d'archétype). titres : ses titres (audit 2.4, seuls les traits portés par un titre aimé
+   comptent) ; sans eux, le calcul d'origine. */
+export function archetype(model: Model, nNotes: number, titres?: Title[] | null): Archetype | null {
   if (nNotes < ARCHETYPE_MIN_NOTES) return null;
-  const dom = traitsQuiAttirent(model)
+  const dom = traitsQuiAttirent(model, titres)
     .filter((x) => x.mean >= DOMINANT)
     .map((x) => x.k);
   const [a, b] = dom;
@@ -215,6 +257,10 @@ export const FRAGMENTS: Readonly<
     decroche: "l'histoire n'a pas de fin",
     plus: 'une vraie fin',
   },
+  rom: { attire: 'les histoires d’amour', decroche: 'l’amour prend toute la place' },
+  emo: { attire: 'les histoires qui serrent le cœur', decroche: 'ça tire trop les larmes' },
+  peur: { attire: 'les frissons', decroche: 'ça fait trop peur' },
+  feel: { attire: 'les titres qui font du bien', decroche: 'tout est trop gentil' },
 };
 export const PHRASE_VARIANTES = {
   sansDecroche: 'Ce que tu fuis, on le saura mieux avec tes notes.',
@@ -232,19 +278,19 @@ export interface Phrase {
   lignes: string[];
 }
 
-export function phrase(model: Model, nNotes: number): Phrase {
+export function phrase(model: Model, nNotes: number, titres?: Title[] | null): Phrase {
   if (nNotes < ARCHETYPE_MIN_NOTES)
     return { attire: null, decroche: null, dix: null, lignes: [PHRASE_VARIANTES.rien] };
   const w = poids(model);
-  const att = traitsQuiAttirent(model);
+  const sou = titres ? soutiens(titres) : null;
+  const att = traitsQuiAttirent(model, titres);
   const [a1, a2] = att;
-  if (!a1 || !a2)
-    return { attire: null, decroche: null, dix: null, lignes: [PHRASE_VARIANTES.rien] };
+  if (!a1) return { attire: null, decroche: null, dix: null, lignes: [PHRASE_VARIANTES.rien] };
   const f1 = FRAGMENTS[a1.k] as { attire: string };
-  const f2 = FRAGMENTS[a2.k] as { attire: string };
-  const attire = `Tu aimes ${f1.attire} et ${f2.attire}.`;
+  const f2 = a2 ? (FRAGMENTS[a2.k] as { attire: string }) : null; // un seul goût sûr : on ne cite que lui
+  const attire = f2 ? `Tu aimes ${f1.attire} et ${f2.attire}.` : `Tu aimes ${f1.attire}.`;
   const bas = TRAITS_PROFIL.map((t) => w[t.k] as Weight)
-    .filter((x) => x.mean <= DECROCHE)
+    .filter((x) => x.mean <= DECROCHE && soutenu(sou, x.k, 'baisse'))
     .sort((a, b) => a.mean - b.mean)[0];
   const decroche = bas
     ? `Tu décroches quand ${(FRAGMENTS[bas.k] as { decroche: string }).decroche}.`
@@ -254,7 +300,9 @@ export function phrase(model: Model, nNotes: number): Phrase {
     .sort((x, y) => (w[y] as Weight).mean - (w[x] as Weight).mean)[0];
   const dix = plus
     ? `Ton 10 : ${f1.attire}, avec ${(FRAGMENTS[plus] as { plus: string }).plus}.`
-    : `Ton 10 : ${f1.attire} et ${f2.attire}.`;
+    : f2
+      ? `Ton 10 : ${f1.attire} et ${f2.attire}.`
+      : `Ton 10 : ${f1.attire}.`;
   return {
     attire,
     decroche,
@@ -289,11 +337,15 @@ const TEINTES: Readonly<Record<string, number>> = {
   ryt: 0,
   real: 225,
   fin: 140,
+  rom: 330,
+  emo: 200,
+  peur: 265,
+  feel: 55,
 };
 /* Dessin déterministe tiré de l'ADN : mêmes effets arrondis au demi-point, même avatar. */
 export function avatar(model: Model): Avatar {
   const w = poids(model);
-  const arr = TRAITS_PROFIL.map((t) => Math.round(((w[t.k] as Weight).mean || 0) * 2) / 2);
+  const arr = TRAITS_AVATAR.map((t) => Math.round(((w[t.k] as Weight).mean || 0) * 2) / 2);
   let h = 2166136261;
   const s = arr.join(',');
   for (let i = 0; i < s.length; i++) {

@@ -118,6 +118,10 @@ export const MOTS_GOUTS: Readonly<Record<string, { aime: string; moins: string }
   ryt: { aime: 'Un coup de théâtre à chaque épisode', moins: 'Les coups de théâtre à répétition' },
   real: { aime: 'Les enquêtes réalistes avec une chute', moins: 'Les enquêtes réalistes' },
   fin: { aime: 'Les histoires qui ont une vraie fin', moins: 'Les histoires bouclées' },
+  rom: { aime: 'Les histoires d’amour', moins: 'Les romances' },
+  emo: { aime: 'Les histoires qui serrent le cœur', moins: 'Les drames larmoyants' },
+  peur: { aime: 'Les frissons et l’épouvante', moins: 'Les films qui font peur' },
+  feel: { aime: 'Les titres qui font du bien', moins: 'Les titres trop gentils' },
 };
 
 export interface Gout {

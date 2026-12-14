@@ -120,8 +120,8 @@ export function Profil(_props: Record<string, string> = {}) {
   const calcule = model && notes !== null;
 
   const adn = calcule ? calculerAdn(model, titres) : null;
-  const courant = calcule ? calculerArchetype(model, notes) : null;
-  const phrase = calcule ? calculerPhrase(model, notes) : null;
+  const courant = calcule ? calculerArchetype(model, notes, titres) : null;
+  const phrase = calcule ? calculerPhrase(model, notes, titres) : null;
   const avatar = calcule ? calculerAvatar(model) : null;
   const vj = calculerVuJuste(titres);
   const regl = donnees().state?.profil?.reglages ?? {};

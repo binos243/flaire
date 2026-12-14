@@ -119,6 +119,10 @@ const MOTS: Record<string, string> = {
   ryt: 'les retournements',
   real: 'les rebondissements',
   fin: 'les vraies fins',
+  rom: 'les histoires d’amour',
+  emo: 'l’émotion',
+  peur: 'les frissons',
+  feel: 'les titres doudous',
 };
 const mot = (k: string) => MOTS[k] || '';
 /** « à » devant un mot de la liste : le suspense -> au suspense, les twists -> aux twists. */
@@ -133,17 +137,24 @@ const apres = (m: string): string =>
           ? `à ${m}`
           : `à ${m}`;
 
+/* Audit 2.4 : le portrait vient d'abord des coups de cœur (une fan de Bridgerton lit « les histoires d'amour ») :
+   un goût compte s'il est fort (niveau 2 ou plus) dans au moins un titre adoré. Les duels ne font que départager,
+   ou servir quand les coups de cœur ne disent rien. « Fin bouclée » et « lent » ne sont pas des goûts affichés. */
 function goutsPositifs(e: EtatAccueil, picks: Title[]): string[] {
   const r = reponsesDe(e);
-  const aimes = Object.keys(r)
+  const cles = Object.keys(MOTS).filter((k) => k !== 'fin' && k !== 'lent');
+  const somme: Record<string, number> = {};
+  for (const k of cles)
+    somme[k] = picks.reduce((s, t) => s + (E.tv(t, k) >= 2 ? E.tv(t, k) : 0), 0);
+  const depuisTitres = cles
+    .filter((k) => (somme[k] ?? 0) > 0)
+    .sort(
+      (a, b) => (somme[b] ?? 0) - (somme[a] ?? 0) || (r[b] ?? 0) - (r[a] ?? 0) || (a < b ? -1 : 1),
+    );
+  if (depuisTitres.length) return depuisTitres;
+  return Object.keys(r)
     .filter((k) => (r[k] ?? 0) > 0 && MOTS[k])
     .sort((a, b) => (r[b] ?? 0) - (r[a] ?? 0) || (a < b ? -1 : 1));
-  if (aimes.length) return aimes;
-  const somme: Record<string, number> = {};
-  for (const a of AMBIANCES) somme[a.k] = picks.reduce((s, t) => s + E.tv(t, a.k), 0);
-  return AMBIANCES.map((a) => a.k)
-    .filter((k) => (somme[k] ?? 0) > 0)
-    .sort((a, b) => (somme[b] ?? 0) - (somme[a] ?? 0) || (a < b ? -1 : 1));
 }
 export function phraseProfil(e: EtatAccueil, picks: Title[]): string[] {
   const out: string[] = [];

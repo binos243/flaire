@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { engine as E, fourchette, SANS_PLUS, type Title } from '../src/engine/engine';
 import { titreParfaitPossible } from '../src/engine/personnages';
+import { adn, archetype, phrase } from '../src/engine/profil';
 
 const titre = (id: string, extra: Partial<Title> = {}): Title => ({
   id,
@@ -190,5 +191,56 @@ describe('2.6 fourchette sous 15 notes', () => {
       const f = fourchette(p, model.n) as [number, number];
       if (p.sure) expect(f[1] - f[0]).toBeLessThanOrEqual(2);
     }
+  });
+});
+
+describe('2.4 le portrait vient des titres aimés', () => {
+  it('une fan de Bridgerton lit « romance »', () => {
+    const romances = ['a', 'b', 'c', 'd', 'e'].map((id) =>
+      titre(`rom-${id}`, {
+        type: 'serie',
+        statut: 'vu',
+        etoiles: 4,
+        t: { fin: 2 },
+        genreIds: [18],
+        genres: ['romance', 'drame'],
+        tags: ['romance', 'mariage'],
+      }),
+    );
+    const polars = ['a', 'b', 'c'].map((id) =>
+      titre(`pol-${id}`, {
+        statut: 'vu',
+        etoiles: 2,
+        t: { real: 3, ryt: 2, fin: 3 },
+        genreIds: [80, 53],
+      }),
+    );
+    const titres = [...romances, ...polars];
+    const model = E.train(titres, 1, E.priorsFromQuestionnaire(null));
+    const a = adn(model, titres);
+    const rom = a.lignes.find((l) => l.k === 'rom');
+    expect(rom?.sens).toBe('monte');
+    expect(rom?.soutien.aimes).toBe(5);
+    expect(phrase(model, titres.length, titres).attire).toContain('histoires d’amour');
+  });
+
+  it('« Aucun des deux » partout : aucune affirmation tirée des duels', () => {
+    const reponses = Object.fromEntries(Object.keys(E.QUESTIONS).map((k) => [k, -1]));
+    const priors = E.priorsFromQuestionnaire({ reponses });
+    const coeurs = ['a', 'b', 'c'].map((id) =>
+      titre(`c-${id}`, {
+        type: 'serie',
+        statut: 'vu',
+        etoiles: 4,
+        t: { fin: 1, ryt: 1 },
+        genreIds: [99],
+      }),
+    );
+    const model = E.train(coeurs, 0.5, priors);
+    const p = phrase(model, 3, coeurs);
+    expect(p.decroche).toBeNull();
+    expect(p.attire).toBeNull();
+    expect(archetype(model, 3, coeurs)?.cle).toBe('curieux');
+    expect(adn(model, coeurs).lignes.filter((l) => l.sur)).toEqual([]);
   });
 });

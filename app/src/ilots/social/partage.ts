@@ -49,11 +49,11 @@ export async function monPortrait(): Promise<Portrait | null> {
   const notes = await nombreNotes();
   const titres = mesTitres();
   const a = calculerAdn(model, titres);
-  const courant = calculerArchetype(model, notes);
+  const courant = calculerArchetype(model, notes, titres);
   const garde = lireGarde(etat().profil?.reglages?.archetype);
   const cle = garde?.cle ?? courant?.cle ?? null;
   const nom = cle ? ARCHETYPES[cle].nom : null;
-  const ph = notes >= 3 ? (calculerPhrase(model, notes).attire ?? null) : null;
+  const ph = notes >= 3 ? (calculerPhrase(model, notes, titres).attire ?? null) : null;
   return {
     partage: construirePartage(a.lignes, nom, ph, calculerAvatar(model)),
     lignes: a.lignes.map((l) => ({

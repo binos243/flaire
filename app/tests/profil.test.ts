@@ -97,9 +97,9 @@ describe('vu juste et déception : conformes à flair_titres() (fixture partagé
 describe('ADN', () => {
   const a = adn(MODEL, SEED);
 
-  it('13 lignes dans l’ordre du Profil, 3 traits forts et sûrs', () => {
+  it('17 lignes dans l’ordre du Profil (13 + 4 tirées de TMDB), 3 traits forts et sûrs', () => {
     expect(a.lignes.map((l) => l.k)).toEqual(TRAITS_PROFIL.map((t) => t.k));
-    expect(a.lignes).toHaveLength(13);
+    expect(a.lignes).toHaveLength(17);
     expect(a.forts.length).toBeLessThanOrEqual(3);
     a.forts.forEach((l) => {
       expect(l.sur).toBe(true);
