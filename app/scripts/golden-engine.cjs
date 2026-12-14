@@ -61,6 +61,10 @@ const TRAITS_TMDB_JS = String.raw`
     return v;
   }
   function tv(t, k) { var T = (t && t.t) || {}; var v = +T[k]; if (isFinite(v) && T[k] != null) return clamp(Math.round(v), 0, 3); return t && TMDB_K[k] ? traitsTmdb(t)[k] : 0; }`;
+/* 14/12/2026, audit 2.3 : un titre sans étiquette reçoit ses traits déduits à la volée (js/traits.js, infer). */
+const SANS_ADN_JS = String.raw`
+  function sansAdn(t) { var T = t.t; if (!T || typeof T !== 'object') return true; for (var k in T) if (T[k] != null && isFinite(+T[k])) return false; return true; }
+  function adnDeduit(t) { return F.traits.infer({ type: t.type, genreIds: t.genreIds, kw: t.kw, statut_prod: t.statut_prod, saisons: t.saisons, episodes: t.episodes, duree: t.duree }); }`;
 CALCULS.push(
   [
     `0 si annulée sur un cliffhanger ou toujours sans fin." }\n  ];`,
@@ -197,6 +201,14 @@ CALCULS.push(
     `partage: partage(model, t, kn.near),`,
     `partage: partage(model, t, kn.near, comme), comme: comme,`,
   ],
+);
+CALCULS.push(
+  [
+    `return t && TMDB_K[k] ? traitsTmdb(t)[k] : 0; }`,
+    `if (!t) return 0; if (TMDB_K[k]) return traitsTmdb(t)[k]; return sansAdn(t) ? adnDeduit(t)[k] || 0 : 0; }` +
+      SANS_ADN_JS,
+  ],
+  ['var inf = !!t.tInf;', 'var inf = !!t.tInf || sansAdn(t);'],
 );
 global.window = {};
 ['seed', 'library', 'engine', 'traits', 'catalog'].forEach((f) => {

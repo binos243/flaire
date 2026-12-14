@@ -238,7 +238,7 @@ export function revelation(e: EtatAccueil): Revele {
   pool();
   const picks = coeurs(e)
     .map((p) => titreParId(p.id, e))
-    .filter((t): t is Title => !!t && !!t.t);
+    .filter((t): t is Title => !!t); // sans étiquette : le moteur déduit ses traits (audit 2.3)
   const exclus: Record<string, boolean> = {};
   const marque = (id: string | null) => {
     const t = id ? titreParId(id, e) : null;

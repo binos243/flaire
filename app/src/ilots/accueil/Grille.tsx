@@ -191,7 +191,7 @@ function Duels() {
   const info = useMemo(() => {
     const picks = coeurs(e)
       .map((p) => titreParId(p.id, e))
-      .filter((t): t is Title => !!t && !!t.t);
+      .filter((t): t is Title => !!t); // sans étiquette : le moteur déduit ses traits (audit 2.3)
     const modele = modeleAccueil(picks, e.duels);
     const total = e.duelsTotal ?? nombreDuels(modele);
     const liste = choisirDuels(modele, pool(), e.duels, {

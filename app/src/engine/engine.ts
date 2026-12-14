@@ -6,6 +6,8 @@
    Puis règles métier (plafond des enquêtes réalistes, pièges), diversité MMR et exploration (Thompson).
 
    Port TypeScript de js/engine.js : mêmes calculs, mêmes constantes, même ordre des opérations. */
+
+import { adnDeduit, sansAdn } from './infer';
 import type {
   CollectifInfo,
   CollectifMap,
@@ -249,7 +251,9 @@ function tv(t: Title | null | undefined, k: string): number {
   const T = (t && t.t) || {};
   const v = +(T[k] as number);
   if (isFinite(v) && T[k] != null) return clamp(Math.round(v), 0, 3);
-  return t && TMDB_K[k] ? traitsTmdb(t)[k]! : 0;
+  if (!t) return 0;
+  if (TMDB_K[k]) return traitsTmdb(t)[k]!;
+  return sansAdn(t) ? adnDeduit(t)[k] || 0 : 0; // titre sans étiquette : traits déduits à la volée (audit 2.3)
 }
 
 /* ---------- traits tirés de TMDB (romance, émotion, frisson, feel-good) ---------- */
@@ -834,7 +838,7 @@ function predict(model: Model, t: Title): Prediction {
     cap = false;
   /* ADN déduit des seuls mots-clés TMDB (titre hors catalogue) : la validation croisée sur tes 81 notes
      montre une surestimation moyenne de 0,35 point et une erreur plus grande qu'avec l'ADN étiqueté par Claude. */
-  const inf = !!t.tInf;
+  const inf = !!t.tInf || sansAdn(t); // traits déduits à la volée (2.3) : même prudence que tInf
   if (inf) m -= 0.35;
   const pub = notePublique(t);
   let dPub = 0;

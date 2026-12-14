@@ -113,3 +113,26 @@ describe('2.0 traits tirés de TMDB', () => {
     expect(aubin.mu[E.FEATS.findIndex((f) => f.k === 'act')]).toBeCloseTo(-2.2);
   });
 });
+
+describe('2.3 traits à la volée hors bibliothèque', () => {
+  /* Un film d'auteur aimé, trouvé par la recherche : ni étiquette ni ADN déduit à l'ajout. */
+  const auteur: Title = {
+    id: 'drive-my-car',
+    titre: 'Drive My Car',
+    type: 'film',
+    genreIds: [18],
+    kw: ['grief', 'theater', 'road trip'],
+    statut: 'vu',
+    etoiles: 4,
+  };
+  it('ses traits sont déduits et comptent dans le modèle', () => {
+    expect(E.tv(auteur, 'fin')).toBe(3);
+    expect(E.tv(auteur, 'emo')).toBe(2);
+    const x = E.feats(auteur);
+    expect(x.filter((v, i) => i > 0 && v > 0).length).toBeGreaterThan(1);
+    const model = E.train([auteur], 0.5, E.priorsFromQuestionnaire(null));
+    const voisin = E.predict(model, { id: 'v', type: 'film', genreIds: [18], kw: ['grief'] });
+    expect(voisin.nearAll[0]?.id).toBe('drive-my-car');
+    expect(voisin.hors).toContain('Prévision faite avec peu d’informations');
+  });
+});
