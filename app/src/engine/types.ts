@@ -185,6 +185,13 @@ export interface Saga {
   n: number;
   y: number;
 }
+/* « Comme X » : un titre noté Bien ou Adoré qui partage au moins 2 traits forts (audit 2.2). */
+export interface Comme {
+  id: string;
+  titre: string | undefined;
+  y: number;
+  traits: string[];
+}
 export interface CollectifInfo {
   n: number;
   jumeaux: boolean;
@@ -207,6 +214,7 @@ export interface Prediction {
   saga: Saga | null;
   collectif: CollectifInfo | null;
   partage: string[];
+  comme: Comme[];
   sure: boolean;
   sureNo: boolean;
   domaine: boolean;

@@ -50,3 +50,66 @@ describe('2.7 « Vu, sans plus »', () => {
     expect(titreParfaitPossible(null, [])).toBe(false);
   });
 });
+
+describe('2.2 « Comme X »', () => {
+  const titanic = titre('titanic-1997', {
+    titre: 'Titanic',
+    statut: 'vu',
+    etoiles: 4,
+    t: { fin: 3 },
+    genreIds: [18, 10749],
+  });
+  const comedie = titre('comedie', {
+    titre: 'Comédie',
+    t: { com: 3, fin: 3 },
+    genreIds: [35, 10749],
+  });
+
+  it('jamais « Titanic, comédie chaleureuse » : un seul trait commun, pas de titre cité', () => {
+    const model = E.train([titanic], 0.5, E.priorsFromQuestionnaire(null));
+    const p = E.predict(model, comedie);
+    expect(p.comme).toEqual([]);
+    expect(E.explain(p, comedie)).not.toContain('Titanic');
+  });
+
+  it('cite X noté Bien ou Adoré qui partage 2 traits forts, avec ces traits', () => {
+    const drame = titre('drame', { titre: 'Drame', t: { fin: 3 }, genreIds: [18, 10749] });
+    const model = E.train([titanic], 0.5, E.priorsFromQuestionnaire(null));
+    const p = E.predict(model, drame);
+    expect(p.comme.map((c) => c.titre)).toEqual(['Titanic']);
+    expect(p.comme[0]?.traits).toEqual(expect.arrayContaining(['rom', 'emo']));
+    expect(E.explain(p, drame)).toMatch(/, comme Titanic\.$/);
+  });
+
+  it('jamais un titre noté Bof ni un « Vu, sans plus »', () => {
+    const drame = titre('drame', { titre: 'Drame', t: { fin: 3 }, genreIds: [18, 10749] });
+    for (const x of [
+      { ...titanic, etoiles: 2 },
+      { ...titanic, statut: 'deja_vu', etoiles: null, source: 'accueil' },
+    ]) {
+      const p = E.predict(E.train([x], 0.5, E.priorsFromQuestionnaire(null)), drame);
+      expect(p.comme).toEqual([]);
+      expect(E.explain(p, drame)).not.toContain('Titanic');
+    }
+  });
+});
+
+describe('2.0 traits tirés de TMDB', () => {
+  it('romance, émotion, frisson et feel-good viennent des genres et des mots-clés', () => {
+    expect(E.tv(titre('r', { genreIds: [10749, 18] }), 'rom')).toBe(2);
+    expect(E.tv(titre('r', { genreIds: [10749, 18], kw: ['love triangle'] }), 'rom')).toBe(3);
+    expect(E.tv(titre('e', { genreIds: [18], kw: ['grief'] }), 'emo')).toBe(2);
+    expect(E.tv(titre('h', { genreIds: [27] }), 'peur')).toBe(3);
+    expect(E.tv(titre('f', { genreIds: [35, 10751] }), 'feel')).toBe(2);
+    expect(E.tv(titre('f', { genreIds: [35, 27] }), 'feel')).toBe(0);
+    // une étiquette posée à la main garde la priorité
+    expect(E.tv(titre('x', { genreIds: [27], t: { peur: 1 } }), 'peur')).toBe(1);
+  });
+
+  it('nouveau venu : priors à 0 sur chaque trait ; la grille d’Aubin reste à son compte', () => {
+    const p = E.priorsFromQuestionnaire(null);
+    for (const f of E.FEATS) if (f.k !== 'b') expect(p[f.k]).toBe(0);
+    const aubin = E.train([]);
+    expect(aubin.mu[E.FEATS.findIndex((f) => f.k === 'act')]).toBeCloseTo(-2.2);
+  });
+});

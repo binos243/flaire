@@ -129,6 +129,75 @@ CALCULS.push(
     `var mp = x.p.m - (x.p.pub || 0); if (mp < 6) return; var s = mp + 1.5`,
   ],
 );
+/* 14/12/2026, audit 2.2 : « Comme X » seulement si X est noté Bien ou Adoré et partage 2 traits forts ;
+   sinon le trait seul (partage avec le voisin aimé le plus proche, sans le nommer). */
+CALCULS.push(
+  [
+    `  function partage(model, t, near) {
+    if (!near || !near.length) return [];
+    var r = model.rows.filter(function (x) { return x.t.id === near[0].id; })[0]; if (!r) return [];
+    var keys = ['eni', 'ruse', 'emp', 'com', 'ado', 'ryt', 'real'].filter(function (k) { return tv(t, k) >= 2 && tv(r.t, k) >= 2; });
+    if (!keys.length && tv(t, 'fin') >= 2 && tv(r.t, 'fin') >= 2) keys = ['fin']; // « histoire bouclée » seulement à défaut d'un vrai point commun
+    return keys.slice(0, 2).map(function (k) { return PHR[k]; });
+  }`,
+    `  var FORTS = ['eni', 'ruse', 'emp', 'com', 'ado', 'act', 'sat', 'proc', 'ryt', 'real', 'rom', 'emo', 'peur', 'feel'];
+  var FI = {}; FEATS.forEach(function (f, i) { FI[f.k] = i; });
+  function communs(model, a, b) { return FORTS.filter(function (k) { return tv(a, k) >= 2 && tv(b, k) >= 2; }).sort(function (x, y) { return model.mu[FI[y]] - model.mu[FI[x]]; }); }
+  function commeDe(model, t, near) {
+    var out = [];
+    (near || []).forEach(function (n) {
+      if (out.length >= 2 || n.y < LIKE) return;
+      var r = model.rows.filter(function (x) { return x.t.id === n.id; })[0];
+      if (!r || !r.seen || (r.t.statut === 'deja_vu' && r.t.source === 'accueil')) return;
+      var traits = communs(model, t, r.t);
+      if (traits.length >= 2) out.push({ id: n.id, titre: n.titre, y: n.y, traits: traits });
+    });
+    return out;
+  }
+  function partage(model, t, near, comme) {
+    var keys = comme.length ? comme[0].traits : [];
+    if (!keys.length) (near || []).some(function (n) {
+      if (n.y < LIKE) return false;
+      var r = model.rows.filter(function (x) { return x.t.id === n.id; })[0];
+      if (!r || !r.seen || (r.t.statut === 'deja_vu' && r.t.source === 'accueil')) return false;
+      keys = communs(model, t, r.t);
+      return keys.length > 0;
+    });
+    return keys.slice(0, 2).map(function (k) { return PHR[k]; });
+  }`,
+  ],
+  [
+    `    var pos = p.contrib.filter(function (c) { return c.v > 0 && c.present && PHR[c.k]; }).slice(0, 2).map(function (c) { return PHR[c.k]; });
+    var parPartage = false;
+    if (!pos.length && p.partage && p.partage.length) { pos = p.partage; parPartage = true; }
+    // Un point commun précis ne vaut que pour le titre qui le partage : on ne cite alors que lui.
+    var near = (parPartage && p.nearAll && p.nearAll[0] ? [p.nearAll[0]] : p.near.slice(0, 2)).map(function (n) { return n.titre; });
+    var s = pos.length ? pos.join(' et ') : (p.m >= LIKE ? 'proche de tes coups de cœur' : 'peu de points communs avec ce que tu aimes');
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    if (near.length) s += ', comme ' + near.join(' et ');`,
+    `    var c0 = p.comme && p.comme[0], s;
+    if (c0) s = c0.traits.slice(0, 2).map(function (k) { return PHR[k]; }).join(' et ');
+    else {
+      var pos = p.contrib.filter(function (c) { return c.v > 0 && c.present && PHR[c.k]; }).slice(0, 2).map(function (c) { return PHR[c.k]; });
+      if (!pos.length) pos = p.partage || [];
+      s = pos.length ? pos.join(' et ') : (p.m >= LIKE ? 'proche de tes coups de cœur' : 'peu de points communs avec ce que tu aimes');
+    }
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    if (c0) s += ', comme ' + c0.titre;`,
+  ],
+  [
+    `ado: 'du surnaturel adolescent', ryt:`,
+    `ado: 'du surnaturel adolescent', act: 'du grand spectacle', sat: "de l'ironie", proc: 'une affaire par épisode', ryt:`,
+  ],
+  [
+    `contrib.sort(function (p, q) { return Math.abs(q.v) - Math.abs(p.v); });`,
+    `contrib.sort(function (p, q) { return Math.abs(q.v) - Math.abs(p.v); }); var comme = commeDe(model, t, kn.near);`,
+  ],
+  [
+    `partage: partage(model, t, kn.near),`,
+    `partage: partage(model, t, kn.near, comme), comme: comme,`,
+  ],
+);
 global.window = {};
 ['seed', 'library', 'engine', 'traits', 'catalog'].forEach((f) => {
   const file = path.join(jsDir, f + '.js');

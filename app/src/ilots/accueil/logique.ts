@@ -274,7 +274,7 @@ export function revelation(e: EtatAccueil): Revele {
   const cartes = tries.map((x) => ({
     t: x.t,
     m: x.p.m,
-    raison: raisonDe(e, x.t, x.p.near[0]?.titre, picks),
+    raison: raisonDe(e, x.t, x.p.comme[0]?.titre, picks),
     hors: plats.length > 0 && !aucuneSurPlats && !surSesPlats(x.t, plats),
   }));
   return { cartes, picks, aucuneSurPlats };

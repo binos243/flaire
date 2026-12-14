@@ -9,6 +9,7 @@
 import type {
   CollectifInfo,
   CollectifMap,
+  Comme,
   Contrib,
   DemoResult,
   EvalDetail,
@@ -222,6 +223,10 @@ const ABS: Record<string, string> = {
   feel: 'Pas un titre doudou',
 };
 const D = FEATS.length;
+const FI: Record<string, number> = {};
+FEATS.forEach((f, i) => {
+  FI[f.k] = i;
+});
 const SIG2 = 1.5 * 1.5; // bruit d'une note sur 10
 const LOVE = 7.75,
   LIKE = 5.5,
@@ -920,6 +925,7 @@ function predict(model: Model, t: Title): Prediction {
     }
   }
   contrib.sort((p, q) => Math.abs(q.v) - Math.abs(p.v));
+  const comme = commeDe(model, t, kn.near);
   const trap = isTrap(t),
     conf = inf
       ? epi > 0.9
@@ -943,7 +949,8 @@ function predict(model: Model, t: Title): Prediction {
     pub: dPub,
     saga: saga,
     collectif: collectif,
-    partage: partage(model, t, kn.near),
+    partage: partage(model, t, kn.near, comme),
+    comme: comme,
     sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE,
     sureNo: dom && Phi((LIKE - m) / sd) >= SURE,
     domaine: dom,
@@ -961,15 +968,54 @@ function predict(model: Model, t: Title): Prediction {
   };
 }
 
-/* Ce que le titre partage avec le titre noté le plus proche (pour une explication concrète, même avec très peu de notes). */
-function partage(model: Model, t: Title, near: KnnResult['near']): string[] {
-  if (!near || !near.length) return [];
-  const r = model.rows.filter((x) => x.t.id === near[0]!.id)[0];
-  if (!r) return [];
-  let keys = ['eni', 'ruse', 'emp', 'com', 'ado', 'ryt', 'real'].filter(
-    (k) => tv(t, k) >= 2 && tv(r.t, k) >= 2,
+/* « Comme X » (audit 2.2) : X est un voisin noté Bien ou Adoré (pas un « Vu, sans plus ») qui partage au moins
+   2 traits forts (niveau 2 ou plus des deux côtés) avec le titre. « Histoire bouclée », « Ça traîne » et « Énigme
+   dévoilée » ne comptent pas : presque tous les films sont bouclés. Sinon, on ne cite aucun titre. */
+const FORTS = [
+  'eni',
+  'ruse',
+  'emp',
+  'com',
+  'ado',
+  'act',
+  'sat',
+  'proc',
+  'ryt',
+  'real',
+  'rom',
+  'emo',
+  'peur',
+  'feel',
+];
+function commeDe(model: Model, t: Title, near: KnnResult['near']): Comme[] {
+  const out: Comme[] = [];
+  (near || []).forEach((n) => {
+    if (out.length >= 2 || n.y < LIKE) return;
+    const r = model.rows.filter((x) => x.t.id === n.id)[0];
+    if (!r || !r.seen || isSansPlus(r.t)) return;
+    const traits = communs(model, t, r.t);
+    if (traits.length >= 2) out.push({ id: n.id, titre: n.titre, y: n.y, traits: traits });
+  });
+  return out;
+}
+/* Traits forts communs, ceux que la personne aime le plus d'abord (poids appris). */
+function communs(model: Model, a: Title, b: Title): string[] {
+  return FORTS.filter((k) => tv(a, k) >= 2 && tv(b, k) >= 2).sort(
+    (x, y) => model.mu[FI[y]!]! - model.mu[FI[x]!]!,
   );
-  if (!keys.length && tv(t, 'fin') >= 2 && tv(r.t, 'fin') >= 2) keys = ['fin']; // « histoire bouclée » seulement à défaut d'un vrai point commun
+}
+/* Ce que le titre partage avec le premier « Comme X », sinon avec le voisin le plus proche qu'elle a aimé :
+   dans ce second cas, l'explication cite le trait seul, sans nommer le titre. */
+function partage(model: Model, t: Title, near: KnnResult['near'], comme: Comme[]): string[] {
+  let keys = comme.length ? comme[0]!.traits : [];
+  if (!keys.length)
+    (near || []).some((n) => {
+      if (n.y < LIKE) return false;
+      const r = model.rows.filter((x) => x.t.id === n.id)[0];
+      if (!r || !r.seen || isSansPlus(r.t)) return false;
+      keys = communs(model, t, r.t);
+      return keys.length > 0;
+    });
   return keys.slice(0, 2).map((k) => PHR[k]!);
 }
 /* Phrase courte : pourquoi ce titre. */
@@ -982,32 +1028,37 @@ const PHR: Record<string, string> = {
   ryt: 'un retournement par épisode',
   fin: 'une histoire bouclée',
   real: 'une enquête à retournement',
+  act: 'du grand spectacle',
+  sat: "de l'ironie",
+  proc: 'une affaire par épisode',
   rom: "une histoire d'amour",
   emo: "de l'émotion",
   peur: 'des frissons',
   feel: 'un titre qui fait du bien',
 };
 function explain(p: Prediction, _t?: Title): string {
-  let pos = p.contrib
-    .filter((c) => c.v > 0 && c.present && PHR[c.k])
-    .slice(0, 2)
-    .map((c) => PHR[c.k]);
-  let parPartage = false;
-  if (!pos.length && p.partage && p.partage.length) {
-    pos = p.partage;
-    parPartage = true;
+  /* « Comme X » seulement avec ses points communs (2.2) ; sinon le trait seul, sans titre cité. */
+  const c = p.comme && p.comme[0];
+  let s: string;
+  if (c)
+    s = c.traits
+      .slice(0, 2)
+      .map((k) => PHR[k])
+      .join(' et ');
+  else {
+    let pos = p.contrib
+      .filter((x) => x.v > 0 && x.present && PHR[x.k])
+      .slice(0, 2)
+      .map((x) => PHR[x.k]);
+    if (!pos.length) pos = p.partage || [];
+    s = pos.length
+      ? pos.join(' et ')
+      : p.m >= LIKE
+        ? 'proche de tes coups de cœur'
+        : 'peu de points communs avec ce que tu aimes';
   }
-  // Un point commun précis ne vaut que pour le titre qui le partage : on ne cite alors que lui.
-  const near = (parPartage && p.nearAll && p.nearAll[0] ? [p.nearAll[0]] : p.near.slice(0, 2)).map(
-    (n) => n.titre,
-  );
-  let s = pos.length
-    ? pos.join(' et ')
-    : p.m >= LIKE
-      ? 'proche de tes coups de cœur'
-      : 'peu de points communs avec ce que tu aimes';
   s = s.charAt(0).toUpperCase() + s.slice(1);
-  if (near.length) s += ', comme ' + near.join(' et ');
+  if (c) s += ', comme ' + c.titre;
   if (p.saga)
     s =
       'Même saga que ' +
