@@ -35,7 +35,13 @@
     }
     return o;
   }
-  function mkId(t) { return norm(t.original || t.titre).replace(/ /g, '-').slice(0, 60) + '-' + t.annee; }
+  /* Audit 2.9 : sans lettre latine ni chiffre dans le titre, l'identifiant TMDB (jamais « -2021 »). */
+  function mkId(t) {
+    var base = norm(t.original || t.titre).replace(/ /g, '-').slice(0, 60);
+    if (!base && t.tmdb && t.tmdb.id) return 'tmdb-' + (t.tmdb.media || 'x') + '-' + t.tmdb.id;
+    if (!base) base = norm(t.titre).replace(/ /g, '-').slice(0, 60);
+    return base + '-' + t.annee;
+  }
   function err(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
 
   function emit() {

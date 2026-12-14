@@ -136,3 +136,37 @@ describe('2.3 traits à la volée hors bibliothèque', () => {
     expect(voisin.hors).toContain('Prévision faite avec peu d’informations');
   });
 });
+
+describe('2.9 identifiant des titres sans lettres latines', () => {
+  /* tmdb.js chargé à part, avec un faux réseau (aucun appel) : la recherche rend Drive My Car (titre japonais). */
+  async function chercher(results: unknown[]): Promise<{ id: string | null }[]> {
+    const { readFileSync } = await import('node:fs');
+    const vm = await import('node:vm');
+    const ctx: Record<string, unknown> = {
+      window: { Flair: { engine: E, CONFIG: {}, cloud: { token: () => 'x' } } },
+      fetch: async () => ({ status: 200, ok: true, json: async () => ({ results }) }),
+      setTimeout,
+      clearTimeout,
+      URLSearchParams,
+      Promise,
+    };
+    ctx.self = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(readFileSync(new URL('../src/legacy/tmdb.js', import.meta.url), 'utf8'), ctx);
+    const F = (ctx.window as { Flair: { tmdb: { searchMedia: (...a: unknown[]) => unknown } } })
+      .Flair;
+    return (await F.tmdb.searchMedia('movie', 'drive', null)) as { id: string | null }[];
+  }
+  it('Drive My Car prend l’identifiant TMDB, un titre latin garde le sien', async () => {
+    const r = await chercher([
+      {
+        id: 758866,
+        title: 'Drive My Car',
+        original_title: 'ドライブ・マイ・カー',
+        release_date: '2021-08-20',
+      },
+      { id: 530385, title: 'Midsommar', original_title: 'Midsommar', release_date: '2019-07-03' },
+    ]);
+    expect(r.map((x) => x.id)).toEqual(['tmdb-movie-758866', 'midsommar-2019']);
+  });
+});

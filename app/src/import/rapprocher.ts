@@ -247,7 +247,8 @@ export async function rapprocher(
       }
       return;
     }
-    let id = `${slug(c.titre)}-${c.annee ?? ''}`;
+    // Audit 2.9 : sans lettre latine ni chiffre, l'identifiant TMDB (jamais « -2021 »).
+    let id = slug(c.titre) ? `${slug(c.titre)}-${c.annee ?? ''}` : `tmdb-${c.media}-${c.id}`;
     if (ids.has(id)) id = `${id}-${c.id}`;
     ids.add(id);
     nouveau.id = id;

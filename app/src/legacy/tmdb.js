@@ -99,7 +99,14 @@
   /* ---------- helpers de normalisation ---------- */
   function posterUrl(path, size) { return path ? IMG + (size || 'w342') + path : null; }
   function year(d) { var y = parseInt(String(d || '').slice(0, 4), 10); return isFinite(y) && y > 0 ? y : null; }
-  function mkId(original, annee) { return norm(original).replace(/ /g, '-').slice(0, 60) + '-' + annee; }
+  /* Audit 2.9 : un titre original sans lettre latine ni chiffre (Drive My Car : ドライブ・マイ・カー) donnait « -2021 »,
+     le même identifiant pour tous les titres japonais, coréens… de l'année : on prend alors l'identifiant TMDB.
+     Les identifiants existants ne changent pas (même règle pour tout titre qui a des lettres latines). */
+  function mkId(original, annee, media, tmdbId) {
+    var base = norm(original).replace(/ /g, '-').slice(0, 60);
+    if (!base && tmdbId) return 'tmdb-' + (media || 'x') + '-' + tmdbId;
+    return base + '-' + annee;
+  }
   function typeOf(media) { return media === 'tv' ? 'serie' : 'film'; }
 
   var PMAP = [
@@ -123,7 +130,7 @@
     var original = it.original_title || it.original_name || titre;
     var annee = year(it.release_date || it.first_air_date);
     return {
-      id: annee ? mkId(original, annee) : null, titre: titre, original: original, annee: annee, type: typeOf(m),
+      id: annee ? mkId(original, annee, m, it.id) : null, titre: titre, original: original, annee: annee, type: typeOf(m),
       resume: it.overview || '', poster: posterUrl(it.poster_path), tmdb: { id: it.id, media: m },
       genreIds: it.genre_ids || [], vote: it.vote_average || 0, votes: it.vote_count || 0, sortie: it.release_date || it.first_air_date || null
     };
@@ -176,7 +183,7 @@
       var votes = d.vote_count || 0;
       var genreIds = (d.genres || []).map(function (g) { return g.id; });
       var T = {
-        id: annee ? mkId(original, annee) : mkId(original, 0),
+        id: mkId(original, annee || 0, media, d.id),
         titre: titre, original: original, annee: annee, type: typeOf(media), pays: pays,
         genres: (d.genres || []).map(function (g) { return String(g.name || '').toLowerCase(); }).filter(Boolean),
         tags: kw.slice(0, 6), createurs: cre.slice(0, 3).join(', '), acteurs: cast.slice(0, 3).map(function (c) { return c.name; }),
