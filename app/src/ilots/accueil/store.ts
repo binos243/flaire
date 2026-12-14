@@ -29,6 +29,8 @@ export interface EtatAccueil {
   duelsTotal: number | null;
   /** Titres posés en question et réponse « Pas vu ». */
   montres?: string[];
+  /** Titres montrés sur « Tes premières recommandations » : ajoutés à la base de la personne. */
+  recos?: string[];
   decu: string | null;
   decuPasse: boolean;
   /** Révélation : titres écartés (Déjà vu) et gardés (Envie). */
@@ -113,6 +115,7 @@ export function etatValide(e: unknown): e is EtatAccueil {
       (typeof x.reponses === 'object' &&
         Object.values(x.reponses as object).every((n) => typeof n === 'number'))) &&
     (x.montres == null || listeTextes(x.montres)) &&
+    (x.recos == null || listeTextes(x.recos)) &&
     (x.decu === null || texte(x.decu)) &&
     (x.epoque === null || typeof x.epoque === 'number') &&
     dans(x.format, ['films', 'series', 'les deux'])

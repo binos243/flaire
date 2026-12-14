@@ -99,6 +99,17 @@ export function Revelation() {
     return () => clearTimeout(t);
   }, []);
   useEffect(() => () => clearTimeout(minuteur.current), []);
+  const cleVisibles = visibles.map((c) => c.t.id).join(',');
+  // Chaque titre montré est ajouté à la base de la personne (statut « candidat »), sans toucher à ses réponses.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: la clé résume les titres montrés
+  useEffect(() => {
+    if (charge || ecran !== 'choix' || e.email || !cleVisibles) return;
+    const deja = new Set(e.recos ?? []);
+    const neufs = cleVisibles.split(',').filter((id) => !deja.has(id));
+    if (!neufs.length) return;
+    maj({ recos: [...deja, ...neufs] });
+    void synchro();
+  }, [cleVisibles, charge]);
   if (charge)
     return (
       <div class="ac ac-charge" data-ecran="chargement" role="status">

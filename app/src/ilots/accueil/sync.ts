@@ -54,6 +54,8 @@ function voulus(e: EtatAccueil): Record<string, Voulu> {
     const t = id ? titreParId(id, e) : null;
     if (t) out[t.id] = { t, patch };
   };
+  // Chaque titre montré en recommandation entre dans la base (candidat) ; ce que la personne en fait passe ensuite devant.
+  for (const id of e.recos ?? []) poser(id, { statut: 'candidat' });
   for (const p of e.picks)
     poser(p.id, p.e === 'coeur' ? { statut: 'vu', etoiles: 4 } : { statut: 'deja_vu' });
   poser(e.decu, { statut: 'vu', etoiles: 2 });

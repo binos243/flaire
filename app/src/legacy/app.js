@@ -592,16 +592,19 @@
     h += '<form class="panel row-form" data-form="search"><div class="field"><label for="q">Titre d’un film ou d’une série</label><input type="search" id="q" data-bind="q" value="' + esc(S.q) + '" placeholder="Un titre, une série…" autocomplete="off"></div><button class="btn btn-p" type="submit">Chercher</button></form>';
     if (S.searched) {
       var loc = S.local.map(function (t) { return find(t.id) || t; }).filter(notDV);
-      h += '<section class="sec" aria-label="Résultats"><div class="sec-h"><h2>Dans ta base</h2><p>' + loc.length + ' résultat' + (loc.length > 1 ? 's' : '') + ' pour « ' + esc(S.searched) + ' »</p></div>';
-      h += loc.length ? '<div>' + loc.map(function (t) { return lrow(t); }).join('') + '</div>' : '<p class="muted">Rien trouvé pour « ' + esc(S.searched) + ' ». Vérifie l’orthographe ou essaie un autre titre.</p>';
-      h += '<div style="margin-top:16px">' + (sampleOn() ? '<button class="btn btn-p" type="button" data-act="tmdbsearch"' + (b ? ' disabled' : '') + '>Chercher plus loin : « ' + esc(S.searched) + ' »</button>' : claudeNote()) + '</div></section>';
+      var sansTmdb = !sampleOn();
+      if (sansTmdb || (S.tmdbRes && S.tmdbQ === S.searched && !S.tmdbRes.length)) {
+        h += '<section class="sec" aria-label="Résultats"><div class="sec-h"><h2>Résultats</h2><p>' + loc.length + ' résultat' + (loc.length > 1 ? 's' : '') + ' pour « ' + esc(S.searched) + ' »</p></div>';
+        h += loc.length ? '<div>' + loc.map(function (t) { return lrow(t); }).join('') + '</div>' : '<p class="muted">Rien trouvé pour « ' + esc(S.searched) + ' ». Vérifie l’orthographe ou essaie un autre titre.</p>';
+        h += (sansTmdb ? claudeNote() : '') + '</section>';
+      }
       h += loader('search');
       if (S.tmdbRes && S.tmdbQ === S.searched) {
-        h += '<section class="sec" aria-label="Plus de résultats"><div class="sec-h"><h2>Plus de résultats</h2><p>' + S.tmdbRes.length + ' résultat' + (S.tmdbRes.length > 1 ? 's' : '') + '</p></div>';
+        h += '<section class="sec" aria-label="Résultats"><div class="sec-h"><h2>Résultats</h2><p>' + S.tmdbRes.length + ' résultat' + (S.tmdbRes.length > 1 ? 's' : '') + (S.tmdbCorr ? ' pour « ' + esc(S.tmdbCorr) + ' »' : ' pour « ' + esc(S.searched) + ' »') + '</p></div>';
         h += S.tmdbRes.length ? S.tmdbRes.map(function (r, i) {
           var known = r.connu || r.known || r.deja || (D && D.findKnown && D.findKnown(r));
           return '<div class="lrow tm"><button class="pbtn" type="button" data-act="pick" data-v="' + i + '" aria-label="Voir la prédiction : ' + esc(r.titre) + '">' + posterThumb(r) + '</button><div><button class="tt" type="button" data-act="pick" data-v="' + i + '">' + esc(r.titre) + '</button><div class="muted small">' + esc(r.annee || '') + ' · ' + kind(r) + '</div>' + (known ? '<div class="small good">déjà dans ta base</div>' : '') + '</div><div class="lright"><button class="btn btn-s" type="button" data-act="pick" data-v="' + i + '"' + (b ? ' disabled' : '') + '>Prédire</button></div></div>';
-        }).join('') : '<p class="muted">Rien trouvé. Vérifie l’orthographe.</p>';
+        }).join('') : '';
         h += '</section>';
       }
     } else {
@@ -1370,9 +1373,38 @@
       if (t && t.id) { S.extra[t.id] = t; S.found = t.id; } else S.foundErr = 'On n’a pas reconnu ce titre. Vérifie l’orthographe ou ajoute l’année.';
     });
   }
+  /* Distance d'édition (fautes de frappe) entre deux textes normalisés. */
+  function lev(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) { d[i] = [i]; }
+    for (j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n];
+  }
+  /* Titre connu le plus proche de ce qui a été tapé (une ou deux lettres de travers), sinon null. */
+  function titreProche(q) {
+    var nq = E.norm(q), best = null, bd = 99;
+    if (nq.length < 4) return null;
+    titles().forEach(function (t) {
+      [t.titre, t.original].forEach(function (x) {
+        var nt = E.norm(x || ''); if (!nt) return;
+        var dd = lev(nq, nt.length > nq.length + 2 ? nt.slice(0, nq.length + 1) : nt);
+        if (dd < bd) { bd = dd; best = x; }
+      });
+    });
+    return best && bd > 0 && bd <= Math.max(1, Math.min(3, Math.floor(nq.length / 4))) ? best : null;
+  }
   function tmdbSearch() {
     var q = S.searched; if (!q) return;
-    claudeCall('search', 'search', function () { return D.claude.search(q); }, function (list) { S.tmdbRes = (list || []).filter(function (r) { var k = null; try { k = D && D.findKnown && D.findKnown(r); } catch (e) { } return notDV(k); }); S.tmdbQ = q; });
+    S.tmdbCorr = null;
+    var filtre = function (list) { return (list || []).filter(function (r) { var k = null; try { k = D && D.findKnown && D.findKnown(r); } catch (e) { } return notDV(k); }); };
+    claudeCall('search', 'search', function () {
+      return Promise.resolve(D.claude.search(q)).then(function (list) {
+        var l = filtre(list), c = !l.length ? titreProche(q) : null;
+        if (!c) return { list: l, corr: null };
+        return Promise.resolve(D.claude.search(c)).then(function (l2) { return { list: filtre(l2), corr: c }; });
+      });
+    }, function (r) { S.tmdbRes = r.list; S.tmdbCorr = r.corr; S.tmdbQ = q; });
   }
   function search() {
     var q = (S.q || '').trim(); if (!q) return;
@@ -1380,6 +1412,7 @@
     var res = [];
     try { res = D ? D.searchLocal(q) : titles().filter(function (t) { return E.norm(t.titre + ' ' + (t.original || '')).indexOf(E.norm(q)) >= 0; }).slice(0, 20); } catch (e) { }
     S.local = (res || []).filter(notDV); render();
+    if (D && sampleOn()) tmdbSearch();
   }
   function doExport() {
     if (!D) return;
