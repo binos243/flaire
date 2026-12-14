@@ -368,9 +368,6 @@
       return { ecrits: n };
     });
   }
-  function inscrire(o) {
-    return CL().inscrire(o).then(function () { return connecter(o.email, o.password); });
-  }
   function deconnecter() {
     loadSeq++;
     return CL().deconnecter().then(function () { resetAccount(); emit(); return true; });
@@ -749,7 +746,7 @@
 
   F.data = {
     state: state, init: init, setToken: setToken, linkSeed: linkSeed,
-    connecter: connecter, inscrire: inscrire, depuisDemo: depuisDemo, deconnecter: deconnecter, refresh: refresh,
+    connecter: connecter, depuisDemo: depuisDemo, deconnecter: deconnecter, refresh: refresh,
     importerLocal: importerLocal, refuserImport: refuserImport, profilDepart: profilDepart, terminerQuestionnaire: terminerQuestionnaire,
     recommencerQuestionnaire: recommencerQuestionnaire, modele: modele, lier: lier, delier: delier,
     saveTitle: saveTitle, patchTitle: patchTitle, removeTitle: removeTitle,

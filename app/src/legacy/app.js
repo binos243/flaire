@@ -250,18 +250,13 @@
       if (S.aErr) h += '<div class="banner" role="alert" style="margin:0"><span>' + esc(S.aErr) + '</span></div>';
       h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : 'Continuer') + '</button>';
       if (S.aWrong) h += '<button class="linkbtn" type="button" data-act="forgot" aria-expanded="' + S.aForgot + '">Mot de passe oublié ?</button>' + (S.aForgot ? '<p class="fnote" role="status">Demande à Aubin : depuis son tableau de bord, il te donne un mot de passe provisoire. Tu pourras le changer ensuite.</p>' : '');
-      else h += '<p class="fnote">Pas encore de compte ? Saisis ton adresse et un mot de passe : on te propose de le créer.</p>';
+      else h += '<p class="fnote">Pas encore de compte ? Choisis d’abord quelques titres : tu gardes ensuite ton compte avec un code envoyé par e-mail.</p>';
       return h + '</form>' + ATTR + '</div>';
     }
-    h += '<h2 style="margin:6px 0 0">Bienvenue sur Seriiz</h2><p class="lead">Aucun compte avec cette adresse : créons le tien.</p><form class="form panel" data-form="creer" novalidate>' +
-      '<p style="margin:0;overflow-wrap:anywhere"><b>' + esc(S.aEmail.trim()) + '</b><br><button class="linkbtn" type="button" data-act="notme" style="padding:0">Ce n’est pas mon adresse</button></p>' +
-      '<input type="email" name="email" value="' + esc(S.aEmail.trim()) + '" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="ghost">' +
-      '<div class="field"><label for="a-prenom">Prénom</label><input type="text" id="a-prenom" name="prenom" data-bind="aPrenom" value="' + esc(S.aPrenom) + '" autocomplete="given-name" required></div>' +
-      passField('a-pass', 'aPass', 'Mot de passe (8 caractères ou plus)', 'new-password', S.aPass) +
-      passField('a-pass2', 'aPass2', 'Confirme ton mot de passe', 'new-password', S.aPass2) +
-      '<div class="hp" aria-hidden="true"><label for="a-site">Site</label><input type="text" id="a-site" name="site" tabindex="-1" autocomplete="off" value=""></div>';
-    if (S.aErr) h += '<div class="banner" role="alert" style="margin:0"><span>' + esc(S.aErr) + '</span></div>';
-    h += '<button class="btn btn-p" type="submit"' + (S.aBusy ? ' disabled' : '') + '>' + (S.aBusy ? 'Un instant…' : 'Créer mon compte') + '</button></form>' + ATTR + '</div>';
+    h += '<h2 style="margin:6px 0 0">Aucun compte avec cette adresse</h2><p class="lead">Un compte se crée avec un code envoyé par e-mail, après avoir choisi quelques titres.</p>' +
+      '<p style="margin:0;overflow-wrap:anywhere"><b>' + esc(S.aEmail.trim()) + '</b></p>' +
+      '<button class="btn btn-p" type="button" data-act="dback">Commencer par choisir des titres</button>' +
+      '<button class="linkbtn" type="button" data-act="notme">Ce n’est pas mon adresse</button>' + ATTR + '</div>';
     return h;
   }
   var AUTH_ERR = { deja_inscrit: 'Cette adresse a déjà un compte.', mot_de_passe: '8 caractères minimum.', email: 'Adresse e-mail invalide.', prenom: 'Indique ton prénom.', trop_essais: 'Trop d’essais depuis cette connexion, réessaie dans une heure.', reseau: 'Pas de connexion au serveur.', identifiants: 'Mot de passe incorrect.', reserve: 'Cette action est réservée.', confirme: 'Les deux mots de passe ne sont pas identiques.', abonnement_actif: 'Ton abonnement Seriiz+ est encore actif. Arrête-le d’abord dans Profil, puis supprime ton compte.' };
@@ -281,21 +276,6 @@
         render();
         if (!existe) { var f = document.getElementById('a-prenom'); if (f) f.focus(); }
       }, function (e2) { S.aBusy = false; S.aErr = authErr(e2); render(); });
-    });
-  }
-  function doCreate() {
-    if (S.aBusy || !D) return;
-    var email = (S.aEmail || '').trim(), pw = S.aPass || '', prenom = (S.aPrenom || '').trim(), site = document.getElementById('a-site');
-    if (site && site.value) return;   // champ piège rempli : on ignore
-    if (!prenom) { S.aErr = AUTH_ERR.prenom; render(); return; }
-    if (pw.length < 8) { S.aErr = AUTH_ERR.mot_de_passe; render(); return; }
-    if (pw !== S.aPass2) { S.aErr = AUTH_ERR.confirme; render(); return; }
-    S.aBusy = true; S.aErr = null; render();
-    var p; try { p = D.inscrire({ email: email, password: pw, prenom: prenom }); } catch (e) { p = Promise.reject(e); }
-    Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aStep = 1; S.aShow = false; ev('inscription', { methode: 'email' }); resetQ(); onChange(); afterAuth(); }, function (e) {
-      S.aBusy = false; S.aErr = authErr(e);
-      if (e && e.code === 'deja_inscrit') { S.aStep = 1; S.aWrong = true; }
-      render();
     });
   }
   function viewImport() {
@@ -1443,7 +1423,7 @@
   document.addEventListener('submit', function (e) {
     var f = e.target.getAttribute && e.target.getAttribute('data-form'); if (!f) return;
     e.preventDefault();
-    if (f === 'discover') discover(); else if (f === 'search') search(); else if (f === 'auth') doAuth(); else if (f === 'creer') doCreate(); else if (f === 'pw') doPw(); else if (f === 'avis') doAvis(); else if (f === 'del') doDelete(); else if (f === 'link') doLink();
+    if (f === 'discover') discover(); else if (f === 'search') search(); else if (f === 'auth') doAuth(); else if (f === 'pw') doPw(); else if (f === 'avis') doAvis(); else if (f === 'del') doDelete(); else if (f === 'link') doLink();
   });
   document.addEventListener('error', function (e) {
     var im = e.target;

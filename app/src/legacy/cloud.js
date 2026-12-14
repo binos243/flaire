@@ -61,13 +61,6 @@
     if (known.indexOf(c) < 0) c = x.r.status === 403 ? 'reserve' : x.r.status === 409 ? 'deja_inscrit' : x.r.status === 429 ? 'trop_essais' : x.r.status === 401 ? 'non_connecte' : 'erreur';
     return c;
   }
-  function inscrire(o) {
-    o = o || {};
-    return post('inscription', { email: o.email, password: o.password, prenom: o.prenom, site: '' }).then(function (x) {
-      if (x.r.ok && x.j.ok) return true;
-      throw err(codeDe(x));
-    });
-  }
   function verifierCompte(email) {
     return post('inscription', { email: email, verifier: true }).then(function (x) {
       if (x.r.ok && typeof x.j.existe === 'boolean') return x.j.existe;
@@ -324,7 +317,7 @@
     geste: geste, estAnonyme: estAnonyme, toutEnvoye: toutEnvoye, convertirEmail: convertirEmail, connexionParLien: connexionParLien,
     verifierLien: verifierLien, verifierCode: verifierCode, relireUtilisateur: relireUtilisateur, interrupteurs: interrupteurs, identite: identite,
     repriseCreer: repriseCreer, repriseLire: repriseLire,
-    client: client, session: session, onAuth: onAuth, inscrire: inscrire, connecter: connecter, deconnecter: deconnecter, token: token,
+    client: client, session: session, onAuth: onAuth, connecter: connecter, deconnecter: deconnecter, token: token,
     profil: profil, majProfil: majProfil, titres: titres, ecrire: ecrire, supprimer: supprimer, lier: lier, delier: delier, partenaire: partenaire,
     verifierCompte: verifierCompte, supprimerCompte: supprimerCompte, envoyerAvis: envoyerAvis, estAdmin: estAdmin,
     statsTesteurs: statsTesteurs, marquerVisite: marquerVisite, metriques: metriques, avisTous: avisTous, reinitialiserMotDePasse: reinitialiserMotDePasse, changerMotDePasse: changerMotDePasse, installe: installe
