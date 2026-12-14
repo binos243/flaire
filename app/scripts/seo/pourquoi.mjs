@@ -46,12 +46,12 @@ const GENRES = {
   10768: 'guerre et politique',
 };
 
-export const note = (v) => String(v.vote).replace('.', ',');
+export const note = (v) => Number(v.vote).toFixed(1).replace('.', ',');
 export const plateforme = (v) => (v.plateformes && v.plateformes[0]) || null;
 
 function fin(v) {
   const p = plateforme(v);
-  return p ? `Public : ${note(v)}/10, sur ${p}.` : "Disponibilité à vérifier dans l'appli.";
+  return p ? `Public : ${note(v)}/10, sur ${p}.` : `Public : ${note(v)}/10.`;
 }
 
 export function phrasesCommunes(x, v) {

@@ -1,4 +1,4 @@
-// Deux pages d'information, sans carte ni bouton : « Comment ça marche » et « Mentions légales ».
+// Trois pages d'information, sans carte ni bouton : « Comment ça marche », « Mentions légales » et « Confidentialité ».
 // Les champs « À compléter » sont à remplir par l'éditeur : rien n'est inventé ici.
 const A = (champ) => `<strong class="todo">[À compléter : ${champ}]</strong>`;
 
@@ -30,10 +30,27 @@ export const PAGES_STATIQUES = [
 <p>Contact : ${A('adresse e-mail de contact')}</p>
 <p>Directeur de publication : ${A('nom du directeur de publication')}</p>
 <h2>Hébergement</h2>
-<p>Le site est hébergé par GitHub Pages (GitHub, Inc.). Les données des comptes sont stockées chez Supabase.</p>
-<p>Hébergeur, coordonnées complètes : ${A("coordonnées de l'hébergeur")}</p>
+<p>Le site est hébergé par Cloudflare Pages (Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis). Les données des comptes sont stockées chez Supabase.</p>
 <h2>Sources des données</h2>
 <p>Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB. Les affiches et les informations sur les titres viennent de TMDB.</p>
 <p>Les disponibilités sur les plateformes viennent de JustWatch.</p>`,
+  },
+  {
+    slug: 'confidentialite',
+    h1: 'Confidentialité',
+    meta: 'Quelles données Seriiz garde, combien de temps, et comment tout supprimer en un geste.',
+    intro:
+      'Seriiz garde le strict nécessaire pour te conseiller. Voici quoi, pourquoi, combien de temps, et comment tout effacer.',
+    corps: `<h2>Ce qu'on garde</h2>
+<p>Ton adresse e-mail, uniquement pour garder ton compte et te renvoyer un code de connexion. Tes notes, tes envies et tes réglages, pour te prédire des notes. Rien d'autre n'est demandé : pas de mot de passe, pas de numéro de téléphone.</p>
+<p>Tu peux commencer sans compte : tes choix restent alors sur ton téléphone, rattachés à un compte anonyme.</p>
+<h2>Ce qu'on ne fait pas</h2>
+<p>Ton adresse e-mail n'est ni vendue ni donnée à une régie publicitaire. Aucune publicité n'est affichée aujourd'hui.</p>
+<h2>Combien de temps</h2>
+<p>Tes données sont gardées tant que ton compte existe. Compte inactif : ${A("durée de conservation d'un compte inactif")}</p>
+<h2>Tout supprimer</h2>
+<p>Dans l'appli, ouvre Profil puis « Supprimer mon compte ». Ton e-mail, tes notes et ton profil sont alors effacés. Tu peux aussi écrire à ${A('adresse e-mail de contact')}.</p>
+<h2>Prestataires</h2>
+<p>Les comptes et les notes sont stockés chez Supabase. Le site est hébergé par Cloudflare Pages. Les affiches et les informations sur les titres viennent de TMDB.</p>`,
   },
 ];

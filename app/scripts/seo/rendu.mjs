@@ -6,7 +6,6 @@ const ech = (s) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
-const PUB_APRES = 4;
 const SRC_MAX = 32;
 
 const SRC_COURTS = {
@@ -37,8 +36,6 @@ h1{font:800 32px/1.1 'Big Shoulders Display',sans-serif;margin:12px 0}
 .sous{font-size:13px;color:#a8a8b3;text-align:center;margin:0 0 16px}
 .c{display:flex;gap:12px;margin:16px 0}.c img{width:96px;height:144px;border-radius:8px;background:#1b1b22;flex:none;object-fit:cover}
 .c h2{font:700 18px/1.2 Manrope,sans-serif;margin:0 0 2px}.m{font-size:13px;color:#a8a8b3;margin:0 0 6px}.c p{margin:0 0 6px;font-size:14px}
-.pub{margin:16px 0}.pub small{display:block;font-size:11px;color:#a8a8b3;margin-bottom:2px}
-.pub div{height:100px;width:100%;position:static;background:#1b1b22;border-radius:8px}
 details{border-top:1px solid #2a2a33;padding:10px 0}summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
 footer{font-size:13px;color:#a8a8b3;border-top:1px solid #2a2a33;margin-top:24px;padding-top:16px}footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:12px}`;
 
@@ -48,10 +45,8 @@ function carteHtml(c) {
   const img = c.poster
     ? `<img src="https://image.tmdb.org/t/p/w185${ech(c.poster)}" width="96" height="144" loading="lazy" alt="Affiche de ${ech(c.titre)}">`
     : '<img width="96" height="144" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">';
-  const pf = c.plateformes.length
-    ? c.plateformes.join(', ')
-    : "Disponibilité à vérifier dans l'appli";
-  return `<article class="c">${img}<div><h2>${ech(c.titre)}</h2><p class="m">${c.annee} · ${c.type} · ${ech(pf)} · Public ${c.vote}/10</p><p>${ech(c.pourquoi)}</p></div></article>`;
+  const pf = c.plateformes.length ? ` · ${ech(c.plateformes.join(', '))}` : '';
+  return `<article class="c">${img}<div><h2>${ech(c.titre)}</h2><p class="m">${c.annee} · ${c.type}${pf} · Public ${c.vote}/10</p><p>${ech(c.pourquoi)}</p></div></article>`;
 }
 
 export function rendrePage(page, base) {
@@ -59,13 +54,8 @@ export function rendrePage(page, base) {
   if (page.corps) return rendrePageStatique(page, base, url);
   const lien = lienBouton(base, page);
   const bouton = `<a class="btn" href="${ech(lien)}">Dis-moi ce que tu aimerais voir</a><p class="sous">2 minutes, sans compte.</p>`;
-  const cartes = page.cartes
-    .map((c, i) =>
-      i === PUB_APRES - 1
-        ? `${carteHtml(c)}<aside class="pub" aria-label="Publicité"><small>Publicité</small><div></div></aside>`
-        : carteHtml(c),
-    )
-    .join('\n');
+  // Aucun emplacement de publicité tant que la pub est éteinte.
+  const cartes = page.cartes.map(carteHtml).join('\n');
   const faq = page.faq
     .map(([q, r]) => `<details><summary>${ech(q)}</summary><p>${ech(r)}</p></details>`)
     .join('\n');
@@ -118,6 +108,10 @@ export function rendrePage(page, base) {
 <meta property="og:title" content="${ech(page.h1)}">
 <meta property="og:description" content="${ech(page.meta)}">
 <meta property="og:url" content="${ech(url)}">
+<meta property="og:image" content="${ech(base)}og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -137,7 +131,7 @@ ${bouton}
 ${faq}
 </section>
 </main>
-<footer><p>Les affiches et les données viennent de TMDB. Seriiz n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
+<footer><p>Les affiches et les données viennent de TMDB. Seriiz n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a><a href="${ech(base)}confidentialite/">Confidentialité</a></footer>
 </div>
 </body>
 </html>
@@ -170,6 +164,10 @@ function rendrePageStatique(page, base, url) {
 <meta property="og:title" content="${ech(page.h1)}">
 <meta property="og:description" content="${ech(page.meta)}">
 <meta property="og:url" content="${ech(url)}">
+<meta property="og:image" content="${ech(base)}og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -184,7 +182,7 @@ function rendrePageStatique(page, base, url) {
 <p>${ech(page.intro)}</p>
 ${page.corps}
 </main>
-<footer><p>Les affiches et les données viennent de TMDB. Seriiz n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a></footer>
+<footer><p>Les affiches et les données viennent de TMDB. Seriiz n'est ni approuvé ni certifié par TMDB.</p><a href="${ech(base)}comment-ca-marche/">Comment ça marche</a><a href="${ech(base)}mentions-legales/">Mentions légales</a><a href="${ech(base)}confidentialite/">Confidentialité</a></footer>
 </div>
 </body>
 </html>
