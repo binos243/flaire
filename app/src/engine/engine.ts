@@ -1,7 +1,7 @@
 /* Flair, moteur de recommandation. Aucun accès au DOM ni au réseau : fonctions pures.
    Modèle hybride à deux étages, pensé pour un seul utilisateur et une centaine de notes :
    1. Régression bayésienne (prior = grille du rapport de goûts, mise à jour par chaque note).
-   2. Voisins proches sur l'ADN des titres (13 traits + genres et mots-clés).
+   2. Voisins proches sur l'ADN des titres (13 traits étiquetés, 4 tirés de TMDB, genres et mots-clés).
    Le mélange des deux est choisi par validation leave-one-out sur tes propres notes.
    Puis règles métier (plafond des enquêtes réalistes, pièges), diversité MMR et exploration (Thompson).
 
@@ -138,6 +138,36 @@ const TRAITS: Trait[] = [
     kind: 'modif',
     desc: "L'histoire a une vraie fin (mini-série, série terminée, film). 0 si annulée sur un cliffhanger ou toujours sans fin.",
   },
+  /* Quatre traits tirés des genres et des mots-clés TMDB (audit du 14/12, 2.0) : calculés à la volée pour tout titre,
+     sans étiquette à la main (voir traitsTmdb). Ils servent à tout le monde, pas seulement au goût d'Aubin. */
+  {
+    k: 'rom',
+    label: 'Romance',
+    court: 'Romance',
+    kind: 'gout',
+    desc: "Une histoire d'amour au cœur du titre (romance, comédie romantique, triangle amoureux).",
+  },
+  {
+    k: 'emo',
+    label: 'Émotion',
+    court: 'Émotion',
+    kind: 'gout',
+    desc: 'Un drame qui serre le cœur : deuil, maladie, famille, larmes.',
+  },
+  {
+    k: 'peur',
+    label: 'Frisson ou horreur',
+    court: 'Frisson',
+    kind: 'gout',
+    desc: 'Peur, épouvante, tension qui fait sursauter (horreur, fantômes, tueur).',
+  },
+  {
+    k: 'feel',
+    label: 'Feel-good',
+    court: 'Feel-good',
+    kind: 'gout',
+    desc: 'Un titre qui fait du bien : chaleureux, optimiste, à voir en famille ou entre amis.',
+  },
 ];
 const TK: string[] = TRAITS.map((t) => t.k);
 
@@ -162,6 +192,10 @@ const FEATS: Feat[] = [
   { k: 'serie', label: 'Format série', m: -0.3, s: 0.8 },
   { k: 'mot', label: 'Au moins un moteur', m: 1.2, s: 1 },
   { k: 'tue', label: 'Un tueur présent', m: -1.2, s: 1 },
+  { k: 'rom', label: 'Romance', m: 0, s: 1 },
+  { k: 'emo', label: 'Émotion', m: 0, s: 1 },
+  { k: 'peur', label: 'Frisson ou horreur', m: 0, s: 1 },
+  { k: 'feel', label: 'Feel-good', m: 0, s: 1 },
 ];
 /* Libellé quand le trait est absent (sa contribution vient alors de son absence). */
 const ABS: Record<string, string> = {
@@ -182,6 +216,10 @@ const ABS: Record<string, string> = {
   serie: 'Format film',
   mot: 'Aucun moteur',
   tue: 'Aucun tueur',
+  rom: "Pas d'histoire d'amour",
+  emo: 'Peu de place aux larmes',
+  peur: 'Aucun frisson',
+  feel: 'Pas un titre doudou',
 };
 const D = FEATS.length;
 const SIG2 = 1.5 * 1.5; // bruit d'une note sur 10
@@ -205,7 +243,83 @@ function soft(m: number): number {
 function tv(t: Title | null | undefined, k: string): number {
   const T = (t && t.t) || {};
   const v = +(T[k] as number);
-  return isFinite(v) ? clamp(Math.round(v), 0, 3) : 0;
+  if (isFinite(v) && T[k] != null) return clamp(Math.round(v), 0, 3);
+  return t && TMDB_K[k] ? traitsTmdb(t)[k]! : 0;
+}
+
+/* ---------- traits tirés de TMDB (romance, émotion, frisson, feel-good) ---------- */
+/* Genres TMDB (films et séries) : romance 10749, drame 18, horreur 27, thriller 53, comédie 35, famille 10751,
+   animation 16, crime 80, feuilleton 10766, enfants 10762. Mots-clés : anglais (TMDB) ou français (bibliothèque),
+   comparés sans accents ni majuscules. Chaque mot-clé reconnu ajoute son poids ; les mots-clés comptent 2 au plus. */
+const TMDB_K: Record<string, 1> = { rom: 1, emo: 1, peur: 1, feel: 1 };
+const MOTS_TMDB: Record<string, [RegExp, number][]> = {
+  rom: [
+    [
+      /\b(romance|romantic|love story|love triangle|first love|forbidden love|falling in love|lovers|love affair|amour|romantique|coup de foudre)\b/,
+      1,
+    ],
+    [/\b(wedding|marriage|mariage|dating|soulmate|couple)\b/, 0.5],
+  ],
+  emo: [
+    [
+      /\b(tearjerker|grief|mourning|deuil|bereavement|terminal illness|cancer|tragedy|tragedie|heartbreak|emotional|emouvant|melodrama|melodrame|death of (a|his|her) (child|mother|father|wife|husband|son|daughter))\b/,
+      1,
+    ],
+    [/\b(illness|maladie|loneliness|solitude|family drama|drame familial|redemption|loss)\b/, 0.5],
+  ],
+  peur: [
+    [
+      /\b(horror|horreur|epouvante|haunted|hantee|hante|slasher|ghost|fantome|demon|possession|exorcism|zombie|monster|monstre|creature|vampire|werewolf|serial killer|tueur en serie|terror)\b/,
+      1,
+    ],
+    [
+      /\b(suspense|psychological thriller|survival|paranoia|stalker|home invasion|nightmare)\b/,
+      0.5,
+    ],
+  ],
+  feel: [
+    [
+      /\b(feel good|heartwarming|uplifting|wholesome|inspirational|inspiring|found family|reconfortant|optimiste|christmas|noel)\b/,
+      1,
+    ],
+    [/\b(friendship|amitie|underdog|road trip|sitcom|bande d amis)\b/, 0.5],
+  ],
+};
+const CACHE_TMDB = new WeakMap<object, { cle: string; v: Record<string, number> }>();
+function traitsTmdb(t: Title): Record<string, number> {
+  const gid = t.genreIds || [],
+    mots = (t.kw || []).concat(t.tags || [], t.genres || []);
+  const cle = gid.join(',') + '|' + mots.length + '|' + (t.type || '');
+  const c = CACHE_TMDB.get(t);
+  if (c && c.cle === cle) return c.v;
+  const g = (id: number): boolean => gid.indexOf(id) >= 0;
+  const txt = mots.map(norm);
+  const s: Record<string, number> = { rom: 0, emo: 0, peur: 0, feel: 0 };
+  Object.keys(MOTS_TMDB).forEach((k) => {
+    let hit = 0;
+    MOTS_TMDB[k]!.forEach((r) => {
+      if (txt.some((w) => r[0].test(w))) hit += r[1];
+    });
+    s[k]! += Math.min(2, hit);
+  });
+  if (g(10749)) s.rom! += 2;
+  if (g(10766)) s.rom! += 1;
+  if (g(18)) s.emo! += 1;
+  if (g(18) && g(10749)) s.emo! += 0.5;
+  if (g(27)) s.peur! += 2.5;
+  if (g(53)) s.peur! += 1;
+  if (g(35)) s.feel! += 1;
+  if (g(10751)) s.feel! += 1;
+  if (g(16)) s.feel! += 0.5;
+  if (g(35) && g(10749)) s.feel! += 0.5;
+  if (g(27) || g(53) || g(80)) s.feel = Math.min(s.feel!, 0.4); // ni peur ni crime dans un titre doudou
+  if (g(35) && !g(18)) s.emo = Math.min(s.emo!, 1);
+  const v: Record<string, number> = {};
+  Object.keys(s).forEach((k) => {
+    v[k] = clamp(Math.round(s[k]!), 0, 3);
+  });
+  CACHE_TMDB.set(t, { cle: cle, v: v });
+  return v;
 }
 function norm(s?: unknown): string {
   return String(s || '')
@@ -369,6 +483,10 @@ function feats(t: Title): number[] {
     serie,
     mot,
     tue,
+    g('rom'),
+    g('emo'),
+    g('peur'),
+    g('feel'),
   ];
 }
 function vec(t: Title): number[] {
@@ -826,6 +944,10 @@ const PHR: Record<string, string> = {
   ryt: 'un retournement par épisode',
   fin: 'une histoire bouclée',
   real: 'une enquête à retournement',
+  rom: "une histoire d'amour",
+  emo: "de l'émotion",
+  peur: 'des frissons',
+  feel: 'un titre qui fait du bien',
 };
 function explain(p: Prediction, _t?: Title): string {
   let pos = p.contrib
@@ -1234,16 +1356,24 @@ function priorsFromQuestionnaire(q?: Questionnaire | null, pop?: Population | nu
   });
   return base;
 }
+/* Nouveau venu : priors neutres (0 sur chaque trait, audit du 14/12, 2.0). La grille d'Aubin (FEATS, priors null)
+   ne sert plus qu'à son compte (reglages.seed === true, voir legacy/data.js). Seules ses réponses déplacent le départ. */
 function priorsFromQuestionnaireSeul(q?: Questionnaire | null): FullPriors {
   const r = (q && q.reponses) || {};
   const out: FullPriors = {
     b: 6.3,
-    tot: -0.4,
+    tot: 0,
     empf: 0,
-    mot: 0.5,
-    tue: -0.5,
+    mot: 0,
+    tue: 0,
     _s: { b: 1.5, tot: 0.8, empf: 0.8, mot: 0.8, tue: 0.8 },
   };
+  FEATS.forEach((f) => {
+    if (f.k !== 'b' && out[f.k] == null) {
+      out[f.k] = 0;
+      out._s[f.k] = f.s;
+    }
+  });
   Object.keys(QW).forEach((k) => {
     const v = +r[k]!;
     out[k] = isFinite(v) ? clamp(v, -2, 2) * QW[k]! : 0;

@@ -49,7 +49,7 @@ export function modeleQuestions(titres: Title[], reponses: Repondu[]): Model {
     .map((t) =>
       Object.assign({}, t, { statut: 'vu', etoiles: r[t.id] === 'adore' ? 4 : 2, note: null }),
     );
-  const model = E.train(rated, 0.5, null);
+  const model = E.train(rated, 0.5, E.priorsFromQuestionnaire(null)); // nouveau venu : priors neutres (audit 2.0)
   model.mean = 6.5;
   return model;
 }

@@ -14,8 +14,12 @@ export type TraitKey =
   | 'tot'
   | 'ryt'
   | 'real'
-  | 'fin';
-export type TraitKind = 'moteur' | 'tueur' | 'modif';
+  | 'fin'
+  | 'rom'
+  | 'emo'
+  | 'peur'
+  | 'feel';
+export type TraitKind = 'moteur' | 'tueur' | 'modif' | 'gout';
 
 export interface Trait {
   k: TraitKey;

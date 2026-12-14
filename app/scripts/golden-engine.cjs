@@ -19,6 +19,89 @@ const data = loadData(jsDir);
    on applique ici le même changement au texte source de js/engine.js, en mémoire, avant de l'exécuter.
    14/12/2026 : la pénalité « note publique < 6,2 » s'applique aussi aux titres à moins de 30 votes. */
 const CALCULS = [['(t.votes || 0) >= 30 && t.vote < 6.2', 't.vote < 6.2']];
+/* 14/12/2026, audit 2.0 : 4 traits tirés de TMDB (rom, emo, peur, feel), 4 variables de plus (prior 0),
+   priors neutres pour tout nouveau venu (priorsFromQuestionnaireSeul). */
+const TRAITS_TMDB_JS = String.raw`
+  var TMDB_K = { rom: 1, emo: 1, peur: 1, feel: 1 };
+  var MOTS_TMDB = {
+    rom: [[/\b(romance|romantic|love story|love triangle|first love|forbidden love|falling in love|lovers|love affair|amour|romantique|coup de foudre)\b/, 1], [/\b(wedding|marriage|mariage|dating|soulmate|couple)\b/, 0.5]],
+    emo: [[/\b(tearjerker|grief|mourning|deuil|bereavement|terminal illness|cancer|tragedy|tragedie|heartbreak|emotional|emouvant|melodrama|melodrame|death of (a|his|her) (child|mother|father|wife|husband|son|daughter))\b/, 1], [/\b(illness|maladie|loneliness|solitude|family drama|drame familial|redemption|loss)\b/, 0.5]],
+    peur: [[/\b(horror|horreur|epouvante|haunted|hantee|hante|slasher|ghost|fantome|demon|possession|exorcism|zombie|monster|monstre|creature|vampire|werewolf|serial killer|tueur en serie|terror)\b/, 1], [/\b(suspense|psychological thriller|survival|paranoia|stalker|home invasion|nightmare)\b/, 0.5]],
+    feel: [[/\b(feel good|heartwarming|uplifting|wholesome|inspirational|inspiring|found family|reconfortant|optimiste|christmas|noel)\b/, 1], [/\b(friendship|amitie|underdog|road trip|sitcom|bande d amis)\b/, 0.5]]
+  };
+  var CACHE_TMDB = new WeakMap();
+  function traitsTmdb(t) {
+    var gid = t.genreIds || [], mots = (t.kw || []).concat(t.tags || [], t.genres || []);
+    var cle = gid.join(',') + '|' + mots.length + '|' + (t.type || '');
+    var c = CACHE_TMDB.get(t);
+    if (c && c.cle === cle) return c.v;
+    var g = function (id) { return gid.indexOf(id) >= 0; };
+    var txt = mots.map(norm);
+    var s = { rom: 0, emo: 0, peur: 0, feel: 0 };
+    Object.keys(MOTS_TMDB).forEach(function (k) {
+      var hit = 0;
+      MOTS_TMDB[k].forEach(function (r) { if (txt.some(function (w) { return r[0].test(w); })) hit += r[1]; });
+      s[k] += Math.min(2, hit);
+    });
+    if (g(10749)) s.rom += 2;
+    if (g(10766)) s.rom += 1;
+    if (g(18)) s.emo += 1;
+    if (g(18) && g(10749)) s.emo += 0.5;
+    if (g(27)) s.peur += 2.5;
+    if (g(53)) s.peur += 1;
+    if (g(35)) s.feel += 1;
+    if (g(10751)) s.feel += 1;
+    if (g(16)) s.feel += 0.5;
+    if (g(35) && g(10749)) s.feel += 0.5;
+    if (g(27) || g(53) || g(80)) s.feel = Math.min(s.feel, 0.4);
+    if (g(35) && !g(18)) s.emo = Math.min(s.emo, 1);
+    var v = {};
+    Object.keys(s).forEach(function (k) { v[k] = clamp(Math.round(s[k]), 0, 3); });
+    CACHE_TMDB.set(t, { cle: cle, v: v });
+    return v;
+  }
+  function tv(t, k) { var T = (t && t.t) || {}; var v = +T[k]; if (isFinite(v) && T[k] != null) return clamp(Math.round(v), 0, 3); return t && TMDB_K[k] ? traitsTmdb(t)[k] : 0; }`;
+CALCULS.push(
+  [
+    `0 si annulée sur un cliffhanger ou toujours sans fin." }\n  ];`,
+    `0 si annulée sur un cliffhanger ou toujours sans fin." },
+    { k: 'rom', label: 'Romance', court: 'Romance', kind: 'gout', desc: "Une histoire d'amour au cœur du titre (romance, comédie romantique, triangle amoureux)." },
+    { k: 'emo', label: 'Émotion', court: 'Émotion', kind: 'gout', desc: 'Un drame qui serre le cœur : deuil, maladie, famille, larmes.' },
+    { k: 'peur', label: 'Frisson ou horreur', court: 'Frisson', kind: 'gout', desc: 'Peur, épouvante, tension qui fait sursauter (horreur, fantômes, tueur).' },
+    { k: 'feel', label: 'Feel-good', court: 'Feel-good', kind: 'gout', desc: 'Un titre qui fait du bien : chaleureux, optimiste, à voir en famille ou entre amis.' }
+  ];`,
+  ],
+  [
+    `{ k: 'tue', label: 'Un tueur présent', m: -1.2, s: 1 }\n  ];`,
+    `{ k: 'tue', label: 'Un tueur présent', m: -1.2, s: 1 },
+    { k: 'rom', label: 'Romance', m: 0, s: 1 }, { k: 'emo', label: 'Émotion', m: 0, s: 1 },
+    { k: 'peur', label: 'Frisson ou horreur', m: 0, s: 1 }, { k: 'feel', label: 'Feel-good', m: 0, s: 1 }
+  ];`,
+  ],
+  [
+    `mot: 'Aucun moteur', tue: 'Aucun tueur'\n  };`,
+    `mot: 'Aucun moteur', tue: 'Aucun tueur',
+    rom: "Pas d'histoire d'amour", emo: 'Peu de place aux larmes', peur: 'Aucun frisson', feel: 'Pas un titre doudou'
+  };`,
+  ],
+  [
+    `function tv(t, k) { var T = (t && t.t) || {}; var v = +T[k]; return isFinite(v) ? clamp(Math.round(v), 0, 3) : 0; }`,
+    TRAITS_TMDB_JS,
+  ],
+  [
+    `g('fin'), serie, mot, tue];`,
+    `g('fin'), serie, mot, tue, g('rom'), g('emo'), g('peur'), g('feel')];`,
+  ],
+  [
+    `fin: 'une histoire bouclée', real: 'une enquête à retournement' };`,
+    `fin: 'une histoire bouclée', real: 'une enquête à retournement', rom: "une histoire d'amour", emo: "de l'émotion", peur: 'des frissons', feel: 'un titre qui fait du bien' };`,
+  ],
+  [
+    `out = { b: 6.3, tot: -0.4, empf: 0, mot: 0.5, tue: -0.5, _s: { b: 1.5, tot: 0.8, empf: 0.8, mot: 0.8, tue: 0.8 } };`,
+    `out = { b: 6.3, tot: 0, empf: 0, mot: 0, tue: 0, _s: { b: 1.5, tot: 0.8, empf: 0.8, mot: 0.8, tue: 0.8 } };
+    FEATS.forEach(function (f) { if (f.k !== 'b' && out[f.k] == null) { out[f.k] = 0; out._s[f.k] = f.s; } });`,
+  ],
+);
 global.window = {};
 ['seed', 'library', 'engine', 'traits', 'catalog'].forEach((f) => {
   const file = path.join(jsDir, f + '.js');
