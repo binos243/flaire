@@ -270,12 +270,7 @@
     var p; try { p = D.connecter(email, pw); } catch (e) { p = Promise.reject(e); }
     Promise.resolve(p).then(function () { S.aBusy = false; S.aPass = ''; S.aPass2 = ''; S.aShow = false; ev('connexion'); resetQ(); onChange(); afterAuth(); }, function (e) {
       if (!e || e.code !== 'identifiants') { S.aBusy = false; S.aErr = authErr(e); render(); return; }
-      Promise.resolve(CL.verifierCompte(email)).then(function (existe) {
-        S.aBusy = false;
-        if (existe) { S.aErr = AUTH_ERR.identifiants; S.aWrong = true; } else { S.aStep = 2; S.aErr = null; ev('inscription_ouverte'); }
-        render();
-        if (!existe) { var f = document.getElementById('a-prenom'); if (f) f.focus(); }
-      }, function (e2) { S.aBusy = false; S.aErr = authErr(e2); render(); });
+      S.aBusy = false; S.aErr = AUTH_ERR.identifiants; S.aWrong = true; render();
     });
   }
   function viewImport() {
