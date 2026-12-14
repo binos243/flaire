@@ -102,6 +102,33 @@ CALCULS.push(
     FEATS.forEach(function (f) { if (f.k !== 'b' && out[f.k] == null) { out[f.k] = 0; out._s[f.k] = f.s; } });`,
   ],
 );
+/* 14/12/2026, audit 2.1 : moyenne bayésienne avec la note publique lissée (poids des traits n / (n + 12)). */
+CALCULS.push(
+  [
+    `function predict(model, t) {`,
+    `function notePublique(t) {
+    if (typeof t.vote !== 'number' || !(t.vote > 0)) return null;
+    var n = typeof t.votes === 'number' && t.votes > 0 ? t.votes : 0;
+    return (n * t.vote + 200 * 7.0) / (n + 200);
+  }
+  function predict(model, t) {`,
+  ],
+  [
+    `if (inf) m -= 0.35;`,
+    `if (inf) m -= 0.35;
+    var pub = notePublique(t), dPub = 0;
+    if (pub != null) { var wpub = model.n / (model.n + 12), m0 = m; m = wpub * m + (1 - wpub) * (model.mean + pub - 7.0); dPub = m - m0; }`,
+  ],
+  [`pLike: 1 - Phi((LIKE - m) / sd),`, `pLike: 1 - Phi((LIKE - m) / sd), pub: dPub,`],
+  [
+    `x.score = x.p.m + 0.8 * x.p.pLove - 0.6 * x.p.pHate + 0.5`,
+    `var mp = x.p.m - (x.p.pub || 0); x.score = mp + 0.8 * (1 - Phi((LOVE - mp) / x.p.sd)) - 0.6 * Phi((LIKE - mp) / x.p.sd) + 0.5`,
+  ],
+  [
+    `if (x.p.m < 6) return; var s = x.p.m + 1.5`,
+    `var mp = x.p.m - (x.p.pub || 0); if (mp < 6) return; var s = mp + 1.5`,
+  ],
+);
 global.window = {};
 ['seed', 'library', 'engine', 'traits', 'catalog'].forEach((f) => {
   const file = path.join(jsDir, f + '.js');

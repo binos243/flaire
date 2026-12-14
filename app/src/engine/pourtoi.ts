@@ -2,7 +2,7 @@
    Aucun calcul de note nouveau : tout vient des fonctions exportées du moteur (predict, rank, weights, tv,
    epoqueOk, isTrap). Ce module choisit seulement quels titres montrer, dans quel ordre et sous quel nom.
    Rapport et mesures : docs/moteur-lot3.md. */
-import { engine as E, type Model, type Prediction, type Title } from './engine';
+import { engine as E, type Model, type Prediction, scorePerso, type Title } from './engine';
 
 /* ---------- types ---------- */
 
@@ -323,9 +323,7 @@ function scoreRank(c: Carte, toutAcces?: boolean): number {
   const t = c.t,
     p = c.p;
   return (
-    p.m +
-    0.8 * p.pLove -
-    0.6 * p.pHate +
+    scorePerso(p) +
     0.5 * (+(t.cf as number) || 0) -
     (!toutAcces && t.tmdb && !(t.plateformes || []).length ? 0.6 : 0)
   );

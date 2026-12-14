@@ -202,6 +202,8 @@ export interface Prediction {
   pLove: number;
   pHate: number;
   pLike: number;
+  /* déplacement dû à la note du public (moyenne bayésienne, 2.1), en points ; 0 sans note publique */
+  pub: number;
   saga: Saga | null;
   collectif: CollectifInfo | null;
   partage: string[];

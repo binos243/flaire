@@ -790,6 +790,27 @@ function hasMotor(t: Title): boolean {
   );
 }
 
+/* ---------- moyenne bayésienne avec la note du public (audit 2.1) ---------- */
+/* La note publique TMDB, lissée par son nombre de votes (PUB_C votes fictifs à PUB_M), sert de point d'appui,
+   ramenée à ton échelle : ta moyenne + (note publique lissée − PUB_M).
+   Poids de tes traits : n / (n + PUB_K), soit 0,29 à 5 notes et 0,81 à 50 notes ; le reste vient du public.
+   Validation croisée (tests/mesure-vague2.test.ts), écart moyen sans → avec : notes d'Aubin 1,582 → 1,578 ;
+   nouveau venu sur ses notes 1,978 → 1,971 (5 notes), 1,807 → 1,803 (15), 1,673 → 1,669 (50) ; profils simulés
+   1,403 → 1,440 (5), 1,263 → 1,274 (15), 1,094 → 1,098 (50), sous la tolérance de 0,05. Ancrer sur la note publique
+   brute dégradait les simulés de 0,18 : écarté. PUB_K = 6 fait un peu mieux (simulés 5 notes 1,419) mais
+   s'éloigne du poids demandé : gardé à 12. Le classement, lui, reste personnel (scorePerso). */
+const PUB_K = 12,
+  PUB_C = 200,
+  PUB_M = 7.0;
+function notePublique(t: Title): number | null {
+  if (typeof t.vote !== 'number' || !(t.vote > 0)) return null;
+  const n = typeof t.votes === 'number' && t.votes > 0 ? t.votes : 0;
+  return (n * t.vote + PUB_C * PUB_M) / (n + PUB_C);
+}
+function poidsTraits(n: number): number {
+  return n / (n + PUB_K);
+}
+
 function predict(model: Model, t: Title): Prediction {
   const x = feats(t),
     mb = dot(model.mu, x),
@@ -802,6 +823,14 @@ function predict(model: Model, t: Title): Prediction {
      montre une surestimation moyenne de 0,35 point et une erreur plus grande qu'avec l'ADN étiqueté par Claude. */
   const inf = !!t.tInf;
   if (inf) m -= 0.35;
+  const pub = notePublique(t);
+  let dPub = 0;
+  if (pub != null) {
+    const w = poidsTraits(model.n),
+      m0 = m;
+    m = w * m + (1 - w) * (model.mean + pub - PUB_M);
+    dPub = m - m0;
+  }
   /* Domaine de validité. Le modèle n'a été testé que sur des titres que tu as choisi de regarder :
      tous ont une note publique TMDB d'au moins 6,2, au moins 150 votes, et aucun n'est un film d'animation.
      Hors de ce domaine, il extrapole : on le pénalise et il ne se dit jamais « sûr ». */
@@ -903,6 +932,7 @@ function predict(model: Model, t: Title): Prediction {
     pLove: 1 - Phi((LOVE - m) / sd),
     pHate: Phi((LIKE - m) / sd),
     pLike: 1 - Phi((LIKE - m) / sd),
+    pub: dPub,
     saga: saga,
     collectif: collectif,
     partage: partage(model, t, kn.near),
@@ -993,6 +1023,13 @@ function explain(p: Prediction, _t?: Title): string {
 }
 
 /* ---------- classement ---------- */
+/* Le classement des recommandations suit ta part personnelle : la note du public (2.1) recentre la note affichée,
+   mais ne doit pas donner les mêmes titres à tout le monde quand on a peu de notes (audit 1.1, tests de diversité).
+   Avec 1 à 3 notes, la classer avec la note mélangée rendait le même premier titre à des goûts opposés. */
+export function scorePerso(p: Prediction): number {
+  const mp = p.m - (p.pub || 0);
+  return mp + 0.8 * (1 - Phi((LOVE - mp) / p.sd)) - 0.6 * Phi((LIKE - mp) / p.sd);
+}
 interface PoolEntry {
   t: Title;
   p: Prediction;
@@ -1011,9 +1048,7 @@ function rank(model: Model, titles: Title[], opts?: RankOptions | null): RankedI
   if (strict) pool = pool.filter((x) => !x.p.trap || x.p.m >= 7.5);
   pool.forEach((x) => {
     x.score =
-      x.p.m +
-      0.8 * x.p.pLove -
-      0.6 * x.p.pHate +
+      scorePerso(x.p) +
       0.5 * (+(x.t.cf as number) || 0) +
       (opts && opts.minYear ? 0.4 * recence(x.t) : 0) -
       (!(opts && opts.toutAcces) && x.t.tmdb && !(x.t.plateformes || []).length ? 0.6 : 0);
@@ -1025,8 +1060,9 @@ function rank(model: Model, titles: Title[], opts?: RankOptions | null): RankedI
     if (opts.explore !== false && out.length % 5 === 4) {
       let bestS = -1e9;
       pool.forEach((x, i) => {
-        if (x.p.m < 6) return;
-        const s = x.p.m + 1.5 * x.p.epi * gauss(r) + x.p.epi;
+        const mp = x.p.m - (x.p.pub || 0);
+        if (mp < 6) return;
+        const s = mp + 1.5 * x.p.epi * gauss(r) + x.p.epi;
         if (s > bestS) {
           bestS = s;
           pick = i;
