@@ -60,15 +60,25 @@ export function idCompte(): string | null {
 const cleVisite = (uid: string): string => `visite:${uid}`;
 
 /** État de la visite du compte courant, relu depuis l'appareil. */
+// Une fois par appareil : après la première visite, aucun autre compte ni nouvelle connexion ne la relance.
+const CLE_VISITE_APPAREIL = 'visite:appareil';
 export function chargerVisite(uid: string | null): EtatVisite {
-  return uid ? lireEtat(lire<unknown>(cleVisite(uid), null)) : { ...DEBUT };
+  if (!uid) return { ...DEBUT };
+  const brut = lire<unknown>(cleVisite(uid), null);
+  if (brut === null && lire<unknown>(CLE_VISITE_APPAREIL, null) !== null)
+    return { ...DEBUT, finie: true };
+  return lireEtat(brut);
 }
 export function gardeVisite(uid: string, e: EtatVisite): void {
   ecrire(cleVisite(uid), e);
+  ecrire(CLE_VISITE_APPAREIL, 1);
 }
 /** Vrai si une visite a déjà été commencée ou finie pour ce compte (une clé existe). */
 export function visiteConnue(uid: string): boolean {
-  return lire<unknown>(cleVisite(uid), null) !== null;
+  return (
+    lire<unknown>(cleVisite(uid), null) !== null ||
+    lire<unknown>(CLE_VISITE_APPAREIL, null) !== null
+  );
 }
 
 /** Visite en cours : `uid` du compte et état. null tant qu'elle n'a pas démarré. */

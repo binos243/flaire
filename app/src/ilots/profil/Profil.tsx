@@ -96,6 +96,9 @@ function useBoite<T>(b: { get(): T; ecouter(f: (v: T) => void): unknown }): T {
   return v;
 }
 
+/** E-mail de la semaine coupé pour l'instant (demande d'Aubin). */
+const ENVOI_EMAILS = false;
+
 export function Profil(_props: Record<string, string> = {}) {
   const { etat } = useAbonnement();
   const ui = useBoite(UI);
@@ -253,21 +256,17 @@ export function Profil(_props: Record<string, string> = {}) {
                 </p>
               ))}
             </div>
-            {perso && (
-              <div class="pf-perso" data-pf="perso">
-                <div class="pf-perso-t">
-                  <p class="pf-petit">Tu ressembles à</p>
-                  <p class="pf-perso-n">{perso.perso}</p>
-                  <p class="pf-petit">{perso.dans}</p>
-                  <p class="pf-petit">{perso.pourquoi}</p>
+            {perso && titreParfait && (
+              <div class="pf-parfait" data-pf="titre-parfait">
+                {affiche && <img src={affiche} alt="" loading="lazy" width="72" height="108" />}
+                <div class="pf-parfait-t">
+                  <p class="pf-petit">Ton titre parfait</p>
+                  <p class="pf-perso-n">{titreParfait.titre}</p>
+                  <p class="pf-petit">Avec {perso.acteur}</p>
+                  <p class="pf-petit" data-pf="perso">
+                    {perso.pourquoi}
+                  </p>
                 </div>
-                {titreParfait && (
-                  <div class="pf-parfait" data-pf="titre-parfait">
-                    {affiche && <img src={affiche} alt="" loading="lazy" width="64" height="96" />}
-                    <p class="pf-petit">Ton titre parfait</p>
-                    <p class="pf-perso-n">{titreParfait.titre}</p>
-                  </div>
-                )}
               </div>
             )}
           </>
@@ -371,7 +370,7 @@ export function Profil(_props: Record<string, string> = {}) {
       )}
 
       {/* 4. E-mail de la semaine (lot 5) */}
-      <CaseEmailSemaine uid={donnees().state?.compte?.userId ?? null} />
+      {ENVOI_EMAILS && <CaseEmailSemaine uid={donnees().state?.compte?.userId ?? null} />}
 
       {/* 5. Compte : déconnexion bien visible, et accès à l'espace admin pour l'administrateur seulement */}
       <section class="pf-carte pf-compte" aria-label="Compte">

@@ -414,7 +414,7 @@ test('non-admin : message et lien vers l’appli', async ({ page }) => {
   await installer(page, { aal: 'aal1', rpcs: { est_admin: false } });
   await page.goto('/admin.html');
   await expect(page.getByText("n'a pas accès à l'espace administrateur")).toBeVisible();
-  await expect(page.getByRole('link', { name: /appli Flair/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /appli Seriiz/ })).toBeVisible();
   expect(erreurs).toEqual([]);
 });
 
@@ -430,6 +430,7 @@ test('indicateur non fiable : pastille visible', async ({ page }) => {
     },
   });
   await page.goto('/admin.html');
+  await page.getByRole('tab', { name: 'Santé' }).click();
   const carte = page.locator('[data-indicateur="Visionnages réussis cette semaine"]');
   await expect(carte).toContainText('sur 5 personnes');
   await expect(carte.getByText('pas encore fiable')).toBeVisible();
@@ -438,6 +439,7 @@ test('indicateur non fiable : pastille visible', async ({ page }) => {
 test('indicateur indisponible : phrase visible', async ({ page }) => {
   await installer(page, { aal: 'aal2', facteur: true });
   await page.goto('/admin.html');
+  await page.getByRole('tab', { name: 'Santé' }).click();
   await expect(page.getByText('Pas encore de paiement branché.').first()).toBeVisible();
 });
 
@@ -446,6 +448,7 @@ test('utilisateurs : confirmation avant mot de passe, rien pour un compte admin'
 }) => {
   await installer(page, { aal: 'aal2', facteur: true });
   await page.goto('/admin.html');
+  await page.getByRole('tab', { name: 'Santé' }).click();
   await page.getByRole('tab', { name: 'Utilisateurs' }).click();
   await page.getByRole('button', { name: /Admin/ }).click();
   await expect(page.getByText('compte administrateur')).toBeVisible();

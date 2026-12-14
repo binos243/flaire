@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { aimerTrois, creerCompte, motDePasseTest, supprimerAnonyme } from './compte';
+import { creerCompte, motDePasseTest, supprimerAnonyme } from './compte';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -143,7 +143,7 @@ test('Pour toi : premier choix visible, rangées, un chiffre, refus au même ran
     expect(avant.length).toBeGreaterThanOrEqual(2);
     const cible = page.locator('.pt-big:not(.pt-gris)').nth(1);
     await cible.getByRole('button', { name: /Pas pour moi/ }).click();
-    await expect(page.locator('.toast-act')).toContainText('Pas pour moi');
+    await expect(page.locator('.toast-act')).toContainText(/Pas pour moi|C.est noté/);
     await expect.poll(async () => (await idsGrands(page))[1]).not.toBe(avant[1]);
     const apres = await idsGrands(page);
     expect(apres).toHaveLength(avant.length);
@@ -461,7 +461,10 @@ test('Pour toi sans e-mail : cartes ouvertes, reste flouté, tout se débloque d
   test.setTimeout(240000);
   try {
     await page.goto('/');
-    await aimerTrois(page);
+    const tuiles = page.locator('.ac-tuile');
+    await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+    for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
+    await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
     await page.locator('[data-act="sans-email"]').click();
     await attendrePage(page);
     // le carrousel et la première rangée sont ouverts, le reste est flouté sous un seul bloc

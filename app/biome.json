@@ -24,11 +24,6 @@
     }
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/tests/fixtures",
-      "!**/e2e/captures",
-      "!**/src/legacy"
-    ]
+    "includes": ["**", "!**/tests/fixtures", "!**/e2e/captures", "!**/src/legacy"]
   }
 }

@@ -19,11 +19,10 @@ function onboard(): string[] {
 
 describe('personnages', () => {
   const cles = Object.keys(ARCHETYPES) as CleArchetype[];
-  it('chaque archétype a un personnage, un lieu et une phrase', () => {
+  it('chaque archétype a un acteur et une phrase', () => {
     for (const c of cles) {
       const p = persoDe(c);
-      expect(p.perso.length).toBeGreaterThan(2);
-      expect(p.dans.startsWith('dans ')).toBe(true);
+      expect(p.acteur.length).toBeGreaterThan(2);
       expect(p.pourquoi.length).toBeGreaterThan(10);
     }
     expect(Object.keys(PERSONNAGES).sort()).toEqual([...cles].sort());
@@ -33,11 +32,10 @@ describe('personnages', () => {
     expect(ids.size).toBeGreaterThan(20);
     for (const c of cles) expect(ids.has(PERSONNAGES[c].titre), c).toBe(true);
     expect(new Set(cles.map((c) => PERSONNAGES[c].titre)).size).toBe(cles.length);
-    expect(new Set(cles.map((c) => PERSONNAGES[c].perso)).size).toBe(cles.length);
   });
-  it('correspondances fixes (traits dominants -> personnage)', () => {
-    expect(persoDe('detective').perso).toBe('Sherlock Holmes');
-    expect(persoDe('stratege').perso).toBe('Tyrion Lannister');
+  it('correspondances fixes (traits dominants -> titre parfait)', () => {
+    expect(persoDe('detective').acteur).toBe('Benedict Cumberbatch');
+    expect(persoDe('stratege').titre).toBe('peaky-blinders-2013');
     expect(persoDe('nerfs').titre).toBe('baby-reindeer-2024');
   });
 });

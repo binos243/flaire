@@ -206,11 +206,51 @@ export function titreRecompense(c: Comparaison, taille: number): string {
   return taille < TAILLE_SERIE ? 'Merci, tes goûts ont bougé' : 'Tes goûts ont bougé';
 }
 
-/** Ligne du trait, avec « qu'avant » (retour du test des maquettes). */
+const GOUT_NOM: Readonly<Record<string, string>> = {
+  'Énigme ou jeu à règles': 'les énigmes et les jeux à règles',
+  'Le plus malin de la pièce': 'les histoires où le plus malin gagne',
+  "L'emprise": 'les histoires d’emprise',
+  "L'emprise en film": 'les films d’emprise',
+  'Comédie chaleureuse': 'les comédies chaleureuses',
+  'Adolescence et surnaturel': 'le surnaturel chez les ados',
+  "Grand spectacle d'action": 'le grand spectacle d’action',
+  'Satire ou ironie': 'l’ironie et la satire',
+  'Une affaire par épisode': 'les affaires résolues en un épisode',
+  'Ça traîne': 'les histoires qui traînent',
+  'Énigme dévoilée trop tôt': 'les mystères révélés trop tôt',
+  'Un retournement par épisode': 'un retournement à chaque épisode',
+  'Enquête réaliste à retournement': 'les enquêtes réalistes avec une chute',
+  'Histoire bouclée': 'les histoires qui ont une vraie fin',
+  'Format série': 'les séries',
+  'Au moins un moteur': 'les histoires qui avancent',
+  'Un tueur présent': 'les histoires de tueur',
+  "Pas d'énigme au centre": 'les histoires sans énigme',
+  'Personne ne gagne par la ruse': 'les histoires sans coup de malin',
+  "Pas d'emprise": 'les histoires sans emprise',
+  "Pas d'emprise en film": 'les films sans emprise',
+  'Pas de comédie chaleureuse': 'les histoires moins drôles',
+  'Pas de surnaturel adolescent': 'les histoires sans surnaturel',
+  "Pas de grand spectacle d'action": 'les histoires calmes',
+  'Pas de satire': 'les histoires sans ironie',
+  'Pas une affaire par épisode': 'les histoires qui durent toute la saison',
+  'Ne traîne pas': 'les histoires qui vont droit au but',
+  "L'énigme tient jusqu'au bout": 'les mystères gardés jusqu’à la fin',
+  'Peu de retournements': 'les histoires sans coup de théâtre',
+  "Plus qu'une simple enquête": 'les histoires qui vont plus loin qu’une enquête',
+  'Pas de vraie fin': 'les histoires sans vraie fin',
+  'Format film': 'les films',
+  'Aucun moteur': 'les histoires sans fil conducteur',
+  'Aucun tueur': 'les histoires sans tueur',
+};
+
+/** Ligne du trait, avec « qu'avant » : le trait est dit en français courant, jamais avec son libellé technique. */
 export function ligneTrait(b: Bouge): string {
-  if (b.sorte === 'plus') return `Tu aimes un peu plus ${b.trait} qu'avant.`;
-  if (b.sorte === 'moins') return `Tu aimes un peu moins ${b.trait} qu'avant.`;
   if (b.sorte === 'stable') return 'Tes goûts se confirment.';
+  if (b.sorte === 'plus' || b.sorte === 'moins') {
+    const nom = GOUT_NOM[b.trait] ?? (/^[a-zà-ÿ]/.test(b.trait) ? b.trait : '');
+    if (!nom) return 'Tes goûts ont un peu bougé.';
+    return `Tu aimes un peu ${b.sorte === 'plus' ? 'plus' : 'moins'} ${nom} qu’avant.`;
+  }
   return 'Tes réponses sont prises en compte.';
 }
 

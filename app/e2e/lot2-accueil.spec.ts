@@ -1,7 +1,6 @@
 // Accueil sans compte (lot 2, F1) : de l'arrivée au compte gardé. Les comptes anonymes sont créés sur le vrai serveur,
 // puis supprimés en fin de test par la fonction edge « compte » (jeton de leur propre session).
 import { expect, type Page, test } from '@playwright/test';
-import { aimerTrois } from './compte';
 
 const URL_SERVEUR = 'https://asiqgjhrxjzstkvlntsq.supabase.co';
 const CLE_PUBLIQUE = 'sb_publishable_MfsMwedOuw6OW2-5sBhDXQ_qPjoPWv8';
@@ -53,7 +52,11 @@ test.afterAll(() => {
 /** Trois coups de cœur, puis le bouton collé : la révélation. */
 async function jusquaRevelation(page: Page) {
   await page.goto('/');
-  await aimerTrois(page, 20000);
+  const tuiles = page.locator('.ac-tuile');
+  await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+  for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
+  await expect(page.locator('.ac-jauge b')).toHaveText('Premier aperçu');
+  await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
   await expect(page.getByRole('heading', { name: /Tes premières recommandations/ })).toBeVisible();
   await expect(page.locator('.ac-titre')).toHaveCount(3);
 }
@@ -72,13 +75,33 @@ test.describe('accueil sans compte', () => {
     await expect(page.getByText('Gratuit, sans inscription.')).toBeVisible();
     await capture(page, 'arrivee');
     await page.getByRole('button', { name: 'Je commence' }).click();
-    await expect(page.getByRole('button', { name: 'Encore 2 titres à aimer' })).toBeVisible();
-    await expect(page.getByText('Question 1 sur')).toBeVisible();
+    const tuiles = page.locator('.ac-tuile');
+    await expect(page.getByRole('button', { name: 'Encore 3 titres à choisir' })).toBeVisible();
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(700); // pause humaine
+      await tuiles.nth(i).click();
+    }
+    await expect(page.locator('.ac-jauge b')).toHaveText('Premier aperçu');
+    await expect(page.getByText('Où regardes-tu ?')).toBeVisible();
+    await expect(page.locator('.ac-plat').first()).toHaveText('Toutes les plateformes');
+    await expect(page.locator('.ac-plat img')).toHaveCount(7);
+    await expect(page.getByRole('button', { name: 'Aucun', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Depuis 2010' }).click();
     await page.getByRole('button', { name: 'Séries', exact: true }).click();
     await page.getByRole('button', { name: /Netflix/ }).click();
-    await page.waitForTimeout(700); // pause humaine
-    await aimerTrois(page);
+    await expect(page.locator('.ac-jauge b')).toHaveText('Ça se précise');
+    for (let i = 0; i < 5; i++) {
+      const carte = page.locator('[data-duel="a"]');
+      if (!(await carte.isVisible().catch(() => false))) break;
+      await page.waitForTimeout(600);
+      await carte.click();
+      await page.waitForTimeout(400);
+    }
+    await capture(page, 'duels-fin');
+    await expect(page.getByText('Un titre qui t’a déçu récemment ?')).toBeVisible();
+    await page.getByRole('button', { name: 'Passer' }).click();
+    await expect(page.locator('.ac-jauge b')).toHaveText('On te connaît bien');
+    await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
     await expect(
       page.getByRole('heading', { name: /Tes premières recommandations/ }),
     ).toBeVisible();
@@ -116,22 +139,23 @@ test.describe('accueil sans compte', () => {
 
   test('un rechargement au milieu ramène au même écran, aux mêmes réponses', async ({ page }) => {
     await page.goto('/');
-    const adore = page.getByRole('button', { name: 'J’adore', exact: true });
-    await expect(adore).toBeVisible();
-    await adore.click();
-    await page.waitForTimeout(250);
-    await adore.click();
-    await page.waitForTimeout(250);
-    await page.getByRole('button', { name: 'Bof', exact: true }).click();
+    const tuiles = page.locator('.ac-tuile');
+    await expect(tuiles.first()).toBeVisible();
+    await tuiles.nth(0).click();
+    await tuiles.nth(1).click();
+    await tuiles.nth(2).click();
+    await tuiles.nth(3).click();
+    await tuiles.nth(3).click(); // « Vu, sans plus »
     await page.getByRole('button', { name: 'Depuis 2000' }).click();
     await page.getByRole('button', { name: 'Films', exact: true }).click();
     const etats = () =>
-      page.evaluate(() => JSON.parse(localStorage.getItem('flair2_accueil') ?? '{}').picks);
+      page.locator('.ac-tuile').evaluateAll((l) => l.map((x) => x.getAttribute('data-etat')));
     const avant = await etats();
-    expect(avant.map((p: { e: string }) => p.e)).toEqual(['coeur', 'coeur', 'vu']);
+    expect(avant.slice(0, 4)).toEqual(['coeur', 'coeur', 'coeur', 'vu']);
+    await expect(page.locator('.ac-jauge b')).toHaveText('Ça se précise');
     await capture(page, 'grille-reglages');
     await page.reload();
-    await expect(adore).toBeVisible();
+    await expect(page.locator('.ac-tuile').first()).toBeVisible();
     expect(await etats()).toEqual(avant);
     await expect(page.getByRole('button', { name: 'Depuis 2000' })).toHaveAttribute(
       'aria-pressed',
@@ -141,7 +165,6 @@ test.describe('accueil sans compte', () => {
       'aria-pressed',
       'true',
     );
-    await page.getByRole('button', { name: 'J’adore', exact: true }).click();
     // révélation, puis rechargement : même écran
     await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
     await expect(page.locator('.ac-titre')).toHaveCount(3);
@@ -153,23 +176,32 @@ test.describe('accueil sans compte', () => {
 
   test('un lien de vidéo met son titre en coup de cœur', async ({ page }) => {
     await page.goto('/?titre=tv-70523&src=tt-v12');
-    await expect(page.getByText(/Question 2 sur/)).toBeVisible({ timeout: 5000 });
+    const dark = page.locator('.ac-tuile[data-id="dark-2017"]');
+    await expect(dark).toHaveAttribute('data-etat', 'coeur', { timeout: 2000 });
+    await expect(page.getByText('Tu viens pour lui')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Tu viens pour Dark ? On part de là.' }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Je continue' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Encore 1 titre à aimer' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Encore 2 titres à choisir' })).toBeVisible();
     // un titre inconnu ou faux est ignoré en silence
     await page.evaluate(() => localStorage.removeItem('flair2_accueil'));
     await page.goto('/?titre=tv-abc&src=tt-v12');
     await expect(page.getByRole('heading', { name: /Note ce que tu as vu/ })).toBeVisible();
+    await expect(page.locator('.ac-tuile[data-etat="coeur"]')).toHaveCount(0);
   });
 
   test('un lien de vidéo : le titre reste en cœur après un rechargement', async ({ page }) => {
     await page.goto('/?titre=tv-70523&src=tt-v12');
-    await expect(page.getByText(/Question 2 sur/)).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.ac-tuile[data-id="dark-2017"]')).toHaveAttribute(
+      'data-etat',
+      'coeur',
+    );
     await page.reload();
-    await expect(page.getByText(/Question 2 sur/)).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.ac-tuile[data-id="dark-2017"]')).toHaveAttribute(
+      'data-etat',
+      'coeur',
+    );
   });
 });
 
@@ -234,8 +266,11 @@ test.describe('F3 : défauts des 4 profils', () => {
     page,
   }) => {
     await page.goto('/');
+    const tuiles = page.locator('.ac-tuile');
+    await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+    for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
     await page.getByRole('button', { name: /Canal\+/ }).click();
-    await aimerTrois(page, 20000);
+    await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
     await expect(page.locator('.ac-titre')).toHaveCount(3);
     const hors = await page.locator('.ac-titre .ac-tag').count();
     const info = await page.locator('[data-info="aucune-plateforme"]').count();
@@ -258,7 +293,7 @@ test.describe('F3 : défauts des 4 profils', () => {
 
   test('un état abîmé sur l’appareil repart d’un accueil vide, sans planter', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.ac-question').first()).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.ac-tuile').first()).toBeVisible({ timeout: 20000 });
     await page.evaluate(() =>
       localStorage.setItem(
         'flair2_accueil',
@@ -271,16 +306,23 @@ test.describe('F3 : défauts des 4 profils', () => {
       ),
     );
     await page.reload();
-    await expect(page.locator('.ac-question').first()).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.ac-tuile').first()).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.ac-tuile[data-etat="coeur"]')).toHaveCount(0);
     const gardé = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('flair2_accueil') ?? '{}'),
     );
     expect(gardé.plats).toBeNull();
   });
 
-  test('la recherche reste sous la jauge', async ({ page }) => {
+  test('« Plus de titres » ajoute des affiches, et la recherche reste sous la jauge', async ({
+    page,
+  }) => {
     await page.goto('/');
-    await expect(page.locator('.ac-question').first()).toBeVisible({ timeout: 20000 });
+    const tuiles = page.locator('.ac-tuile');
+    await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+    await expect(tuiles).toHaveCount(18);
+    await page.getByRole('button', { name: 'Plus de titres' }).click();
+    await expect.poll(() => tuiles.count()).toBeGreaterThan(18);
     const champ = page.getByLabel('Cherche un titre');
     await champ.click();
     await champ.fill('Dark');

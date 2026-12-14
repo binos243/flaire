@@ -7,6 +7,7 @@ import {
   type ChoixVideo,
   choisirVideo,
   langueNavigateur,
+  surveillerDepart,
   urlIntegration,
   urlYoutube,
   type VideoTmdb,
@@ -30,6 +31,28 @@ export function BandeAnnonce(props: Record<string, string> = {}) {
       actif.current = false;
     };
   }, []);
+  const racine = useRef<HTMLDivElement>(null);
+  // Quitter (route, arrière-plan, autre titre, fiche fermée) retire l'iframe du DOM.
+  useEffect(() => {
+    setEtat('repos');
+    setChoix(null);
+    const arreter = () => {
+      setEtat((e) => (e === 'lecture' ? 'repos' : e));
+      setChoix(null);
+    };
+    const off = surveillerDepart(window, document, arreter);
+    const obs =
+      typeof IntersectionObserver === 'function' && racine.current
+        ? new IntersectionObserver((l) => {
+            if (l.some((x) => !x.isIntersecting)) arreter();
+          })
+        : null;
+    if (obs && racine.current) obs.observe(racine.current);
+    return () => {
+      off();
+      obs?.disconnect();
+    };
+  }, [id, media]);
 
   async function lancer() {
     if (etat === 'chargement') return;
@@ -63,7 +86,7 @@ export function BandeAnnonce(props: Record<string, string> = {}) {
   );
   if (etat === 'lecture' && choix) {
     return (
-      <div class="ba">
+      <div class="ba" ref={racine}>
         <div class="ba-cadre">
           {bloque ? (
             <div class="ba-bloque">
@@ -95,7 +118,7 @@ export function BandeAnnonce(props: Record<string, string> = {}) {
   }
   if (etat === 'absente') return <div class="ba ba-sans">{fond}</div>;
   return (
-    <div class="ba">
+    <div class="ba" ref={racine}>
       <div class="ba-cadre ba-affiche">
         {fond}
         <button

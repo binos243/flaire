@@ -1,7 +1,6 @@
 // Visite guidée et bandeau de vérification (lot 2, F2). Compte @example.com créé par l'interface puis supprimé par Profil.
 // L'état de l'utilisateur (e-mail confirmé ou non) est simulé en interceptant GET /auth/v1/user.
 import { expect, type Page, test } from '@playwright/test';
-import { aimerTrois } from './compte';
 
 const URL_SERVEUR = 'https://asiqgjhrxjzstkvlntsq.supabase.co';
 const CLE_PUBLIQUE = 'sb_publishable_MfsMwedOuw6OW2-5sBhDXQ_qPjoPWv8';
@@ -41,7 +40,10 @@ test.afterAll(() => {
 /** Compte anonyme du nouvel accueil : 3 coups de cœur, révélation, puis Pour toi. */
 async function arriverDansPourToi(page: Page) {
   await page.goto('/');
-  await aimerTrois(page);
+  const tuiles = page.locator('.ac-tuile');
+  await expect(tuiles.first()).toBeVisible({ timeout: 20000 });
+  for (let i = 0; i < 3; i++) await tuiles.nth(i).click();
+  await page.getByRole('button', { name: 'Voir mes recommandations' }).click();
   await expect(page.getByRole('heading', { name: /Tes premières recommandations/ })).toBeVisible();
   await page.locator('[data-act="sans-email"]').click();
   await expect(page.locator('[data-ilot="pourtoi"] .pt-big').first()).toBeVisible({
@@ -58,7 +60,9 @@ async function capture(page: Page, nom: string) {
 
 async function etatVisite(page: Page) {
   return page.evaluate(() => {
-    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:'));
+    const k = Object.keys(localStorage).find(
+      (x) => x.startsWith('flair2_visite:') && x !== 'flair2_visite:appareil',
+    );
     return k ? JSON.parse(localStorage.getItem(k) as string) : null;
   });
 }
@@ -162,7 +166,9 @@ test('visite guidée : reprise, bulle Noter fermée à la première note, Passer
 
   // Une ancre introuvable laisse la place à la bulle suivante : la note de la carte n'existe pas hors de Pour toi.
   await page.evaluate(() => {
-    const k = Object.keys(localStorage).find((x) => x.startsWith('flair2_visite:')) as string;
+    const k = Object.keys(localStorage).find(
+      (x) => x.startsWith('flair2_visite:') && x !== 'flair2_visite:appareil',
+    ) as string;
     localStorage.setItem(k, JSON.stringify({ etape: 0, finie: false }));
   });
   await page.goto('/#liste');

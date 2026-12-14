@@ -67,6 +67,8 @@ function messageErreur(e: unknown): string {
   return 'Ça n’a pas marché. Réessaie dans quelques minutes.';
 }
 
+/** Envoi d'e-mails coupé pour l'instant (demande d'Aubin) : le bandeau reste, sans bouton d'envoi. */
+const ENVOI_EMAILS = false;
 export function BandeauVerification(props: Record<string, string> = {}) {
   const [u, setU] = useState(utilisateurAuth.get());
   const [, forcer] = useState(0);
@@ -199,7 +201,7 @@ export function BandeauVerification(props: Record<string, string> = {}) {
               </button>
             </div>
           </form>
-        ) : (
+        ) : !ENVOI_EMAILS ? null : (
           <div class="bv-actions">
             <button
               type="button"

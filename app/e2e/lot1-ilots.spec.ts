@@ -111,7 +111,7 @@ test('bulle Valeur sûre : chiffre perso, chiffre des testeurs, aucun chiffre', 
 
 test('bandeau d’installation : absent aux visites 1 et 2, présent à la 3e', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const bandeau = (p: Page) => p.getByRole('region', { name: 'Installer Flair' });
+  const bandeau = (p: Page) => p.getByRole('region', { name: 'Installer Seriiz' });
   for (const visite of [1, 2, 3]) {
     const page = await ctx.newPage(); // nouvel onglet = nouvelle session, localStorage partagé
     await prepare(page);

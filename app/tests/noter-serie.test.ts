@@ -99,7 +99,10 @@ describe('« Tes goûts ont bougé »', () => {
     ]);
     const c = comparer(avant, apres, 8);
     expect(c.bouge).toEqual({ sorte: 'plus', trait: 'les thrillers sombres' });
-    expect(ligneTrait(c.bouge)).toBe("Tu aimes un peu plus les thrillers sombres qu'avant.");
+    expect(ligneTrait(c.bouge)).toBe('Tu aimes un peu plus les thrillers sombres qu’avant.');
+    expect(ligneTrait({ sorte: 'moins', trait: 'Ça traîne' })).toBe(
+      'Tu aimes un peu moins les histoires qui traînent qu’avant.',
+    );
     expect(ligneFiabilite(c)).toBe('Fiabilité de ton profil : 5 → 6 fois sur 10');
   });
   test('trait en baisse, y compris un trait sorti du top 3', () => {

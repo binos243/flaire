@@ -18,6 +18,7 @@ Aubin a demandé, le 12 décembre 2026, **une nouvelle conversation Claude Code 
 - **Appli** : `app/` (Vite, TypeScript, Preact). Les écrans neufs sont des îlots (`app/src/ilots/`), l'ancien code est dans `app/src/legacy/`. `npm run check` dans `app/` = types, lint, recherche de secrets, `legacy-drift` (la racine `js/` reste figée), vitest, golden du moteur (doit rester identique à l'octet).
 - **e2e** : `cd app && npx playwright test --trace off`. Ils créent de vrais comptes `@example.com` sur Supabase.
 - **Nettoyage après les tests** : détacher les événements (`update evenements set user_id = null` pour ces comptes), supprimer `titres` et `profils` des comptes anonymes ou `@example.com` non admin, puis `auth.users` avec le même filtre. Contrôle : 8 vrais inscrits (ou plus s'il y en a de nouveaux), et 242 titres pour le compte d'Aubin (lecture seule, jamais modifié).
+  - **Exception** : deux comptes permanents de testeurs externes, `testeur-ia-1@example.com` et `testeur-ia-2@example.com`, ne se suppriment jamais (ni leurs titres). Ajouter au filtre : `and email not like 'testeur-ia-%@example.com'`. Leurs mots de passe ne vont jamais dans le dépôt.
 
 ## Mise en ligne de la préversion
 
@@ -81,3 +82,11 @@ Aubin a demandé, le 12 décembre 2026, **une nouvelle conversation Claude Code 
   - Textes corrigés : « Votre ADN commun » devient « Vos goûts en commun », « voir ton ADN » devient « voir tes goûts » ; deux e2e périmés (titre de l'accueil) remis à jour.
   - **Contrôle final** : `npm run check` vert (274 tests) ; e2e complets 46 passés au premier passage, les 2 échecs étaient des textes périmés, corrigés puis revérifiés ; `lot3-profil` reste instable (`semerPredictions`, passe à la relance). Captures : `docs/captures/lot6/`. Nettoyage : 8 vrais comptes à la fin.
   - **Reste (hors lot 6)** : écran « Bloquer » ; alertes Flair+ (tâche planifiée, accord d'Aubin) ; secrets d'e-mail ; compte Stripe ; bascule (placer `robots.txt`, `sitemap.xml`, `llms.txt` à la racine d'un nom de domaine).
+
+## Seriiz sur Cloudflare (13 décembre 2026)
+- L'appli s'appelle Seriiz. Elle est servie par Cloudflare Pages à https://seriiz.pages.dev/ (branche `main`, dossier `app`, build `npm ci && npm run build`, sortie `dist`). Il n'y a plus de site famille ni de préversion GitHub : un push sur `main` met en ligne.
+- Espace admin : https://seriiz.pages.dev/admin/ (bouton « Espace admin » dans le Profil du compte admin). Premier onglet : Utilisateurs (liste, e-mail, notes, fiche).
+- Questionnaire d'accueil : une question à la fois (J'adore / Bof / Pas vu), moteur `app/src/engine/questions.ts`, 4 profils testés.
+- Profil : « Ce que tu aimes », personnage et titre parfait, « On a vu juste » (réussites seulement), Se déconnecter.
+- Fonction `compte` déployée avec l'adresse pages.dev autorisée. `paiement` et `portail` ne sont pas déployées (paiements éteints).
+- Reste : vérifier l'adresse de redirection Supabase, la 401 sur `mon_flairplus` pour un compte anonyme (sans effet visible), nom de domaine plus tard si Aubin en achète un.
