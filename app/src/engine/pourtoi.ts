@@ -290,7 +290,7 @@ function preparer(ctx: ContextePourToi): Prepa {
   const maintenant = ctx.maintenant ?? Date.now();
   const etabli = pool.filter((t) => estEtabli(t, maintenant));
   /* Repli : si le catalogue de la personne est trop mince, on garde tout plutôt que d'afficher du vide. */
-  const solide = etabli.length >= CARROUSEL + PROCHAINS + 10 ? etabli : pool;
+  const solide = etabli.length >= CARROUSEL + 3 ? etabli : pool;
   const surPl = ctx.plateformes?.length
     ? solide.filter((t) => surPlateformes(t, ctx.plateformes))
     : [];

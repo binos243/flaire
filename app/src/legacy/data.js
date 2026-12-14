@@ -493,7 +493,7 @@
       jobs.push({ kind: 'cf', y: srcScore(s), run: function () { return TM().recommendations(s.tmdb.media, s.tmdb.id, opt()); } });
     });
     function kwDiscover(m, key, ids) {
-      var p = { 'vote_count.gte': 150, sort_by: 'vote_average.desc', with_keywords: ids.join('|'), without_genres: NO_GENRES[m], watch_region: 'FR' };
+      var p = { 'vote_count.gte': 1000, sort_by: 'vote_average.desc', with_keywords: ids.join('|'), without_genres: NO_GENRES[m], watch_region: 'FR' };
       return TM().discover(m, depuis(m, p), opt());
     }
     function engineJob(key, m) {
@@ -511,7 +511,7 @@
     function comedyJob(m) {
       return { kind: 'pool', run: function () {
         return TM().keywordIds(['satire', 'parody'], opt()).then(function (ids) {
-          var p = { with_genres: 35, 'vote_count.gte': 150, sort_by: 'vote_average.desc', without_genres: NO_GENRES[m], watch_region: 'FR' };
+          var p = { with_genres: 35, 'vote_count.gte': 1000, sort_by: 'vote_average.desc', without_genres: NO_GENRES[m], watch_region: 'FR' };
           if (ids.length) p.without_keywords = ids.join(',');
           return TM().discover(m, depuis(m, p), opt());
         });

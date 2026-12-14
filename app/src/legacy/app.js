@@ -1376,11 +1376,13 @@
     for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
     return d[m][n];
   }
+  var POPULAIRES = ['Titanic','Avatar','Inception','Interstellar','Gladiator','Matrix','Le Parrain','Pulp Fiction','Forrest Gump','Fight Club','Shrek','Jurassic Park','Star Wars','Le Seigneur des anneaux','Harry Potter','Les Gardiens de la Galaxie','Avengers','Iron Man','Spider-Man','Batman','Joker','Black Panther','Top Gun','Mission impossible','Fast and Furious','Pirates des Caraïbes','Le Roi Lion','La Reine des neiges','Vice-versa','Toy Story','Le Monde de Nemo','Ratatouille','Les Indestructibles','Coco','Intouchables','Amélie Poulain','Le Fabuleux Destin d’Amélie Poulain','Taxi','Astérix','Bienvenue chez les Ch’tis','Le Diner de cons','Oppenheimer','Barbie','Dune','Parasite','Django Unchained','Inglourious Basterds','Kill Bill','Les Évadés','La Ligne verte','Seven','Le Silence des agneaux','Shutter Island','Le Loup de Wall Street','Whiplash','La La Land','Mad Max','Blade Runner','Alien','Terminator','Retour vers le futur','Indiana Jones','Les Dents de la mer','E.T.','Le Cinquième Élément','Léon','Casino Royale','Skyfall','Breaking Bad','Game of Thrones','Stranger Things','The Witcher','Peaky Blinders','La Casa de Papel','Squid Game','Dark','Lupin','Narcos','Black Mirror','Friends','The Office','Sherlock','Vikings','The Crown','The Last of Us','House of the Dragon','Wednesday','The Mandalorian','Better Call Saul','Prison Break','Dexter','Lost','Les Simpson','Family Guy','South Park','Rick et Morty','Docteur House','Grey’s Anatomy','The Big Bang Theory','How I Met Your Mother','Gossip Girl','Riverdale','Bridgerton','Emily in Paris','Les Bracelets rouges','Dix pour cent','Le Bureau des légendes','Engrenages','Un village français','Kaamelott','Hippocrate','Mindhunter','Ozark','Succession','Severance','The Bear','Fargo','True Detective','Chernobyl','Mr. Robot','The Boys','Arcane','Cyberpunk Edgerunners','Death Note','Naruto','One Piece','Attack on Titan','Demon Slayer','Le Voyage de Chihiro','Your Name','Princesse Mononoké','Mon voisin Totoro','Le Château ambulant','Coup de foudre à Notting Hill','Pretty Woman','Dirty Dancing','Love Actually','Le Journal de Bridget Jones','Orgueil et Préjugés','Twilight','Hunger Games','Divergente','Le Labyrinthe','Maze Runner','Scream','Conjuring','Annabelle','Insidious','Get Out','Us','Midsommar','Hérédité','Smile','Saw','Ça','Shining','Misery','Psychose','Les Oiseaux'];
   /* Titre connu le plus proche de ce qui a été tapé (une ou deux lettres de travers), sinon null. */
   function titreProche(q) {
     var nq = E.norm(q), best = null, bd = 99;
     if (nq.length < 4) return null;
-    titles().forEach(function (t) {
+    var cat = []; try { var C = window.Flair && window.Flair.CATALOG; if (C) Object.keys(C).forEach(function (k) { cat.push({ titre: C[k].titre, original: C[k].original }); }); } catch (e) { }
+    POPULAIRES.map(function (x) { return { titre: x }; }).concat(cat, titles()).forEach(function (t) {
       [t.titre, t.original].forEach(function (x) {
         var nt = E.norm(x || ''); if (!nt) return;
         var dd = lev(nq, nt.length > nq.length + 2 ? nt.slice(0, nq.length + 1) : nt);
@@ -1394,10 +1396,16 @@
     S.tmdbCorr = null;
     var filtre = function (list) { return (list || []).filter(function (r) { var k = null; try { k = D && D.findKnown && D.findKnown(r); } catch (e) { } return notDV(k); }); };
     claudeCall('search', 'search', function () {
+      var c = titreProche(q);
       return Promise.resolve(D.claude.search(q)).then(function (list) {
-        var l = filtre(list), c = !l.length ? titreProche(q) : null;
-        if (!c) return { list: l, corr: null };
-        return Promise.resolve(D.claude.search(c)).then(function (l2) { return { list: filtre(l2), corr: c }; });
+        var l = filtre(list);
+        if (!c || E.norm(c) === E.norm(q)) return { list: l, corr: null };
+        /* Une faute de frappe probable : les résultats du titre connu le plus proche passent devant. */
+        return Promise.resolve(D.claude.search(c)).then(function (l2) {
+          var vus = {}, out = [];
+          filtre(l2).concat(l).forEach(function (r) { var k = r.tmdb ? r.tmdb.media + r.tmdb.id : r.id; if (!vus[k]) { vus[k] = 1; out.push(r); } });
+          return { list: out, corr: c };
+        });
       });
     }, function (r) { S.tmdbRes = r.list; S.tmdbCorr = r.corr; S.tmdbQ = q; });
   }
