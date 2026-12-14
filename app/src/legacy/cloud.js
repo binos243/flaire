@@ -240,6 +240,7 @@
   function codeAuth(e) {
     var m = String((e && e.message) || ''), c = e && (e.code || e.error_code);
     if (e && (e.status === 429 || c === 'over_email_send_rate_limit' || /rate limit|too many/i.test(m))) return 'trop_essais';
+    if (c === 'email_address_invalid' || /email address.{0,80}(is )?invalid|invalid.{0,20}email address/i.test(m)) return 'adresse_refusee';
     if (c === 'otp_expired' || /expired|invalid/i.test(m)) return 'code_invalide';
     if (e && (e.status === 0 || /fetch|network/i.test(m))) return 'reseau';
     return 'erreur';

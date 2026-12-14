@@ -58,6 +58,9 @@ let vuMesure = false;
 function messageErreur(e: unknown): string {
   const m = String((e as { message?: string } | null)?.message ?? '');
   const st = (e as { status?: number } | null)?.status;
+  const k = (e as { code?: string } | null)?.code;
+  if (k === 'trop_essais') return 'Trop d’essais, réessaie dans 1 minute.';
+  if (k === 'adresse_refusee') return 'Cette adresse est refusée.';
   if (st === 0 || /fetch|network/i.test(m)) return 'Pas de connexion. Réessaie dans un instant.';
   if (/not authorized|not allowed/i.test(m))
     return 'L’envoi d’e-mails n’est pas encore ouvert. Tes résultats restent gardés sur ce téléphone.';
@@ -189,7 +192,7 @@ export function BandeauVerification(props: Record<string, string> = {}) {
             />
             <div class="bv-actions">
               <button type="submit" class="bv-lien fort" disabled={occupe}>
-                Envoyer
+                {occupe ? 'Envoi en cours…' : 'Envoyer'}
               </button>
               <button type="button" class="bv-lien" onClick={() => setChanger(false)}>
                 Retour
@@ -206,7 +209,7 @@ export function BandeauVerification(props: Record<string, string> = {}) {
               onClick={renvoyer}
               title={pret ? undefined : `Disponible dans ${reste} s`}
             >
-              Renvoyer le lien
+              {occupe ? 'Envoi en cours…' : 'Renvoyer le lien'}
             </button>
             <button type="button" class="bv-lien" onClick={() => setChanger(true)}>
               Changer d'adresse

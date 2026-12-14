@@ -217,7 +217,7 @@ export function Garde({ profil, variante, onSans, onFini, ecran, setEcran }: Pro
 async function envoyer(
   adresse: string,
   connu: boolean,
-): Promise<'ok' | 'reseau' | 'ferme' | 'erreur'> {
+): Promise<'ok' | 'reseau' | 'ferme' | 'limite' | 'refusee' | 'erreur'> {
   const c = cloud();
   if (!c) return 'erreur';
   try {
@@ -234,6 +234,8 @@ async function envoyer(
     const k = (x as { code?: string }).code;
     if (!connu && /already|registered|exists|déjà/i.test(m)) return envoyer(adresse, true);
     if (/not authorized|not_authorized|not allowed|n.est pas autoris/i.test(m)) return 'ferme';
+    if (k === 'trop_essais') return 'limite';
+    if (k === 'adresse_refusee') return 'refusee';
     return k === 'reseau' ? 'reseau' : 'erreur';
   }
 }
@@ -241,6 +243,8 @@ const MSG: Record<string, string> = {
   reseau: 'Pas de connexion. Réessaie dans un instant.',
   ferme:
     'L’envoi d’e-mails n’est pas encore ouvert. Tes résultats restent gardés sur ce téléphone.',
+  limite: 'Trop d’essais, réessaie dans 1 minute.',
+  refusee: 'Cette adresse est refusée.',
   erreur: 'Ça n’a pas marché. Réessaie dans quelques minutes.',
 };
 
@@ -293,7 +297,7 @@ function Email({ retour }: { retour: () => void }) {
         Pas de mot de passe. On t’envoie un lien.
       </p>
       <button type="submit" class="ac-btn plein" style={{ marginTop: '16px' }} disabled={occupe}>
-        Envoyer le lien
+        {occupe ? 'Envoi en cours…' : 'Envoyer le lien'}
       </button>
       <button type="button" class="ac-lien" style={{ marginTop: '4px' }} onClick={retour}>
         Retour
