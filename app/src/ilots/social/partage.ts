@@ -8,7 +8,7 @@ import {
   phrase as calculerPhrase,
 } from '../../engine/profil';
 import { actions } from '../actions';
-import { lireGarde } from '../profil/logique';
+import { arbitrer, lireGarde } from '../profil/logique';
 import { construirePartage } from './logique';
 import { publierPartage } from './serveur';
 
@@ -51,7 +51,8 @@ export async function monPortrait(): Promise<Portrait | null> {
   const a = calculerAdn(model, titres);
   const courant = calculerArchetype(model, notes, titres);
   const garde = lireGarde(etat().profil?.reglages?.archetype);
-  const cle = garde?.cle ?? courant?.cle ?? null;
+  // Même arbitrage que le Profil : une seule source pour l'archétype (profil, carte et fiche d'ami).
+  const cle = arbitrer(garde, courant, notes, false).cle;
   const nom = cle ? ARCHETYPES[cle].nom : null;
   const ph = notes >= 3 ? (calculerPhrase(model, notes, titres).attire ?? null) : null;
   return {

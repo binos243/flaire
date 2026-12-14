@@ -1053,6 +1053,14 @@
       var fq = F.fourchette && S.model ? F.fourchette(p, S.model.n) : null; // audit 2.6 : sous 15 notes, une fourchette
       h += '<div class="verdict2"><p class="vphrase">Tu lui mettrais ' + (fq ? 'entre <b>' + fq[0] + ' et ' + fq[1] + '</b>' : '<b>' + fr1(p.m) + '</b>') + ' sur 10' + (p.sure && inAbos(t) ? sureBtn(t, 'fiche') : '') + '</p>' + (raison ? '<p class="muted vraison">' + esc(raison) + '</p>' : '') + '</div>';
     }
+    if (!rated && t.statut !== 'deja_vu' && !demoOn()) {
+      /* Audit 2.8 : un changement de plus de 0,5 point est expliqué (dernière note montrée gardée sur l'appareil). */
+      try {
+        var ck = 'prevue:' + t.id, last = parseFloat(localStorage.getItem(ck));
+        if (isFinite(last) && Math.abs(p.m - last) > 0.5) h += '<p class="muted small" data-ch="prevue">Ta note prévue est passée de ' + fr1(last) + ' à ' + fr1(p.m) + ' : tes dernières notes ont précisé tes goûts.</p>';
+        localStorage.setItem(ck, String(p.m));
+      } catch (e) { }
+    }
     var lien = safeUrl(t.lien), pl = (t.plateformes && t.plateformes.length) ? t.plateformes : [];
     h += '<div class="blk plats"><h3>Où le voir</h3>' + (pl.length ? pl.map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join('') : '<p class="muted small">Pas sur tes plateformes pour l’instant.</p>') +
       (t.plateforme_origine ? '<p class="small">Production originale : <b>' + esc(t.plateforme_origine) + '</b></p>' : '') +
