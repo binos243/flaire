@@ -1415,7 +1415,11 @@
     var res = [];
     try { res = D ? D.searchLocal(q) : titles().filter(function (t) { return E.norm(t.titre + ' ' + (t.original || '')).indexOf(E.norm(q)) >= 0; }).slice(0, 20); } catch (e) { }
     S.local = (res || []).filter(notDV); render();
-    if (D && sampleOn()) tmdbSearch();
+    if (D && sampleOn()) {
+      /* Une découverte peut tourner : on attend qu'elle finisse au lieu d'ignorer la recherche. */
+      var essais = 0, lance = function () { if (S.searched !== q) return; if (busy() && essais++ < 40) { setTimeout(lance, 700); return; } tmdbSearch(); };
+      lance();
+    }
   }
   function doExport() {
     if (!D) return;
