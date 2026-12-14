@@ -49,6 +49,8 @@ export interface ContextePourToi {
   consentement?: boolean;
   /* « les moins connus devant » : débranché par défaut (mesure dans docs/moteur-lot3.md) */
   moinsConnus?: boolean;
+  /* « films » ou « séries » choisi à l'accueil : respecté tant qu'aucun filtre Films / Séries n'est posé à l'écran */
+  format?: 'films' | 'series' | 'les deux' | null;
 }
 
 export interface Carte {
@@ -100,6 +102,8 @@ export interface PagePourToi {
   fenetre: number;
   /* titres ouverts prévus à 7 ou plus (la découverte se déclenche sous 15) */
   aSeptOuPlus: number;
+  /* vrai si rien ne passait sur ses plateformes : le carrousel est élargi à toutes (« On élargit à toutes les plateformes ») */
+  elargiPlateformes: boolean;
 }
 
 /* ---------- constantes et textes (docs/lot3-textes.md, recopiés à l'identique) ---------- */
@@ -187,6 +191,15 @@ function jourDe(ms: number): string {
 export function estOuvert(t: Title): boolean {
   return t.statut === 'candidat' || t.statut === 'a_voir';
 }
+export const VOTES_MIN = 1000;
+export const MOIS_MIN = 6;
+/* Un titre « établi » : assez de votes pour que la note publique compte, sorti depuis au moins 6 mois.
+   Les sorties récentes vont dans « Nouveautés pour toi ». Date de sortie inconnue : on ne l'écarte pas. */
+export function estEtabli(t: Title, maintenant: number): boolean {
+  if (!((t.votes ?? 0) >= VOTES_MIN)) return false;
+  const d = t.sortie ? Date.parse(t.sortie) : Number.NaN;
+  return !(Number.isFinite(d) && maintenant - d < MOIS_MIN * 30.4375 * 864e5);
+}
 export function surPlateformes(t: Title, plateformes?: string[] | null): boolean {
   const pl = plateformes || [];
   return pl.length > 0 && (t.plateformes || []).some((p) => pl.indexOf(p) >= 0);
@@ -248,6 +261,11 @@ export function noteADeux(model: Model, partenaire: Model, t: Title): number {
 interface Prepa {
   ctx: ContextePourToi;
   pool: Title[];
+  /** Titres du carrousel : établis, et sur ses plateformes quand il y en a assez (sinon `elargiPlateformes`). */
+  carrouselPool: Title[];
+  elargiPlateformes: boolean;
+  /** Titres établis (au moins 1 000 votes TMDB, sortis depuis au moins 6 mois) : seuls ceux-là entrent dans le carrousel. */
+  solide: Title[];
   carte: (t: Title) => Carte;
   aDeux: boolean;
 }
@@ -257,7 +275,28 @@ function preparer(ctx: ContextePourToi): Prepa {
   const base = ctx.titres.filter(
     (t) => estOuvert(t) && !exclus.has(t.id) && E.epoqueOk(t, ctx.minYear),
   );
-  const pool = filtrer(base, ctx.filtres, ctx.plateformes);
+  const fmt = ctx.filtres?.type
+    ? null
+    : ctx.format === 'films' || ctx.format === 'series'
+      ? ctx.format
+      : null;
+  const formatOk = (t: Title) => !fmt || (fmt === 'films') === (t.type !== 'serie');
+  const formate = base.filter(formatOk);
+  const pool = filtrer(
+    formate.length >= CARROUSEL + 5 ? formate : base,
+    ctx.filtres,
+    ctx.plateformes,
+  );
+  const maintenant = ctx.maintenant ?? Date.now();
+  const etabli = pool.filter((t) => estEtabli(t, maintenant));
+  /* Repli : si le catalogue de la personne est trop mince, on garde tout plutôt que d'afficher du vide. */
+  const solide = etabli.length >= CARROUSEL + PROCHAINS + 10 ? etabli : pool;
+  const surPl = ctx.plateformes?.length
+    ? solide.filter((t) => surPlateformes(t, ctx.plateformes))
+    : [];
+  const surAssez = surPl.length >= CARROUSEL + PROCHAINS + 10;
+  const carrouselPool = ctx.plateformes?.length && surAssez ? surPl : solide;
+  const elargiPlateformes = !!ctx.plateformes?.length && !surAssez;
   const aDeux = !!(ctx.filtres?.aDeux && ctx.partenaire);
   const cartes = new Map<string, Carte>();
   const carte = (t: Title): Carte => {
@@ -275,7 +314,7 @@ function preparer(ctx: ContextePourToi): Prepa {
     }
     return c;
   };
-  return { ctx, pool, carte, aDeux };
+  return { ctx, pool, solide, carrouselPool, elargiPlateformes, carte, aDeux };
 }
 
 /* Score de rank() recopié pour un tri préalable exact (sans la récence, au plus 0,4) : un titre dont le score
@@ -326,12 +365,12 @@ function ordre(pr: Prepa, n: number): Carte[] {
   let l: Carte[];
   if (pr.aDeux) {
     // À deux : la note la plus basse des deux décide de l'ordre (rank ne connaît qu'un modèle)
-    l = pr.pool
+    l = pr.carrouselPool
       .map(pr.carte)
       .filter((c) => !c.p.trap || c.m >= 7.5)
       .sort((a, b) => b.m - a.m)
       .slice(0, n);
-  } else l = classer(pr, pr.pool, n, 0.6);
+  } else l = classer(pr, pr.carrouselPool, n, 0.6);
   return pr.ctx.moinsConnus ? moinsConnusDevant(l) : l;
 }
 
@@ -359,7 +398,7 @@ function choisirCarrousel(pr: Prepa, liste: Carte[]): Carte[] {
     const candidats = liste
       .filter((c) => surPl(c) && !pris.has(c.id))
       .concat(
-        pr.pool
+        pr.carrouselPool
           .map(pr.carte)
           .filter((c) => surPl(c) && c.m >= 7 && !rangDe.has(c.id) && !pris.has(c.id))
           .sort((a, b) => b.m - a.m),
@@ -607,7 +646,7 @@ export function pagePourToi(ctx: ContextePourToi): PagePourToi {
   // Valeurs sûres : seulement sur ses abonnements
   const plats = ctx.plateformes || [];
   if (plats.length) {
-    const surs = pr.pool.filter((t) => {
+    const surs = pr.solide.filter((t) => {
       const c = pr.carte(t);
       return c.p.sure && !c.p.trap && c.surSesPlateformes && !pris.has(t.id);
     });
@@ -644,6 +683,7 @@ export function pagePourToi(ctx: ContextePourToi): PagePourToi {
     elargir: nv.items.filter((c) => !carrousel.some((x) => x.id === c.id)).length < NOUVEAUTES_MIN,
     fenetre: nv.fenetre,
     aSeptOuPlus: pr.pool.filter((t) => pr.carte(t).m >= 7).length,
+    elargiPlateformes: pr.elargiPlateformes,
   };
 }
 

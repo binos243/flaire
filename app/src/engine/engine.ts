@@ -728,7 +728,7 @@ function predict(model: Model, t: Title): Prediction {
     hors.push("Animation : tu n'en as noté aucune");
     m -= 0.8;
   }
-  if (typeof t.vote === 'number' && t.vote > 0 && (t.votes || 0) >= 30 && t.vote < 6.2) {
+  if (typeof t.vote === 'number' && t.vote > 0 && t.vote < 6.2) {
     hors.push(
       'Moins bien reçu que tout ce que tu as vu (' +
         t.vote.toFixed(1).replace('.', ',') +

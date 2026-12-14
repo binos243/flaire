@@ -9,6 +9,7 @@ import { engine as E, type Model, type Title } from '../src/engine/engine';
 import {
   type CampagneSponsorisee,
   type ContextePourToi,
+  estEtabli,
   filtrer,
   moinsConnusDevant,
   moinsDeDeuxHeures,
@@ -120,7 +121,10 @@ describe('carrousel : au moins 3 titres sur 5 sur ses plateformes', () => {
     let testees = 0;
     plateformesConnues.forEach((pl) => {
       const n = CATALOGUE.filter(
-        (t) => (t.plateformes || []).includes(pl) && E.predict(MODEL, t).m >= 7,
+        (t) =>
+          (t.plateformes || []).includes(pl) &&
+          estEtabli(t, Date.now()) &&
+          E.predict(MODEL, t).m >= 7,
       ).length;
       const page = pagePourToi(ctx({ plateformes: [pl] }));
       const sur = page.carrousel.filter((c) => c.surSesPlateformes).length;
@@ -261,10 +265,12 @@ describe('remplacer et prochains', () => {
 
   it('prochains : les 24 suivants, hors carrousel', () => {
     const p = prochains(c0, 24);
-    expect(p).toHaveLength(24);
+    // Seuls les titres établis (1 000 votes, 6 mois) entrent : le petit catalogue de test en donne un peu moins de 24.
+    expect(p.length).toBeGreaterThanOrEqual(20);
+    expect(p.length).toBeLessThanOrEqual(24);
     const car = new Set(page.carrousel.map((c) => c.id));
     expect(p.some((c) => car.has(c.id))).toBe(false);
-    expect(new Set(p.map((c) => c.id)).size).toBe(24);
+    expect(new Set(p.map((c) => c.id)).size).toBe(p.length);
   });
 });
 

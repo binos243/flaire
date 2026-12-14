@@ -1,5 +1,6 @@
 /* Test « golden » du moteur : le moteur TypeScript doit rendre exactement les mêmes valeurs que js/engine.js.
    Le fichier fixtures/engine-golden.json est produit par scripts/golden-engine.cjs à partir du moteur d'origine.
+   Écart voulu : le script reporte en mémoire sur js/engine.js les calculs changés depuis (liste CALCULS du script).
    Égalité stricte (toEqual), aucune tolérance sur les nombres. */
 
 import { readFileSync } from 'node:fs';

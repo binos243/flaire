@@ -15,9 +15,23 @@ const { run, loadData, countValues } = require(
 const data = loadData(jsDir);
 
 /* Moteur d'origine : global.window = {} puis require dans l'ordre seed, library, engine, traits, catalog. */
+/* Calculs changés dans app/src/engine/engine.ts après la copie (le moteur d'origine js/ n'est pas modifié) :
+   on applique ici le même changement au texte source de js/engine.js, en mémoire, avant de l'exécuter.
+   14/12/2026 : la pénalité « note publique < 6,2 » s'applique aussi aux titres à moins de 30 votes. */
+const CALCULS = [['(t.votes || 0) >= 30 && t.vote < 6.2', 't.vote < 6.2']];
 global.window = {};
 ['seed', 'library', 'engine', 'traits', 'catalog'].forEach((f) => {
-  require(path.join(jsDir, f + '.js'));
+  const file = path.join(jsDir, f + '.js');
+  if (f !== 'engine') {
+    require(file);
+    return;
+  }
+  let src = fs.readFileSync(file, 'utf8');
+  for (const [avant, apres] of CALCULS) {
+    if (src.split(avant).length !== 2) throw new Error('motif introuvable ou multiple : ' + avant);
+    src = src.split(avant).join(apres);
+  }
+  require('vm').runInThisContext(src, { filename: file });
 });
 const engine = global.window.Flair.engine;
 
