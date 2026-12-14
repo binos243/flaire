@@ -18,6 +18,7 @@ Aubin a demandé, le 12 décembre 2026, **une nouvelle conversation Claude Code 
 - **Appli** : `app/` (Vite, TypeScript, Preact). Les écrans neufs sont des îlots (`app/src/ilots/`), l'ancien code est dans `app/src/legacy/`. `npm run check` dans `app/` = types, lint, recherche de secrets, `legacy-drift` (la racine `js/` reste figée), vitest, golden du moteur (doit rester identique à l'octet).
 - **e2e** : `cd app && npx playwright test --trace off`. Ils créent de vrais comptes `@example.com` sur Supabase.
 - **Nettoyage après les tests** : détacher les événements (`update evenements set user_id = null` pour ces comptes), supprimer `titres` et `profils` des comptes anonymes ou `@example.com` non admin, puis `auth.users` avec le même filtre. Contrôle : 8 vrais inscrits (ou plus s'il y en a de nouveaux), et 242 titres pour le compte d'Aubin (lecture seule, jamais modifié).
+  - **Exception** : deux comptes permanents de testeurs externes, `testeur-ia-1@example.com` et `testeur-ia-2@example.com`, ne se suppriment jamais (ni leurs titres). Ajouter au filtre : `and email not like 'testeur-ia-%@example.com'`. Leurs mots de passe ne vont jamais dans le dépôt.
 
 ## Mise en ligne de la préversion
 
