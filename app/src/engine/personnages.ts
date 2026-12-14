@@ -2,6 +2,7 @@
    Correspondance fixe (traits dominants -> archétype -> personnage + titre), vérifiée par tests/personnages.test.ts.
    Le titre est un identifiant de la bibliothèque commune (affiche TMDB) : aucune autre image n'est utilisée.
    Personnages et titres sont contemporains et très connus. Aucun extrait, aucune image de film. */
+import { engine as E, type Title } from './engine';
 import type { CleArchetype } from './profil';
 
 export interface Perso {
@@ -77,3 +78,17 @@ export const PERSONNAGES: Readonly<Record<CleArchetype, Perso>> = {
 };
 
 export const persoDe = (cle: CleArchetype): Perso => PERSONNAGES[cle];
+
+/* Audit 2.7 : le titre parfait n'est jamais un titre que la personne a vu sans l'adorer (« Vu, sans plus »,
+   Déjà vu, Pas pour moi, abandon, ou noté sous « Adoré »). Comparé par identifiant et par fiche TMDB. */
+export function titreParfaitPossible(ref: Title | null | undefined, titres: Title[]): boolean {
+  if (!ref) return false;
+  const cle = E.cleOf(ref);
+  const siens = titres.filter((t) => t && (t.id === ref.id || (cle && E.cleOf(t) === cle)));
+  return siens.every((t) => {
+    if (t.statut === 'candidat' || t.statut === 'a_voir' || !t.statut) return true;
+    if (t.statut !== 'vu') return false;
+    const tg = E.target(t);
+    return !!tg && tg.y >= E.LOVE;
+  });
+}

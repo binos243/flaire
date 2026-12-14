@@ -3,7 +3,7 @@
 // L'ancien code reconstruit la page à chaque changement de données : l'état (dépliages, lectures serveur) vit hors du composant.
 import { useEffect, useState } from 'preact/hooks';
 import type { Model, Title } from '../../engine/engine';
-import { persoDe } from '../../engine/personnages';
+import { persoDe, titreParfaitPossible } from '../../engine/personnages';
 import {
   ARCHETYPES,
   adn as calculerAdn,
@@ -160,7 +160,8 @@ export function Profil(_props: Record<string, string> = {}) {
   const arch = choix?.cle ? ARCHETYPES[choix.cle] : null;
   const g = calculerGouts(adn.lignes);
   const perso = choix?.cle ? persoDe(choix.cle) : null;
-  const titreParfait = perso ? (L().libraryTitle?.(perso.titre) ?? null) : null;
+  const refParfait = perso ? (L().libraryTitle?.(perso.titre) ?? null) : null;
+  const titreParfait = titreParfaitPossible(refParfait as Title | null, titres) ? refParfait : null;
   const posterBrut = titreParfait?.poster;
   const affiche =
     typeof posterBrut === 'string' && posterBrut.startsWith('https://image.tmdb.org/')

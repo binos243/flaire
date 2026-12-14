@@ -430,6 +430,7 @@ function target(t: Title | null | undefined): Target | null {
     return null;
   }
   if (t.statut === 'refuse') return { y: 3.5, w: 0.3 }; // « pas pour moi » sans l'avoir vu : signal négatif faible
+  if (isSansPlus(t)) return { y: SANS_PLUS.y, w: SANS_PLUS.w };
   if (t.statut === 'deja_vu')
     return DEJA_VU_POIDS > 0 ? { y: 6.5 + DEJA_VU_BONUS, w: DEJA_VU_POIDS } : null; // y définitif : moyenne de la personne + bonus (rowsOf)
   return null;
@@ -448,7 +449,14 @@ export const DEJA_VU_GRILLE: readonly number[] = [0, 0.1, 0.2, 0.3];
 export const DEJA_VU_POIDS = 0;
 export const DEJA_VU_BONUS = 0.5;
 function isDejaVu(t: Title | null | undefined): boolean {
-  return !!t && t.statut === 'deja_vu';
+  return !!t && t.statut === 'deja_vu' && !isSansPlus(t);
+}
+/* « Vu, sans plus » de l'accueil (statut deja_vu, source accueil, audit 2.7) : la personne dit l'avoir vu sans
+   l'aimer vraiment. Il compte comme une note moyenne (5 sur 10, sous le seuil « Bien »), de poids 0,5 (une vraie
+   note pèse 1) ; ce n'est pas une note : ni compteur, ni justesse (isRated, evaluate), jamais « titre parfait ». */
+export const SANS_PLUS = { y: 5, w: 0.5 } as const;
+function isSansPlus(t: Title | null | undefined): boolean {
+  return !!t && t.statut === 'deja_vu' && t.source === 'accueil';
 }
 /* Recale la pseudo-note des titres Déjà vu sur la moyenne des seuls titres notés présents dans rows
    (recalculée dans chaque pli de evaluate : le titre prédit n'y entre pas). */
@@ -661,7 +669,7 @@ function evaluate(titles?: Title[] | null, opts?: EvalOptions | null): EvalResul
   opts = opts || {};
   const P = priorsOf(opts.priors),
     rows = rowsOf(titles, opts.dejaVuPoids),
-    seen = rows.filter((r) => r.seen);
+    seen = rows.filter((r) => r.seen && !isSansPlus(r.t));
   const res: EvalDetail[] = seen.map((r) => {
     const others = dejaVuRecale(rows.filter((o) => o !== r));
     const post = fit(others, P),
