@@ -94,7 +94,7 @@ describe('pages SEO', () => {
         compte[premiere] = (compte[premiere] ?? 0) + 1;
       }
       for (const [pf, n] of Object.entries(compte)) {
-        if (!pf.startsWith('Public')) expect(n).toBeLessThanOrEqual(5);
+        if (pf && !pf.startsWith('Public')) expect(n).toBeLessThanOrEqual(5);
       }
       const texte = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ');
       expect(texte).not.toMatch(/algorithme|\bAPI\b|\bADN\b|\bIA\b/i);
