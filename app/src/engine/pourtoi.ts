@@ -2,7 +2,14 @@
    Aucun calcul de note nouveau : tout vient des fonctions exportées du moteur (predict, rank, weights, tv,
    epoqueOk, isTrap). Ce module choisit seulement quels titres montrer, dans quel ordre et sous quel nom.
    Rapport et mesures : docs/moteur-lot3.md. */
-import { engine as E, type Model, type Prediction, scorePerso, type Title } from './engine';
+import {
+  engine as E,
+  fourchette,
+  type Model,
+  type Prediction,
+  scorePerso,
+  type Title,
+} from './engine';
 
 /* ---------- types ---------- */
 
@@ -61,6 +68,8 @@ export interface Carte {
   m: number;
   /* vrai si le titre est sur l'une de ses plateformes */
   surSesPlateformes: boolean;
+  /* sous 15 notes, la fourchette affichée à la place de la note (« entre 7 et 9 », audit 2.6) */
+  fourchette: [number, number] | null;
 }
 
 export type IdRangee =
@@ -303,12 +312,14 @@ function preparer(ctx: ContextePourToi): Prepa {
     let c = cartes.get(t.id);
     if (!c) {
       const p = prevoir(ctx.model, t);
+      const m = aDeux ? Math.min(p.m, prevoir(ctx.partenaire as Model, t).m) : p.m;
       c = {
         id: t.id,
         t,
         p,
-        m: aDeux ? Math.min(p.m, prevoir(ctx.partenaire as Model, t).m) : p.m,
+        m,
         surSesPlateformes: surPlateformes(t, ctx.plateformes),
+        fourchette: fourchette({ m, sd: p.sd }, ctx.model.n),
       };
       cartes.set(t.id, c);
     }

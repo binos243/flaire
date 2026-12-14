@@ -22,8 +22,15 @@ export function etaitJuste(prevu: number, etoiles: number): boolean {
   return reel !== null && estVuJuste(prevu, reel);
 }
 
-/** « On avait prévu 8,4 : vu juste. » seulement quand c'est juste ; sinon (ou sans prévision) : « C'est noté. » */
+/** Mot de la note donnée : « Adoré », « Bien », « Bof », « Pas aimé ». */
+export const motNote = (etoiles: number): string =>
+  MOTS_NOTE.find((x) => x.etoiles === etoiles)?.mot ?? '';
+
+/** « On avait prévu 8,4 : vu juste. » quand c'est juste ; loin de la note (audit 2.6) :
+    « On avait prévu 5,6. Tu as mis Bien : on ajuste. » ; sans prévision : « C'est noté. » */
 export function verdict(prevu: number | null | undefined, etoiles: number): string {
   if (prevu === null || prevu === undefined) return "C'est noté.";
-  return etaitJuste(prevu, etoiles) ? `On avait prévu ${fr1(prevu)} : vu juste.` : "C'est noté.";
+  if (etaitJuste(prevu, etoiles)) return `On avait prévu ${fr1(prevu)} : vu juste.`;
+  const mot = motNote(etoiles);
+  return mot ? `On avait prévu ${fr1(prevu)}. Tu as mis ${mot} : on ajuste.` : "C'est noté.";
 }

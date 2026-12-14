@@ -1,6 +1,6 @@
 /* Audit du 14/12, vague 2 : règles du moteur (sans serveur, données de test seulement). */
 import { describe, expect, it } from 'vitest';
-import { engine as E, SANS_PLUS, type Title } from '../src/engine/engine';
+import { engine as E, fourchette, SANS_PLUS, type Title } from '../src/engine/engine';
 import { titreParfaitPossible } from '../src/engine/personnages';
 
 const titre = (id: string, extra: Partial<Title> = {}): Title => ({
@@ -168,5 +168,27 @@ describe('2.9 identifiant des titres sans lettres latines', () => {
       { id: 530385, title: 'Midsommar', original_title: 'Midsommar', release_date: '2019-07-03' },
     ]);
     expect(r.map((x) => x.id)).toEqual(['tmdb-movie-758866', 'midsommar-2019']);
+  });
+});
+
+describe('2.6 fourchette sous 15 notes', () => {
+  it('« entre 7 et 9 » sous 15 notes, note précise ensuite', () => {
+    expect(fourchette({ m: 8, sd: 1.2 }, 5)).toEqual([7, 9]);
+    expect(fourchette({ m: 8, sd: 1.2 }, 15)).toBeNull();
+    expect(fourchette({ m: 9.8, sd: 0.2 }, 3)).toEqual([9, 10]);
+  });
+  it('« Valeur sûre » seulement si la fourchette est étroite', () => {
+    const notes = Array.from({ length: 5 }, (_x, i) =>
+      titre(`n${i}`, { statut: 'vu', note: 9, t: { eni: 3, ryt: 3, fin: 3 } }),
+    );
+    const model = E.train(notes, 1, E.priorsFromQuestionnaire(null));
+    for (const id of ['x1', 'x2', 'x3']) {
+      const p = E.predict(
+        model,
+        titre(id, { t: { eni: 3, ryt: 3, fin: 3 }, vote: 8, votes: 5000 }),
+      );
+      const f = fourchette(p, model.n) as [number, number];
+      if (p.sure) expect(f[1] - f[0]).toBeLessThanOrEqual(2);
+    }
   });
 });

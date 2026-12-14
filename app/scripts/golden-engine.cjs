@@ -210,6 +210,24 @@ CALCULS.push(
   ],
   ['var inf = !!t.tInf;', 'var inf = !!t.tInf || sansAdn(t);'],
 );
+/* 14/12/2026, audit 2.6 : sous 15 notes, « Valeur sûre » seulement si la fourchette (m ± 0,84 écart-type,
+   arrondie à l'entier) tient en 2 points. */
+CALCULS.push(
+  [
+    'sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE,',
+    'sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE && etroite(model.n, m, sd),',
+  ],
+  [
+    'function predict(model, t) {',
+    `function etroite(n, m, sd) {
+    if (n >= 15) return true;
+    var lo = clamp(Math.round(m - 0.84 * sd), 1, 10), hi = clamp(Math.round(m + 0.84 * sd), 1, 10);
+    if (hi - lo < 1) { if (hi < 10) hi++; else lo--; }
+    return hi - lo <= 2;
+  }
+  function predict(model, t) {`,
+  ],
+);
 global.window = {};
 ['seed', 'library', 'engine', 'traits', 'catalog'].forEach((f) => {
   const file = path.join(jsDir, f + '.js');

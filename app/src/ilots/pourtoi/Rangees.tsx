@@ -2,12 +2,12 @@
 // ouvre la fiche (open), marque Déjà vu avec Annuler (dejavu) et la bulle Valeur sûre (sure).
 import type { Carte, Rangee } from '../../engine/pourtoi';
 import { Affiche, Logo, OEIL } from './commun';
-import { fr1, plateformesDe } from './logique';
+import { noteVue, phraseNote, plateformesDe } from './logique';
 
 export function PetiteCarte({ c, siennes }: { c: Carte; siennes: string[] }) {
   const t = c.t;
   const pl = plateformesDe(t, siennes)[0];
-  const note = fr1(c.m);
+  const note = noteVue(c.m, c.fourchette);
   return (
     <article class="card pt-sc" data-id={t.id}>
       <div class="pt-pw">
@@ -34,7 +34,7 @@ export function PetiteCarte({ c, siennes }: { c: Carte; siennes: string[] }) {
         {t.titre}
       </button>
       <div class="cb pt-sf">
-        <span class="nb" role="img" aria-label={`Tu lui mettrais ${note} sur 10`}>
+        <span class="nb" role="img" aria-label={phraseNote(c.m, c.fourchette)}>
           <b aria-hidden="true">{note}</b>
         </span>
         {pl ? <Logo nom={pl} /> : null}

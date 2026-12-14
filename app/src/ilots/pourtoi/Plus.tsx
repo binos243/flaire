@@ -1,6 +1,6 @@
 // « Voir plus » : Envie du moment et Abonnement du mois (textes et comportement de la version actuelle, gratuits).
 import { useState } from 'preact/hooks';
-import { engine as E, type Model, type Title } from '../../engine/engine';
+import { engine as E, fourchette, type Model, type Title } from '../../engine/engine';
 import type { Carte } from '../../engine/pourtoi';
 import { actions } from '../actions';
 import { PetiteCarte } from './Rangees';
@@ -59,6 +59,7 @@ export function EnvieDuMoment({
         p,
         m: p.m,
         surSesPlateformes: (t.plateformes ?? []).some((x) => siennes.includes(x)),
+        fourchette: fourchette(p, model.n),
       };
     })
     .sort((a, b) => b.m - a.m);

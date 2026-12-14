@@ -7,7 +7,14 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { engine as E, type PriorOverrides, type Title } from '../src/engine/engine';
+import {
+  engine as E,
+  intervalle,
+  type PriorOverrides,
+  reglerEtroite,
+  reglerFourchette,
+  type Title,
+} from '../src/engine/engine';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(import.meta.url);
@@ -55,9 +62,6 @@ interface Score {
   surOk: number;
 }
 const vide = (): Score => ({ n: 0, mae: 0, ok: 0, dans: 0, large: 0, sur: 0, surOk: 0 });
-const fourchette = (
-  E as unknown as { fourchette?: (p: unknown, n: number) => [number, number] | null }
-).fourchette;
 
 /* Entraîne sur « connus », prédit « caches ». priors : ceux du compte (null = grille d'Aubin). */
 function plier(
@@ -75,9 +79,8 @@ function plier(
     s.n++;
     s.mae += Math.abs(p.m - v);
     if (p.m >= E.LIKE === v >= E.LIKE) s.ok++;
-    const f = fourchette ? fourchette(p, model.n) : null;
-    const [lo, hi] = f ?? [p.m - 1, p.m + 1];
-    if (v >= lo - 0.5 && v <= hi + 0.5) s.dans++;
+    const [lo, hi] = intervalle(p);
+    if (v >= lo - 0.5 && v < hi + 0.5) s.dans++;
     s.large += hi - lo;
     if (p.sure) {
       s.sur++;
@@ -177,10 +180,12 @@ function protocoleC(k: number, priors: PriorOverrides | null, liste: Title[][]):
 
 describe.skipIf(!process.env.MESURE)('mesure vague 2', () => {
   it('validation croisée', () => {
+    if (process.env.Z) reglerFourchette(+process.env.Z);
+    if (process.env.L) reglerEtroite(+process.env.L);
     const neuf = E.priorsFromQuestionnaire(null);
     const out: string[] = [];
     out.push(ligne('A Aubin, leave-one-out (82)', protocoleA()));
-    for (const k of [5, 15, 50]) {
+    for (const k of [5, 10, 15, 50]) {
       out.push(ligne(`B nouveau venu ${k} notes (300)`, protocoleB(k, 300, neuf)));
       out.push(ligne(`B grille d'Aubin ${k} notes (300)`, protocoleB(k, 300, null)));
     }

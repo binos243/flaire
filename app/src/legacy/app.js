@@ -1050,7 +1050,8 @@
     if (rated) {
       h += '<div class="verdict">' + ring(fr1(own), own / 10, 'lg own', 'Ta note ' + fr1(own) + ' sur 10') + '<div><div class="vt">' + (t.statut === 'abandon' ? 'Abandonné' : 'Ta note : ' + esc(classe(own))) + '</div><div class="vs">' + (t.prev ? 'On avait prévu ' + fr1(t.prev.m) + ' avant que tu voies le titre.' : 'Note prévue aujourd’hui : ' + fr1(p.m) + '.') + '</div></div></div>';
     } else if (t.statut !== 'deja_vu') {
-      h += '<div class="verdict2"><p class="vphrase">Tu lui mettrais <b>' + fr1(p.m) + '</b> sur 10' + (p.sure && inAbos(t) ? sureBtn(t, 'fiche') : '') + '</p>' + (raison ? '<p class="muted vraison">' + esc(raison) + '</p>' : '') + '</div>';
+      var fq = F.fourchette && S.model ? F.fourchette(p, S.model.n) : null; // audit 2.6 : sous 15 notes, une fourchette
+      h += '<div class="verdict2"><p class="vphrase">Tu lui mettrais ' + (fq ? 'entre <b>' + fq[0] + ' et ' + fq[1] + '</b>' : '<b>' + fr1(p.m) + '</b>') + ' sur 10' + (p.sure && inAbos(t) ? sureBtn(t, 'fiche') : '') + '</p>' + (raison ? '<p class="muted vraison">' + esc(raison) + '</p>' : '') + '</div>';
     }
     var lien = safeUrl(t.lien), pl = (t.plateformes && t.plateformes.length) ? t.plateformes : [];
     h += '<div class="blk plats"><h3>Où le voir</h3>' + (pl.length ? pl.map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join('') : '<p class="muted small">Pas sur tes plateformes pour l’instant.</p>') +

@@ -18,6 +18,14 @@ export const TITRE_COURT = 24;
 export function fr1(x: number): string {
   return (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
 }
+/** Note prévue à l'écran : « 8,4 », ou « 7 à 9 » sous 15 notes (audit 2.6). */
+export function noteVue(m: number, f: readonly [number, number] | null | undefined): string {
+  return f ? `${f[0]} à ${f[1]}` : fr1(m);
+}
+/** « Tu lui mettrais 8,4 sur 10 », ou « Tu lui mettrais entre 7 et 9 sur 10 ». */
+export function phraseNote(m: number, f: readonly [number, number] | null | undefined): string {
+  return f ? `Tu lui mettrais entre ${f[0]} et ${f[1]} sur 10` : `Tu lui mettrais ${fr1(m)} sur 10`;
+}
 
 export function titreCourt(t: string | undefined): string | null {
   return t && t.length <= TITRE_COURT ? t : null;

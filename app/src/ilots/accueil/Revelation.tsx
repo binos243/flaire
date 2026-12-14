@@ -1,10 +1,11 @@
 // Accueil : la révélation (phrase de profil, 3 titres avec leur note prévue, un seul appel à l'action).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { actions } from '../actions';
+import { noteVue, phraseNote } from '../pourtoi/logique';
 import { Affiche, Logo, useEtat } from './commun';
 import { type EcranCompte, Garde } from './Garde';
 import { compteOuvert, mesurer } from './legacy';
-import { type Carte, fr1, phraseProfil, revelation } from './logique';
+import { type Carte, phraseProfil, revelation } from './logique';
 import { accueil, maj } from './store';
 import { finir, synchro } from './sync';
 
@@ -35,11 +36,11 @@ function CarteTitre({
       <div class="corps">
         <h2>{c.t.titre}</h2>
         <div class="ac-note">
-          <b aria-hidden="true">{fr1(c.m)}</b>
+          <b aria-hidden="true">{noteVue(c.m, c.f)}</b>
           <span aria-hidden="true">/10</span>
         </div>
         <p class="ac-petit" style={{ marginTop: '2px' }}>
-          Tu lui mettrais {fr1(c.m)} sur 10
+          {phraseNote(c.m, c.f)}
         </p>
         {c.raison ? (
           <p class="ac-petit" style={{ marginTop: '6px', color: 'var(--ac-tx)' }}>
@@ -172,7 +173,7 @@ export function Revelation() {
               <div class="corps">
                 <h2 style={{ fontSize: '18px' }}>{c.t.titre}</h2>
                 <div class="ac-note">
-                  <b style={{ fontSize: '34px' }}>{fr1(c.m)}</b>
+                  <b style={{ fontSize: '34px' }}>{noteVue(c.m, c.f)}</b>
                   <span>/10</span>
                 </div>
                 {c.raison ? (

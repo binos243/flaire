@@ -955,7 +955,7 @@ function predict(model: Model, t: Title): Prediction {
     collectif: collectif,
     partage: partage(model, t, kn.near, comme),
     comme: comme,
-    sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE,
+    sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE && etroite(model.n, m, sd),
     sureNo: dom && Phi((LIKE - m) / sd) >= SURE,
     domaine: dom,
     hors: hors,
@@ -1083,6 +1083,47 @@ function explain(p: Prediction, _t?: Title): string {
         : '. Déçoit la plupart des testeurs' + avis;
   }
   return s + '.';
+}
+
+/* ---------- fourchette (audit 2.6) ---------- */
+/* Sous FOURCHETTE_NOTES notes, la note prévue s'affiche en fourchette de notes entières (« entre 7 et 9 ») :
+   m ± FOURCHETTE_Z écarts-types, arrondi à l'entier, bornée de 1 à 10, au moins un point de large.
+   Validation croisée (tests/mesure-vague2.test.ts) : la vraie note tombe dans la fourchette 6,5 fois sur 10 pour un
+   nouveau venu (notes d'Aubin, 5 à 15 notes ; largeur moyenne 2,9 à 3,1 points), 7,7 fois sur 10 sur les profils
+   simulés. Z = 0,67 donnait « entre 7 et 9 » plus souvent mais juste 5,7 fois sur 10 seulement ; Z = 1 : 7,3 fois
+   sur 10 pour 3,6 points de large. « Valeur sûre » sous 15 notes, fourchette de 2 points au plus : moitié moins de
+   titres (5 notes : 4 957 → 2 396 sur 300 tirages), aimés 8,1 → 8,0 fois sur 10 (vraies notes), 9,7 → 9,9
+   (simulés). L'écart moyen des notes ne change pas. */
+export const FOURCHETTE_NOTES = 15;
+export let FOURCHETTE_Z = 0.84;
+export function reglerFourchette(z: number): void {
+  FOURCHETTE_Z = z;
+}
+export function intervalle(p: Pick<Prediction, 'm' | 'sd'>): [number, number] {
+  let lo = clamp(Math.round(p.m - FOURCHETTE_Z * p.sd), 1, 10),
+    hi = clamp(Math.round(p.m + FOURCHETTE_Z * p.sd), 1, 10);
+  if (hi - lo < 1) {
+    if (hi < 10) hi++;
+    else lo--;
+  }
+  return [lo, hi];
+}
+/* « Valeur sûre » sous FOURCHETTE_NOTES notes : seulement si la fourchette tient en 2 points (« entre 7 et 9 »). */
+export let FOURCHETTE_ETROITE = 2;
+export function reglerEtroite(l: number): void {
+  FOURCHETTE_ETROITE = l;
+}
+function etroite(n: number, m: number, sd: number): boolean {
+  if (n >= FOURCHETTE_NOTES) return true;
+  const [lo, hi] = intervalle({ m: m, sd: sd });
+  return hi - lo <= FOURCHETTE_ETROITE;
+}
+/* null à partir de FOURCHETTE_NOTES notes : la note précise s'affiche. */
+export function fourchette(
+  p: Pick<Prediction, 'm' | 'sd'>,
+  nNotes: number,
+): [number, number] | null {
+  return nNotes >= FOURCHETTE_NOTES ? null : intervalle(p);
 }
 
 /* ---------- classement ---------- */
@@ -1578,4 +1619,5 @@ if (typeof window !== 'undefined') {
   const w = window as unknown as { Flair?: Record<string, unknown> };
   w.Flair = w.Flair || {};
   w.Flair.engine = engine;
+  w.Flair.fourchette = fourchette; // hors de l'objet engine : ses clés restent celles du moteur d'origine (golden)
 }

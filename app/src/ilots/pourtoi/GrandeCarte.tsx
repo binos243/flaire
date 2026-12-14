@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { Carte } from '../../engine/pourtoi';
 import { BandeAnnonce } from '../BandeAnnonce';
 import { Affiche, Logo, PLAY } from './commun';
-import { fr1, plateformesDe } from './logique';
+import { noteVue, phraseNote, plateformesDe } from './logique';
 
 export interface PropsGrande {
   c: Carte;
@@ -48,7 +48,7 @@ export function GrandeCarte(p: PropsGrande) {
   const pl = plateformesDe(t, p.siennes);
   const horsAbo = p.siennes.length > 0 && !pl.some((x) => p.siennes.includes(x));
   const logos = horsAbo ? [] : pl.slice(0, 2);
-  const note = fr1(c.m);
+  const note = noteVue(c.m, c.fourchette);
   return (
     <article class="pt-big" aria-label={String(t.titre ?? '')} data-id={t.id}>
       <div class="pt-bp">
@@ -85,7 +85,7 @@ export function GrandeCarte(p: PropsGrande) {
           data-visite={p.rang === 1 ? 'chiffre' : undefined}
           data-note={p.rang === 1 ? note : undefined}
         >
-          Tu lui mettrais {note} sur 10
+          {phraseNote(c.m, c.fourchette)}
           {c.p.sure && !regarde ? (
             <button
               type="button"

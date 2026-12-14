@@ -1,6 +1,7 @@
 // Question du lendemain (lot 3, F1) : quel titre interroger, et la ligne « prévu contre réel ». Fonctions sans écran.
 import type { Title } from '../../engine/engine';
 import { fr1 } from '../pourtoi/logique';
+import { etaitJuste, motNote } from '../vu/logique';
 
 export const SIX_HEURES = 6 * 3600 * 1000;
 export const TROIS_JOURS = 3 * 864e5;
@@ -49,7 +50,11 @@ export function ligneJuste(
   aide: string | null;
 } | null {
   if (typeof prevu !== 'number' || !Number.isFinite(prevu)) return null;
-  if (etoiles >= 3) return { ligne: `On avait prévu ${fr1(prevu)}. Vu juste.`, aide: null };
-  // une prévision ratée n'affiche rien : on ne montre que les réussites
-  return null;
+  if (etoiles >= 3 && etaitJuste(prevu, etoiles))
+    return { ligne: `On avait prévu ${fr1(prevu)}. Vu juste.`, aide: null };
+  // prévision loin de la note : on le dit, et on ajuste (audit 2.6)
+  const mot = motNote(etoiles);
+  return mot
+    ? { ligne: `On avait prévu ${fr1(prevu)}. Tu as mis ${mot} : on ajuste.`, aide: null }
+    : null;
 }

@@ -1,6 +1,6 @@
 // Accueil : calculs sans écran (pool, recherche locale, jauge, révélation, phrase de profil, code de reprise).
 import { AMBIANCES, type ReponseDuel, reponsesDuels } from '../../engine/duels';
-import { engine as E, type Title } from '../../engine/engine';
+import { engine as E, fourchette, type Title } from '../../engine/engine';
 import { L, type ReponsesReprise } from './legacy';
 import type { EtatAccueil, Format, Pick } from './store';
 
@@ -204,6 +204,8 @@ export interface Revele {
 export interface Carte {
   t: Title;
   m: number;
+  /* fourchette affichée sous 15 notes (audit 2.6) : l'accueil a toujours moins de 15 coups de cœur */
+  f: [number, number] | null;
   raison: string | null;
   hors: boolean;
 }
@@ -260,9 +262,8 @@ export function revelation(e: EtatAccueil): Revele {
   if (candidats.length < 12) candidats = base;
   const minYear = e.epoque == null ? 2010 : e.epoque;
   const ecartes = new Set(e.vus);
-  const items = E.demo(picks, candidats, { n: 40, minYear }).items.filter(
-    (x) => !ecartes.has(x.t.id),
-  );
+  const demo = E.demo(picks, candidats, { n: 40, minYear });
+  const items = demo.items.filter((x) => !ecartes.has(x.t.id));
   const plats = e.plats ?? [];
   // Le tri par plateforme se fait sur un lot assez large (40) : avec 12 titres seulement, une petite plateforme
   // (Canal+) n'en avait souvent aucun et les 3 cartes sortaient « Hors abonnement ».
@@ -274,6 +275,7 @@ export function revelation(e: EtatAccueil): Revele {
   const cartes = tries.map((x) => ({
     t: x.t,
     m: x.p.m,
+    f: fourchette(x.p, demo.model.n),
     raison: raisonDe(e, x.t, x.p.comme[0]?.titre, picks),
     hors: plats.length > 0 && !aucuneSurPlats && !surSesPlats(x.t, plats),
   }));
