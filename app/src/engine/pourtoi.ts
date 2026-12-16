@@ -118,6 +118,8 @@ export interface PagePourToi {
 /* ---------- constantes et textes (docs/lot3-textes.md, recopiés à l'identique) ---------- */
 
 export const CARROUSEL = 5;
+/** Sans choix Films ou Séries : au moins 2 films et 2 séries dans le carrousel. */
+export const MELANGE_MIN = 2;
 export const RANGEES_MAX = 4;
 export const RANGEE_MIN = 4;
 export const RANGEE_MAX = 15;
@@ -209,6 +211,22 @@ export function estEtabli(t: Title, maintenant: number): boolean {
   const d = t.sortie ? Date.parse(t.sortie) : Number.NaN;
   return !(Number.isFinite(d) && maintenant - d < MOIS_MIN * 30.4375 * 864e5);
 }
+/* Domaine de validité (16/12/2026, retour d'Aubin : School Spirits prévu 9,6 puis noté 3 étoiles, Oz prévu 8,5 puis 2).
+   Validation honnête sur ses 118 notes : sur des titres connus et bien reçus, le moteur classe bien (19 adorés et
+   1 raté parmi ses 30 meilleures prévisions). Il n'a jamais appris sur les titres peu connus ou mal reçus : 90 % de
+   ses adorés ont une note publique d'au moins 6,7 et 95 % plus de 230 votes. Hors de ce domaine, il extrapole
+   (téléfilms de Noël, séries vues par 65 personnes prévues à 9,6) : ils ne sont plus recommandés. */
+export const NOTE_PUBLIQUE_MIN = 6.6;
+export const VOTES_CONNU = 300;
+export const VOTES_NOUVEAUTE = 30;
+/** Assez de votes et bien reçu du public. Une sortie récente a besoin de moins de votes. */
+export function bienRecu(t: Title, nouveaute = false): boolean {
+  const n = +(t.votes ?? 0) || 0,
+    v = +(t.vote ?? 0) || 0;
+  return n >= (nouveaute ? VOTES_NOUVEAUTE : VOTES_CONNU) && v >= NOTE_PUBLIQUE_MIN;
+}
+/** Repli : en dessous, on garde tout plutôt que d'afficher du vide. */
+export const RECO_MIN = 20;
 export function surPlateformes(t: Title, plateformes?: string[] | null): boolean {
   const pl = plateformes || [];
   return pl.length > 0 && (t.plateformes || []).some((p) => pl.indexOf(p) >= 0);
@@ -275,6 +293,10 @@ interface Prepa {
   elargiPlateformes: boolean;
   /** Titres établis (au moins 1 000 votes TMDB, sortis depuis au moins 6 mois) : seuls ceux-là entrent dans le carrousel. */
   solide: Title[];
+  /** Titres des rangées : dans le domaine de validité du moteur (`bienRecu`), sauf repli. */
+  poolReco: Title[];
+  /** Titres des Nouveautés : `bienRecu` avec le seuil de votes des sorties récentes, sauf repli. */
+  poolNouveautes: Title[];
   carte: (t: Title) => Carte;
   aDeux: boolean;
 }
@@ -297,9 +319,13 @@ function preparer(ctx: ContextePourToi): Prepa {
     ctx.plateformes,
   );
   const maintenant = ctx.maintenant ?? Date.now();
-  const etabli = pool.filter((t) => estEtabli(t, maintenant));
+  const recu = pool.filter((t) => bienRecu(t));
+  const poolReco = recu.length >= RECO_MIN ? recu : pool;
+  const recuNv = pool.filter((t) => bienRecu(t, true));
+  const poolNouveautes = recuNv.length >= RECO_MIN ? recuNv : pool;
+  const etabli = poolReco.filter((t) => estEtabli(t, maintenant));
   /* Repli : si le catalogue de la personne est trop mince, on garde tout plutôt que d'afficher du vide. */
-  const solide = etabli.length >= CARROUSEL + 3 ? etabli : pool;
+  const solide = etabli.length >= CARROUSEL + 3 ? etabli : poolReco;
   const surPl = ctx.plateformes?.length
     ? solide.filter((t) => surPlateformes(t, ctx.plateformes))
     : [];
@@ -325,7 +351,17 @@ function preparer(ctx: ContextePourToi): Prepa {
     }
     return c;
   };
-  return { ctx, pool, solide, carrouselPool, elargiPlateformes, carte, aDeux };
+  return {
+    ctx,
+    pool,
+    solide,
+    poolReco,
+    poolNouveautes,
+    carrouselPool,
+    elargiPlateformes,
+    carte,
+    aDeux,
+  };
 }
 
 /* Score de rank() recopié pour un tri préalable exact (sans la récence, au plus 0,4) : un titre dont le score
@@ -399,6 +435,34 @@ function choisirCarrousel(pr: Prepa, liste: Carte[]): Carte[] {
   const libres = CARROUSEL - fixes.size;
   const rangDe = new Map(liste.map((c, i) => [c.id, i]));
   let choix = liste.filter((c) => !pris.has(c.id)).slice(0, libres);
+  /* Films et séries mélangés (16/12/2026, retour d'Aubin : ses séries, mieux prévues, prenaient les 5 places) :
+     sans choix Films ou Séries, au moins 2 de chaque sur 5 quand il en existe prévus à 7 ou plus. */
+  if (!ctx.filtres?.type && !pr.aDeux && (ctx.format == null || ctx.format === 'les deux')) {
+    for (const serie of [false, true]) {
+      const est = (c: Carte) => (c.t.type === 'serie') === serie;
+      const autresDispo = liste.filter((c) => est(c) && !pris.has(c.id) && c.m >= 7);
+      let manque =
+        MELANGE_MIN -
+        [...fixes].filter((i) => est(places[i] as Carte)).length -
+        choix.filter(est).length;
+      while (manque > 0 && autresDispo.length) {
+        const c = autresDispo.shift() as Carte;
+        if (choix.some((x) => x.id === c.id)) continue;
+        let j = -1;
+        for (let q = choix.length - 1; q >= 0; q--)
+          if (!est(choix[q] as Carte)) {
+            j = q;
+            break;
+          }
+        if (j < 0) {
+          if (choix.length < libres) choix.push(c);
+          else break;
+        } else choix.splice(j, 1, c);
+        manque--;
+      }
+    }
+    choix.sort((a, b) => (rangDe.get(a.id) ?? 0) - (rangDe.get(b.id) ?? 0));
+  }
   /* Au moins 3 sur 5 sur ses plateformes, s'il en existe 3 prévus à 7 ou plus. */
   const plats = ctx.plateformes || [];
   if (plats.length) {
@@ -464,7 +528,7 @@ function rangee(
 const parNote = (a: Carte, b: Carte) => b.m - a.m;
 
 function nouveautes(pr: Prepa, maintenant: number): { items: Carte[]; fenetre: number } {
-  const dates = pr.pool
+  const dates = pr.poolNouveautes
     .map((t) => ({ t, d: t.sortie ? Date.parse(t.sortie) : Number.NaN }))
     .filter((x) => Number.isFinite(x.d) && x.d <= maintenant + 30 * 864e5);
   let items: Carte[] = [],
@@ -505,7 +569,7 @@ export function paireDuJour(traits: string[], jour: string): [string, string] | 
   return [traits[a] as string, traits[b] as string];
 }
 function rangeeTrait(pr: Prepa, k: string): Carte[] {
-  return pr.pool
+  return pr.poolReco
     .filter((t) => E.tv(t, k) >= 2)
     .map(pr.carte)
     .filter((c) => (PIEGE_PAR_NATURE.has(k) || !c.p.trap) && c.m >= 6)
@@ -532,7 +596,7 @@ function rangeesAdn(pr: Prepa, jour: string, pris: Set<string>): Rangee[] {
     }
     return out;
   }
-  const ouverts = pr.pool.map(pr.carte).filter((c) => !c.p.trap && c.m >= 6.5);
+  const ouverts = pr.poolReco.map(pr.carte).filter((c) => !c.p.trap && c.m >= 6.5);
   const style = rangee(
     'dans_ton_style',
     TEXTES_RANGEES.dans_ton_style,
@@ -551,7 +615,7 @@ function rangeesAdn(pr: Prepa, jour: string, pris: Set<string>): Rangee[] {
 }
 
 function voirPlus(pr: Prepa, adn: Rangee[], pris: Set<string>): Rangee[] {
-  const tous = pr.pool.map(pr.carte);
+  const tous = pr.poolReco.map(pr.carte);
   const out: (Rangee | null)[] = [
     rangee(
       'choix_audacieux',
