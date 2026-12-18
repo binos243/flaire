@@ -220,17 +220,20 @@ export function Pourtoi(_props: Record<string, string> = {}) {
   }, [page]);
 
   // Découverte voulue (seule source d'appels au relais) : une fois par jour pour les Nouveautés, une fois par 10 minutes sinon.
+  // Les voisins TMDB se remplissent ensuite, une seule fois par visite, jamais en même temps qu'une découverte.
   useEffect(() => {
     if (!page || decouverte.current || !d.uid || !actions()) return;
     decouverte.current = true;
     const maintenant = Date.now();
     const derniere = memo<{ jour: string; ts: number } | null>('decouverte', d.uid, null);
     const voulue = decouverteVoulue(page, derniere, maintenant, filtresEnClair(filtres).length > 0);
-    if (!voulue) return;
+    const apres = () => void actions()?.remplirVoisins?.();
+    if (!voulue) return apres();
     memoriser('decouverte', d.uid, { jour: jourCourant(maintenant), ts: maintenant });
-    void actions()?.decouvrir(
+    const fin = actions()?.decouvrir(
       voulue === 'nouveau' ? { focus: 'nouveau', depuisMois: page.fenetre } : {},
     );
+    void Promise.resolve(fin).then(apres, apres);
   }, [page]);
 
   const statutDe = (id: string): string | undefined =>

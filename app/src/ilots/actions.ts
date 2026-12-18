@@ -59,6 +59,8 @@ export interface FlairActions {
   pasRegarde(id: string): Promise<Avant | undefined>;
   arrete(id: string): Promise<Avant | undefined>;
   decouvrir(o?: { focus?: string; depuisMois?: number }): Promise<unknown[]>;
+  /** Remplit les voisins TMDB des titres notés et des candidats (jamais pendant une découverte) ; rend le nombre de titres remplis. */
+  remplirVoisins?(): Promise<number>;
   choisirPlateformes(liste: string[]): Promise<boolean>;
   relire(): Promise<number>;
   /** Note prévue figée du titre (sur 10), lue après la note ; null sans prévision. */

@@ -763,6 +763,61 @@
     emit();
   }
 
+  /* ---------- voisins TMDB (« ceux qui ont aimé X ont aimé Y ») ---------- */
+  /* Pour chaque titre noté (adorés d'abord), puis chaque candidat : les 40 titres que TMDB recommande à partir de lui,
+     écrits dans t.voisins (clés « media:id », dans l'ordre TMDB). 4 appels en parallèle, jamais pendant une découverte
+     (les appels comptent dans le plafond de la découverte). Une erreur sur un titre est ignorée. */
+  var voisinsEnCours = false;
+  function aVoisinsFrais(t, maintenant) { return Array.isArray(t.voisins) && !!t.voisinsMaj && maintenant - t.voisinsMaj < 60 * DAY; }   // liste vide = TMDB n'a rien proposé, pas de nouvel essai avant 60 jours
+  function bienVu(t) { return (t.vote || 0) >= 6.6 && (t.votes || 0) >= 300 ? 1 : 0; }   // les candidats qui peuvent s'afficher d'abord
+  function voisinsAFaire() {
+    var now = Date.now(), e = E(), tous = state.titles.filter(function (t) { return t && t.tmdb && t.tmdb.id; });
+    var notes = tous.filter(function (t) { return e.isRated(t); });
+    var sansVoisins = function (t) { return !aVoisinsFrais(t, now); };
+    var yDe = function (t) { var g = e.target(t); return g ? g.y : 0; };
+    return {
+      notes: notes.filter(sansVoisins).sort(function (a, b) { return yDe(b) - yDe(a); }).slice(0, 40).map(function (t) { return { t: t, pages: 2 }; }),
+      candidats: tous.filter(function (t) { return t.statut === 'candidat' && !Array.isArray(t.voisins); }).sort(function (a, b) { return bienVu(b) - bienVu(a) || (b.votes || 0) - (a.votes || 0); }).slice(0, 15).map(function (t) { return { t: t, pages: 1 }; }),
+      pctNotes: notes.length ? notes.filter(function (t) { return aVoisinsFrais(t, now); }).length / notes.length : 1
+    };
+  }
+  function voisinsUtiles() {
+    if (voisinsEnCours || state.busy || state.compte.etat !== 'connecte' || !E()) return false;
+    var a = voisinsAFaire();
+    return a.notes.length > 0 && a.pctNotes < 0.9 || a.candidats.length > 0;
+  }
+  function remplirVoisins(o) {
+    o = o || {};
+    var occupe = o.occupe || function () { return false; };
+    if (!voisinsUtiles() || occupe()) return Promise.resolve(0);
+    voisinsEnCours = true;
+    var a = voisinsAFaire(), file = a.notes.concat(a.candidats), i = 0, ecrits = 0, fatal = null;
+    function un(job) {
+      var t = job.t, media = t.tmdb.media, id = t.tmdb.id, cles = [];
+      function page(n) {
+        return TM().recommendations(media, id, { page: n, decouverte: true }).then(function (l) {
+          (l || []).forEach(function (c) { var k = c.tmdb.media + ':' + c.tmdb.id; if (cles.indexOf(k) < 0) cles.push(k); });
+        });
+      }
+      return page(1).then(function () { return job.pages > 1 ? page(2) : null; }).then(function () {
+        return patchTitle(t.id, { voisins: cles.slice(0, 40), voisinsMaj: Date.now() }).then(function () { ecrits++; });
+      });
+    }
+    function worker() {
+      if (fatal || i >= file.length || state.busy || occupe()) return Promise.resolve();
+      var job = file[i++];
+      return Promise.resolve().then(function () { return un(job); }).then(null, function (e) {
+        if (e && e.code === 'non_connecte') fatal = fatal || e;
+      }).then(worker);
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+      voisinsEnCours = false;
+      /* patchTitle déclenche déjà emit() puis le recalcul du modèle (onChange) ; un seul emit à la fin, après le dernier titre. */
+      if (ecrits) emit();
+      return ecrits;
+    }, function () { voisinsEnCours = false; return 0; });
+  }
+
   F.data = {
     state: state, init: init, setToken: setToken, linkSeed: linkSeed,
     connecter: connecter, depuisDemo: depuisDemo, deconnecter: deconnecter, refresh: refresh,
@@ -774,6 +829,7 @@
     charger: function () { return CL().session().then(function (s) { return s ? loadAccount(s) : null; }); },
     saveSettings: saveSettings, findKnown: findKnown, searchLocal: searchLocal,
     claude: { discover: discover, search: search, identify: identify, toRate: toRate, cancel: cancel },
+    remplirVoisins: remplirVoisins,
     exportJSON: exportJSON, importJSON: importJSON, download: download
   };
 })();

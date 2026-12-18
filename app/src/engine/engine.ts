@@ -44,6 +44,8 @@ import type {
   TrainOptions,
   Trait,
   TraitStat,
+  VoisinsInfo,
+  VoisinsModel,
   Weight,
 } from './types';
 
@@ -670,7 +672,42 @@ function train(
     n: seen.length,
     priors: priors || null,
     collectif: opts && opts.collectif ? COLLECTIF : null,
+    voisins: voisinsOf(titles),
   }; // le signal collectif ne vaut que pour la personne connectée
+}
+
+/* ---------- Voisins TMDB (« ceux qui ont aimé X ont aimé Y ») ---------- */
+/* Chaque titre noté r porte la liste TMDB de ses recommandations (t.voisins, clés « media:id », dans l'ordre).
+   Un titre h cité à l'index i de r reçoit la proximité 1/(1+i/10) avec r. Le signal ne sert que si au moins
+   VOISINS_MIN titres notés ont leur liste et qu'ils sont au moins VOISINS_PART des titres notés. */
+export const POIDS_VOISINS = 0.7;
+export const LAMBDA_VOISINS = 1;
+const VOISINS_MIN = 10;
+const VOISINS_PART = 0.6;
+function voisinsOf(titles?: Title[] | null): VoisinsModel | null {
+  const rated = (titles || []).filter(isRated);
+  const idx: VoisinsModel['idx'] = {},
+    y: VoisinsModel['y'] = {},
+    titre: VoisinsModel['titre'] = {};
+  let avec = 0;
+  rated.forEach((r) => {
+    const kr = cleOf(r) as string;
+    y[kr] = (target(r) as Target).y;
+    titre[kr] = r.titre;
+    if (!r.voisins || !r.voisins.length) return;
+    avec++;
+    r.voisins.forEach((h, i) => {
+      const s = 1 / (1 + i / 10);
+      if (!idx[h]) idx[h] = {};
+      idx[h][kr] = Math.max(idx[h][kr] || 0, s);
+    });
+  });
+  return {
+    idx: idx,
+    y: y,
+    titre: titre,
+    actif: avec >= VOISINS_MIN && avec >= VOISINS_PART * rated.length,
+  };
 }
 
 /* Validation honnête : chaque titre est prédit par un modèle entraîné sans lui. */
@@ -907,6 +944,36 @@ function predict(model: Model, t: Title): Prediction {
     cap = true;
   }
   m = soft(m);
+  let voisins: VoisinsInfo | null = null;
+  if (model.voisins && model.voisins.actif) {
+    const V = model.voisins,
+      h = cleOf(t) as string,
+      S: Record<string, number> = {};
+    const propres = V.idx[h] || {};
+    Object.keys(propres).forEach((r) => {
+      if (r !== h) S[r] = propres[r]!;
+    });
+    (t.voisins || []).forEach((k, i) => {
+      if (k !== h && k in V.y) S[k] = Math.max(S[k] || 0, 1 / (1 + i / 10));
+    });
+    let num = 0,
+      den = 0;
+    const part: { r: string; c: number }[] = [];
+    Object.keys(S).forEach((r) => {
+      const c = S[r]! * (V.y[r]! - model.mean);
+      num += c;
+      den += S[r]!;
+      if (c > 0 && V.y[r]! >= 8) part.push({ r: r, c: c });
+    });
+    const vy = model.mean + num / (den + LAMBDA_VOISINS);
+    m = (1 - POIDS_VOISINS) * m + POIDS_VOISINS * vy;
+    part.sort((p, q) => q.c - p.c);
+    voisins = {
+      den: den,
+      y: vy,
+      aimes: part.slice(0, 2).map((p) => V.titre[p.r] || ''),
+    };
+  }
   const sd = Math.sqrt(
     SIG2 * 0.8 +
       epi * epi +
@@ -950,9 +1017,10 @@ function predict(model: Model, t: Title): Prediction {
     pLove: 1 - Phi((LOVE - m) / sd),
     pHate: Phi((LIKE - m) / sd),
     pLike: 1 - Phi((LIKE - m) / sd),
-    pub: dPub,
+    pub: voisins ? (1 - POIDS_VOISINS) * dPub : dPub, // part de la note du public qui reste dans m après le mélange
     saga: saga,
     collectif: collectif,
+    ...(voisins ? { voisins: voisins } : {}), // absent (et non null) quand le signal est inactif : le golden du moteur ne bouge pas
     partage: partage(model, t, kn.near, comme),
     comme: comme,
     sure: dom && 1 - Phi((LIKE - m) / sd) >= SURE && etroite(model.n, m, sd),
@@ -1082,7 +1150,10 @@ function explain(p: Prediction, _t?: Title): string {
         ? '. Plaît à la plupart des testeurs' + avis
         : '. Déçoit la plupart des testeurs' + avis;
   }
-  return s + '.';
+  s += '.';
+  if (p.voisins && p.voisins.aimes.length && p.voisins.y > p.m - 1)
+    s = 'Parce que tu as aimé ' + p.voisins.aimes.join(' et ') + '. ' + s;
+  return s;
 }
 
 /* ---------- fourchette (audit 2.6) ---------- */

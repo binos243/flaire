@@ -66,6 +66,9 @@ export interface Title {
   sortie?: string;
   prev?: { m?: number } | null;
   raisons?: string[];
+  /* clés « media:id » des titres que TMDB recommande à partir de celui-ci, dans l'ordre TMDB (40 au plus) */
+  voisins?: string[];
+  voisinsMaj?: number;
   [extra: string]: unknown;
 }
 
@@ -130,6 +133,20 @@ export interface Model {
   n: number;
   priors: PriorOverrides | null;
   collectif: CollectifMap | null;
+  voisins?: VoisinsModel | null;
+}
+
+/* Signal « voisins TMDB » : idx[h][r] = proximité (0 à 1) du titre noté r avec h, d'après les recommandations TMDB. */
+export interface VoisinsModel {
+  idx: Record<string, Record<string, number>>;
+  y: Record<string, number>;
+  titre: Record<string, string | undefined>;
+  actif: boolean;
+}
+export interface VoisinsInfo {
+  den: number;
+  y: number;
+  aimes: string[];
 }
 
 /* dejaVuPoids : poids du signal « Déjà vu » dans l'apprentissage (par défaut DEJA_VU_POIDS, choisi par validation croisée).
@@ -213,6 +230,8 @@ export interface Prediction {
   pub: number;
   saga: Saga | null;
   collectif: CollectifInfo | null;
+  /* absent quand le signal voisins TMDB est inactif */
+  voisins?: VoisinsInfo | null;
   partage: string[];
   comme: Comme[];
   sure: boolean;

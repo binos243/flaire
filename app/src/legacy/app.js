@@ -1587,6 +1587,12 @@
       return Promise.resolve().then(function () { return D.claude.discover({ n: 24, focus: o.focus || undefined, depuisMois: o.depuisMois, rank: function (t) { return S.model ? E.predict(S.model, t).m : 0; } }); })
         .catch(function () { return []; }).then(function (l) { S.busy = null; return l || []; });
     },
+    /* Voisins TMDB : jamais pendant une découverte, une seule fois à la fois ; rend le nombre de titres remplis.
+       patchTitle relance le calcul du modèle (onChange) : pas de recalcul à ajouter ici. */
+    remplirVoisins: function () {
+      if (!D || !D.remplirVoisins || busy()) return Promise.resolve(0);
+      return D.remplirVoisins({ occupe: busy }).catch(function () { return 0; });
+    },
     choisirPlateformes: function (list) { return D ? Promise.resolve(D.saveSettings({ plateformes: (list || []).slice() })).then(function () { return true; }) : Promise.resolve(false); },
     /* Relit les titres au serveur (statuts) ; rend le nombre de titres. */
     relire: function () { return D && D.refresh ? Promise.resolve(D.refresh()).then(function () { return titles().length; }, function () { return titles().length; }) : Promise.resolve(titles().length); },
