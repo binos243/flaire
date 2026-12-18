@@ -20,6 +20,8 @@ import type {
   ExportedModel,
   Feat,
   Flag,
+  GoutLigne,
+  Gouts,
   Honesty,
   HonestyPair,
   Item,
@@ -673,6 +675,7 @@ function train(
     priors: priors || null,
     collectif: opts && opts.collectif ? COLLECTIF : null,
     voisins: voisinsOf(titles),
+    gouts: goutsOf(titles),
   }; // le signal collectif ne vaut que pour la personne connectée
 }
 
@@ -692,16 +695,26 @@ function voisinsOf(titles?: Title[] | null): VoisinsModel | null {
   );
   const idx: VoisinsModel['idx'] = {},
     y: VoisinsModel['y'] = {},
-    titre: VoisinsModel['titre'] = {};
+    titre: VoisinsModel['titre'] = {},
+    poidsDe: VoisinsModel['poids'] = {};
   let avec = 0;
+  const moy = rated.length
+    ? rated.reduce((a, r) => a + (target(r) as Target).y, 0) / rated.length
+    : 0;
+  /* Une déception qui s'explique par un défaut précis (raison donnée, autre que « pas mon genre ») est déjà apprise
+     par l'ADN du titre (applyReasons) : on pénalise peu ses voisins (0,3). Sans raison, ou « pas mon genre » : poids entier. */
+  const poids = (r: Title, yr: number): number =>
+    yr < moy && r.raisons && r.raisons.length && r.raisons.indexOf('pas mon genre') < 0 ? 0.3 : 1;
   rated.forEach((r) => {
     const kr = cleOf(r) as string;
     y[kr] = (target(r) as Target).y;
     titre[kr] = r.titre;
+    const w = poids(r, y[kr]!);
+    poidsDe[kr] = w;
     if (!r.voisins || !r.voisins.length) return;
     avec++;
     r.voisins.forEach((h, i) => {
-      const s = 1 / (1 + i / 10);
+      const s = w / (1 + i / 10);
       if (!idx[h]) idx[h] = {};
       idx[h][kr] = Math.max(idx[h][kr] || 0, s);
     });
@@ -711,8 +724,10 @@ function voisinsOf(titles?: Title[] | null): VoisinsModel | null {
     const kr = cleOf(r) as string;
     y[kr] = 4; // comme un titre « bof »
     titre[kr] = r.titre;
+    const w = poids(r, 4);
+    poidsDe[kr] = w;
     r.voisins.forEach((h, i) => {
-      const s = 1 / (1 + i / 10);
+      const s = w / (1 + i / 10);
       if (!idx[h]) idx[h] = {};
       idx[h][kr] = Math.max(idx[h][kr] || 0, s);
     });
@@ -721,6 +736,7 @@ function voisinsOf(titles?: Title[] | null): VoisinsModel | null {
     idx: idx,
     y: y,
     titre: titre,
+    poids: poidsDe,
     actif: avec >= VOISINS_MIN && avec >= VOISINS_PART * rated.length,
   };
 }
@@ -972,7 +988,7 @@ function predict(model: Model, t: Title): Prediction {
       if (r !== h) S[r] = propres[r]!;
     });
     (t.voisins || []).forEach((k, i) => {
-      if (k !== h && k in V.y) S[k] = Math.max(S[k] || 0, 1 / (1 + i / 10));
+      if (k !== h && k in V.y) S[k] = Math.max(S[k] || 0, (V.poids?.[k] ?? 1) / (1 + i / 10));
     });
     let num = 0,
       den = 0;
@@ -994,6 +1010,28 @@ function predict(model: Model, t: Title): Prediction {
       y: vy,
       aimes: part.slice(0, 2).map((p) => V.titre[p.r] || ''),
     };
+  }
+  /* Goûts durables tirés des raisons données en notant : ils déplacent la note de tout titre, vu ou non. */
+  let gouts: { adj: number; cle: string | null } | null = null;
+  if (model.gouts) {
+    let adj = 0,
+      pire = 0,
+      cle: string | null = null;
+    Object.keys(model.gouts.pref).forEach((k) => {
+      const c = (model.gouts!.pref[k]! * tv(t, k)) / 3;
+      adj += c;
+      if (c < pire) {
+        pire = c;
+        cle = k;
+      }
+    });
+    const pg = Math.max(0, ...(t.genreIds || []).map((g) => model.gouts!.pen[g] || 0));
+    adj -= pg;
+    if (pg > -pire && pg > 0) cle = 'genre';
+    if (adj !== 0) {
+      m += adj;
+      gouts = { adj: adj, cle: cle };
+    }
   }
   const sd = Math.sqrt(
     SIG2 * 0.8 +
@@ -1041,6 +1079,7 @@ function predict(model: Model, t: Title): Prediction {
     pub: voisins ? (1 - POIDS_VOISINS) * dPub : dPub, // part de la note du public qui reste dans m après le mélange
     saga: saga,
     collectif: collectif,
+    ...(gouts ? { gouts: gouts } : {}), // absent sans raison : les prédictions des autres personnes ne bougent pas
     ...(voisins ? { voisins: voisins } : {}), // absent (et non null) quand le signal est inactif : le golden du moteur ne bouge pas
     partage: partage(model, t, kn.near, comme),
     comme: comme,
@@ -1129,6 +1168,16 @@ const PHR: Record<string, string> = {
   peur: 'des frissons',
   feel: 'un titre qui fait du bien',
 };
+const PHRASES_GOUTS: Record<string, string> = {
+  lent: 'Rythme lent : tu l’as reproché à d’autres titres.',
+  act: 'Beaucoup d’action : tu l’as reproché à d’autres titres.',
+  peur: 'Violent ou effrayant : tu l’as reproché à d’autres titres.',
+  rom: 'Beaucoup de romance : tu l’as reproché à d’autres titres.',
+  sat: 'Ton ironique : tu l’as reproché à d’autres titres.',
+  tot: 'Énigme dévoilée trop tôt : tu l’as reproché à d’autres titres.',
+  proc: 'Une affaire par épisode : tu l’as reproché à d’autres titres.',
+  genre: 'Un genre que tu as dit ne pas aimer.',
+};
 function explain(p: Prediction, _t?: Title): string {
   /* « Comme X » seulement avec ses points communs (2.2) ; sinon le trait seul, sans titre cité. */
   const c = p.comme && p.comme[0];
@@ -1160,6 +1209,8 @@ function explain(p: Prediction, _t?: Title): string {
       (p.saga.nom || 'collection') +
       '). ' +
       s;
+  if (p.gouts && p.gouts.adj <= -0.5 && p.gouts.cle && PHRASES_GOUTS[p.gouts.cle])
+    s += '. ' + PHRASES_GOUTS[p.gouts.cle];
   if (p.collectif && Math.abs(p.collectif.d) >= 0.8) {
     const c = p.collectif,
       avis = ' (' + c.n + ' avis)';
@@ -1534,7 +1585,28 @@ const REASONS: Reason[] = [
   { k: 'génial retournement', set: { ryt: 3 } },
   { k: 'personnage brillant', set: { ruse: 2 } },
   { k: 'impossible à lâcher', set: { ryt: 3 }, max: { lent: 0 } },
+  { k: 'trop violent', set: { peur: 3 } },
+  { k: 'trop de romance', set: { rom: 3 } },
+  { k: 'personnages agaçants' },
+  { k: 'pas crédible' },
+  { k: 'pas mon genre' },
 ];
+/* Raisons proposées après une note basse (déception) ou haute (ce qui a plu), dans l'ordre d'affichage. */
+const RAISONS_DECU = [
+  'trop long',
+  'pas assez rythmé',
+  "trop d'action",
+  'trop violent',
+  'trop de romance',
+  'trop ironique',
+  'fin ratée',
+  'dévoilé trop tôt',
+  'une affaire par épisode',
+  'personnages agaçants',
+  'pas crédible',
+  'pas mon genre',
+];
+const RAISONS_AIME = ['génial retournement', 'personnage brillant', 'impossible à lâcher'];
 function applyReasons(t: Title, raisons?: string[] | null): Record<string, number | undefined> {
   const T: Record<string, number | undefined> = Object.assign({}, t.t || {});
   (raisons || []).forEach((r) => {
@@ -1549,6 +1621,72 @@ function applyReasons(t: Title, raisons?: string[] | null): Record<string, numbe
   });
   return T;
 }
+/* ---------- Goûts durables tirés des raisons (« trop long », « génial retournement »…) ---------- */
+/* Chaque raison donnée en notant pousse un trait vers le haut (+1) ou vers le bas (-1) pour TOUTES les
+   recommandations futures de la personne. « personnages agaçants » et « pas crédible » sont propres au titre : aucun goût. */
+export const GOUTS_RAISONS: Record<string, Record<string, number>> = {
+  'trop long': { lent: -1 },
+  'pas assez rythmé': { lent: -1, ryt: 1 },
+  "trop d'action": { act: -1 },
+  'trop violent': { peur: -1 },
+  'trop de romance': { rom: -1 },
+  'trop ironique': { sat: -1 },
+  'fin ratée': { fin: 1 },
+  'dévoilé trop tôt': { tot: -1 },
+  'une affaire par épisode': { proc: -1 },
+  'génial retournement': { ryt: 1 },
+  'personnage brillant': { ruse: 1 },
+  'impossible à lâcher': { ryt: 1, lent: -1 },
+};
+export const GOUTS_ECHELLE = 0.35;
+export const GOUTS_MAX = 1.2;
+export const GOUTS_GENRE_PAS = 0.5;
+export const GOUTS_GENRE_MAX = 1.5;
+export function goutsOf(titles?: Title[] | null): Gouts {
+  const acc: Record<string, number> = {},
+    nGenre: Record<number, number> = {};
+  const tous = titles || [];
+  tous.forEach((t) => {
+    (t.raisons || []).forEach((r) => {
+      const g = GOUTS_RAISONS[r];
+      if (g) for (const k of Object.keys(g)) acc[k] = (acc[k] || 0) + g[k]!;
+      if (r === 'pas mon genre')
+        (t.genreIds || []).forEach((id) => {
+          nGenre[id] = (nGenre[id] || 0) + 1;
+        });
+    });
+  });
+  const pref: Record<string, number> = {},
+    liste: GoutLigne[] = [];
+  Object.keys(acc).forEach((k) => {
+    if (!acc[k]) return;
+    pref[k] = clamp(GOUTS_ECHELLE * acc[k]!, -GOUTS_MAX, GOUTS_MAX);
+    liste.push({ cle: k, sens: acc[k]! > 0 ? 1 : -1, n: Math.abs(acc[k]!) });
+  });
+  /* Un genre est pénalisé seulement si la personne l'adore moins souvent que l'ensemble de ses titres notés. */
+  const pen: Record<number, number> = {};
+  const genres = Object.keys(nGenre).map(Number);
+  if (genres.length) {
+    const rated = tous.filter(isRated),
+      adore = (t: Title) => ((target(t) as Target).y >= 8 ? 1 : 0);
+    const partTous = rated.length ? rated.reduce((a, t) => a + adore(t), 0) / rated.length : 0;
+    genres.forEach((g) => {
+      const dans = rated.filter((t) => (t.genreIds || []).indexOf(g) >= 0);
+      const part = dans.length ? dans.reduce((a, t) => a + adore(t), 0) / dans.length : 0;
+      if (part <= partTous) {
+        pen[g] = Math.min(GOUTS_GENRE_MAX, GOUTS_GENRE_PAS * nGenre[g]!);
+        liste.push({ cle: 'genre:' + g, sens: -1, n: nGenre[g]! });
+      }
+    });
+  }
+  const force = (l: GoutLigne) =>
+    l.cle.indexOf('genre:') === 0
+      ? (pen[+l.cle.slice(6)] as number)
+      : Math.abs(pref[l.cle] as number);
+  liste.sort((a, b) => force(b) - force(a) || b.n - a.n);
+  return { pref: pref, pen: pen, liste: liste };
+}
+
 /* Questionnaire de première connexion -> prior du modèle. Réponses de -2 (je déteste) à +2 (j'adore).
    Les poids restent prudents (écart-type 1) : ce sont tes notes qui décident ensuite. */
 const QW: Record<string, number> = {
@@ -1698,6 +1836,8 @@ export const engine = {
   EPOQUE_DEFAUT: EPOQUE_DEFAUT,
   QUESTIONS: QW,
   REASONS: REASONS.map((r) => r.k),
+  RAISONS_DECU: RAISONS_DECU,
+  RAISONS_AIME: RAISONS_AIME,
   applyReasons: applyReasons,
   isTrap: isTrap,
   hasMotor: hasMotor,

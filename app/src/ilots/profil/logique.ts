@@ -1,4 +1,6 @@
 // Profil (lot 3, F2) : fonctions pures. Textes : docs/lot3-textes.md, section 3.
+
+import { goutsOf, type Title } from '../../engine/engine';
 import type { Archetype, CleArchetype } from '../../engine/profil';
 
 /** Archétype gardé dans `profil.reglages.archetype` : la clé et le nombre de notes au moment du choix. */
@@ -171,4 +173,65 @@ export function gouts(lignes: readonly LigneMin[]): Gouts {
 export const SEUIL_CHIFFRE = 6;
 export function montrerChiffre(x: number | null): x is number {
   return x !== null && x >= SEUIL_CHIFFRE;
+}
+
+/** Genres TMDB courants (films et séries), pour nommer un genre « pas ton genre ». */
+const GENRES: Record<number, string> = {
+  28: 'Action',
+  12: 'Aventure',
+  16: 'Animation',
+  35: 'Comédie',
+  80: 'Policier',
+  99: 'Documentaire',
+  18: 'Drame',
+  10751: 'Famille',
+  14: 'Fantastique',
+  36: 'Historique',
+  27: 'Horreur',
+  10402: 'Musique',
+  9648: 'Mystère',
+  10749: 'Romance',
+  878: 'Science-fiction',
+  10770: 'Téléfilm',
+  53: 'Thriller',
+  10752: 'Guerre',
+  37: 'Western',
+  10759: 'Action et aventure',
+  10762: 'Enfants',
+  10763: 'Actualités',
+  10764: 'Télé-réalité',
+  10765: 'Science-fiction et fantastique',
+  10766: 'Feuilleton',
+  10767: 'Talk-show',
+  10768: 'Guerre et politique',
+};
+const PHRASES_GOUTS: Record<string, string> = {
+  'lent-': 'Tu n’aimes pas quand ça traîne',
+  'act-': 'Pas trop d’action',
+  'peur-': 'Pas trop de violence ni de frayeurs',
+  'rom-': 'Pas trop de romance',
+  'sat-': 'Pas trop d’ironie',
+  'tot-': 'Tu n’aimes pas qu’on dévoile l’énigme trop tôt',
+  'proc-': 'Pas une affaire différente à chaque épisode',
+  'fin+': 'Une fin réussie compte beaucoup pour toi',
+  'ryt+': 'Tu adores les retournements',
+  'ruse+': 'Un personnage brillant te plaît',
+};
+
+/** « 1 fois », « 3 fois ». */
+export const nbFois = (n: number): string => n + ' fois';
+
+/** Une ligne par goût retenu des raisons données en notant (vide : on n'affiche pas la section). */
+export function lignesGouts(titres: Title[]): { cle: string; texte: string }[] {
+  const out: { cle: string; texte: string }[] = [];
+  for (const l of goutsOf(titres).liste) {
+    if (l.cle.startsWith('genre:')) {
+      const nom = GENRES[Number(l.cle.slice(6))];
+      if (nom) out.push({ cle: l.cle, texte: `Moins de : ${nom} (pas ton genre, ${nbFois(l.n)})` });
+      continue;
+    }
+    const phrase = PHRASES_GOUTS[l.cle + (l.sens > 0 ? '+' : '-')];
+    if (phrase) out.push({ cle: l.cle, texte: `${phrase} (${nbFois(l.n)})` });
+  }
+  return out;
 }

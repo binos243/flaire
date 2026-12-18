@@ -530,3 +530,18 @@ p.muted.small a[rel~="noopener"] {
   display: grid;
   gap: 10px;
 }
+
+/* Ce que Seriiz a retenu des raisons données en notant */
+.pf-retenu {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+.pf-retenu li::before {
+  content: "–";
+  margin-right: 8px;
+  color: var(--mu);
+}

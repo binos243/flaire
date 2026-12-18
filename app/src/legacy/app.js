@@ -1088,7 +1088,8 @@
       '<div class="lbl">Note fine sur 10</div><div class="notes" role="group" aria-label="Note fine">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button class="cls" type="button" data-act="note" data-id="' + id + '" data-v="' + n + '" aria-pressed="' + (vu && t.note === n) + '">' + n + '</button>'; }).join('') + '</div>' +
       '<div class="acts3">' + [['refuse', 'Pas pour moi'], ['abandon', 'Abandonné']].map(function (s) { return '<button class="chip" type="button" data-act="status" data-id="' + id + '" data-v="' + s[0] + '" aria-pressed="' + (t.statut === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
     if (t.statut === 'vu' || t.statut === 'abandon' || t.statut === 'refuse') {
-      h += '<div class="lbl">Qu’est-ce qui a joué ? (on corrige ce qu’on sait du titre)</div><div class="chips" role="group" aria-label="Raisons">' + E.REASONS.map(function (r) { return '<button class="chip" type="button" data-act="reason" data-id="' + id + '" data-v="' + esc(r) + '" aria-pressed="' + ((t.raisons || []).indexOf(r) >= 0) + '">' + esc(r) + '</button>'; }).join('') + '</div>';
+      var decu = (t.statut === 'vu' && typeof t.etoiles === 'number' && t.etoiles <= 2) || t.statut === 'abandon' || t.statut === 'refuse';
+      h += '<div class="lbl" data-raisons="1">' + (decu ? 'Qu’est-ce qui ne t’a pas plu ? Seriiz en tient compte' : 'Qu’est-ce qui t’a plu ?') + '</div><div class="chips" role="group" aria-label="Raisons">' + (decu ? E.RAISONS_DECU : E.RAISONS_AIME).map(function (r) { return '<button class="chip" type="button" data-act="reason" data-id="' + id + '" data-v="' + esc(r) + '" aria-pressed="' + ((t.raisons || []).indexOf(r) >= 0) + '">' + esc(r) + '</button>'; }).join('') + '</div>';
     }
     if (t.statut !== 'candidat') h += '<div style="margin-top:12px"><button class="btn btn-s" type="button" data-act="status" data-id="' + id + '" data-v="candidat">Remettre dans les propositions</button></div>';
     h += '</div></div></div>';
@@ -1108,6 +1109,10 @@
     if (oldBa) { var nb = $sbody.querySelector('[data-ilot="ba"]'); if (nb && nb.parentNode) nb.parentNode.replaceChild(oldBa, nb); }
     S.baId = t.id;
     $sheet.scrollTop = top;
+    if (S.versRaisons === t.id) { // note basse donnée depuis la fiche : on amène la question des raisons à l'écran
+      var bl = $sbody.querySelector('[data-raisons]');
+      if (bl) { S.versRaisons = null; bl.scrollIntoView({ block: 'center', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+    }
     monterIlots();
   }
   function openSheet(id) {
@@ -1283,8 +1288,8 @@
       case 'dismiss': delete S.err[v]; if (v === 'sauvegarde') ds().error = null; if (v === 'identify') S.foundErr = null; render(); break;
       case 'goplan': break;
       case 'rail': { var tr = el.parentNode.querySelector('.track'); if (tr) tr.scrollBy({ left: (+el.getAttribute('data-dir')) * tr.clientWidth * 0.85, behavior: 'smooth' }); break; }
-      case 'rate': if (t) rate(t, { statut: 'vu', etoiles: +v, note: null }, el); break;
-      case 'note': if (t) rate(t, { statut: 'vu', note: +v, etoiles: E.starsFromNote(+v) }, el); break;
+      case 'rate': if (t) { if (+v <= 2) S.versRaisons = t.id; rate(t, { statut: 'vu', etoiles: +v, note: null }, el); } break;
+      case 'note': if (t) { if (E.starsFromNote(+v) <= 2) S.versRaisons = t.id; rate(t, { statut: 'vu', note: +v, etoiles: E.starsFromNote(+v) }, el); } break;
       case 'status':
         if (!t) break;
         if (v === 'candidat') persist(t, { statut: 'candidat', etoiles: null, note: null, aNoter: false });
@@ -1537,6 +1542,10 @@
     titre: function (id) { var t = find(id); return t ? posterOf(t) : null; },
     /* « Déjà vu » : la feuille de note de l'îlot (src/ilots/vu/) ; promesse 'note', 'vu' ou 'annule'. */
     vuNoter: function (id, orig) { return F.ilots && F.ilots.vuNoter ? F.ilots.vuNoter(id, orig) : Promise.resolve('annule'); },
+    raisons: function (id, rs) {
+      var t = find(id); if (!t) return Promise.resolve();
+      return Promise.resolve(persist(t, { raisons: rs, t: E.applyReasons(t, rs) })).then(function () { });
+    },
     prevision: function (id) { var t = find(id); return t && t.prev && typeof t.prev.m === 'number' ? t.prev.m : null; },
     marquer: function (id, statut, orig) {
       var t = find(id); if (!t || ['deja_vu', 'passe', 'a_voir'].indexOf(statut) < 0) return Promise.resolve(undefined);

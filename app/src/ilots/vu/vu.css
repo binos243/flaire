@@ -58,3 +58,35 @@
   margin: 10px auto 0;
   min-height: 44px;
 }
+.vu-raisons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.vu-raison {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--s2);
+  color: var(--tx);
+  font: 600 14px / 1.15 var(--ui);
+  cursor: pointer;
+}
+.vu-raison[aria-pressed="true"] {
+  background: var(--tx);
+  color: var(--s2);
+}
+.vu-raisons {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.vu-legende {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

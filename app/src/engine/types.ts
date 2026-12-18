@@ -134,6 +134,20 @@ export interface Model {
   priors: PriorOverrides | null;
   collectif: CollectifMap | null;
   voisins?: VoisinsModel | null;
+  /* goûts durables tirés des raisons données en notant (goutsOf) */
+  gouts?: Gouts;
+}
+
+export interface GoutLigne {
+  /** Un trait (« lent »…) ou « genre:ID ». */
+  cle: string;
+  sens: 1 | -1;
+  n: number;
+}
+export interface Gouts {
+  pref: Record<string, number>;
+  pen: Record<number, number>;
+  liste: GoutLigne[];
 }
 
 /* Signal « voisins TMDB » : idx[h][r] = proximité (0 à 1) du titre noté r avec h, d'après les recommandations TMDB. */
@@ -141,6 +155,8 @@ export interface VoisinsModel {
   idx: Record<string, Record<string, number>>;
   y: Record<string, number>;
   titre: Record<string, string | undefined>;
+  /** Poids de chaque titre source (0,3 si déception expliquée par une raison, sinon 1). */
+  poids?: Record<string, number>;
   actif: boolean;
 }
 export interface VoisinsInfo {
@@ -232,6 +248,8 @@ export interface Prediction {
   collectif: CollectifInfo | null;
   /* absent quand le signal voisins TMDB est inactif */
   voisins?: VoisinsInfo | null;
+  /* absent quand aucune raison ne pèse sur ce titre */
+  gouts?: { adj: number; cle: string | null };
   partage: string[];
   comme: Comme[];
   sure: boolean;

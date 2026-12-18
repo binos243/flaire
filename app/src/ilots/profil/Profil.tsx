@@ -28,6 +28,7 @@ import {
   gouts as calculerGouts,
   etatProfil,
   fr1,
+  lignesGouts,
   lireGarde,
   montrerChiffre,
   motReel,
@@ -124,6 +125,7 @@ export function Profil(_props: Record<string, string> = {}) {
   const phrase = calcule ? calculerPhrase(model, notes, titres) : null;
   const avatar = calcule ? calculerAvatar(model) : null;
   const vj = calculerVuJuste(titres);
+  const retenu = lignesGouts(titres);
   const regl = donnees().state?.profil?.reglages ?? {};
 
   // Archétype gardé dans les réglages : recalculé sur une série de 10 ou une prévision vérifiée.
@@ -313,6 +315,21 @@ export function Profil(_props: Record<string, string> = {}) {
           </>
         )}
       </section>
+
+      {/* 2 bis. Ce que Seriiz a retenu des raisons données en notant */}
+      {retenu.length > 0 && (
+        <section class="pf-carte" id="raisons" aria-labelledby="pf-raisons-t">
+          <h2 id="pf-raisons-t">Ce que Seriiz a retenu de tes raisons</h2>
+          <p class="pf-petit">Chaque raison que tu donnes en notant change tes recommandations.</p>
+          <ul class="pf-retenu" data-pf="raisons">
+            {retenu.map((x) => (
+              <li key={x.cle} data-k={x.cle}>
+                {x.texte}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* 3. On a vu juste : seulement les réussites. Une prévision ratée n'affiche rien. */}
       {(chiffre || bonnes.length > 0 || vj.n === 0) && (

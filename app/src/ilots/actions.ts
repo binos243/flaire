@@ -44,6 +44,8 @@ export interface OptionsJeRegarde {
 export interface FlairActions {
   fileNoter(n: number): Promise<Titre[]>;
   noter(id: string, etoiles: Etoiles, origine: string): Promise<Avant | undefined>;
+  /** Les raisons données après une note : corrigent l'ADN du titre et pèsent sur ses voisins. */
+  raisons(id: string, raisons: string[]): Promise<void>;
   marquer(id: string, statut: Statut, origine: string): Promise<Avant | undefined>;
   annuler(id: string, avant: Avant): Promise<unknown>;
   resume(): Resume | Promise<Resume>;

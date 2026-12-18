@@ -15,5 +15,7 @@ import './legacy/data.js';
 import './legacy/app.js';
 
 import { monterIlots } from './ilots';
+import { surveillerVersion } from './version';
 
 monterIlots();
+surveillerVersion();

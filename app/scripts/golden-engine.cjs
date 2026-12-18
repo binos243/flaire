@@ -107,6 +107,21 @@ CALCULS.push(
   ],
 );
 /* 14/12/2026, audit 2.1 : moyenne bayésienne avec la note publique lissée (poids des traits n / (n + 12)). */
+/* 18/12/2026 : cinq raisons de plus (violence, romance, personnages, crédibilité, genre) et deux listes exportées. */
+CALCULS.push(
+  [
+    `{ k: 'impossible à lâcher', set: { ryt: 3 }, max: { lent: 0 } }\n  ];`,
+    `{ k: 'impossible à lâcher', set: { ryt: 3 }, max: { lent: 0 } },
+    { k: 'trop violent', set: { peur: 3 } }, { k: 'trop de romance', set: { rom: 3 } }, { k: 'personnages agaçants' }, { k: 'pas crédible' }, { k: 'pas mon genre' }
+  ];
+  var RAISONS_DECU = ['trop long', 'pas assez rythmé', "trop d'action", 'trop violent', 'trop de romance', 'trop ironique', 'fin ratée', 'dévoilé trop tôt', 'une affaire par épisode', 'personnages agaçants', 'pas crédible', 'pas mon genre'];
+  var RAISONS_AIME = ['génial retournement', 'personnage brillant', 'impossible à lâcher'];`,
+  ],
+  [
+    `REASONS: REASONS.map(function (r) { return r.k; }),`,
+    `REASONS: REASONS.map(function (r) { return r.k; }), RAISONS_DECU: RAISONS_DECU, RAISONS_AIME: RAISONS_AIME,`,
+  ],
+);
 CALCULS.push(
   [
     `function predict(model, t) {`,
@@ -226,6 +241,62 @@ CALCULS.push(
     return hi - lo <= 2;
   }
   function predict(model, t) {`,
+  ],
+);
+/* 18/12/2026 : goûts durables tirés des raisons (goutsOf, train, predict). Même calcul que app/src/engine/engine.ts ;
+   isRated du moteur d'origine ne retire pas « deja_vu », on le retire ici comme dans le moteur TypeScript. */
+const GOUTS_JS = String.raw`
+  var GOUTS_RAISONS = { 'trop long': { lent: -1 }, 'pas assez rythmé': { lent: -1, ryt: 1 }, "trop d'action": { act: -1 }, 'trop violent': { peur: -1 }, 'trop de romance': { rom: -1 }, 'trop ironique': { sat: -1 }, 'fin ratée': { fin: 1 }, 'dévoilé trop tôt': { tot: -1 }, 'une affaire par épisode': { proc: -1 }, 'génial retournement': { ryt: 1 }, 'personnage brillant': { ruse: 1 }, 'impossible à lâcher': { ryt: 1, lent: -1 } };
+  function goutsOf(titles) {
+    var acc = {}, nGenre = {}, tous = titles || [];
+    tous.forEach(function (t) {
+      (t.raisons || []).forEach(function (r) {
+        var g = GOUTS_RAISONS[r];
+        if (g) Object.keys(g).forEach(function (k) { acc[k] = (acc[k] || 0) + g[k]; });
+        if (r === 'pas mon genre') (t.genreIds || []).forEach(function (id) { nGenre[id] = (nGenre[id] || 0) + 1; });
+      });
+    });
+    var pref = {}, liste = [], pen = {};
+    Object.keys(acc).forEach(function (k) {
+      if (!acc[k]) return;
+      pref[k] = clamp(0.35 * acc[k], -1.2, 1.2);
+      liste.push({ cle: k, sens: acc[k] > 0 ? 1 : -1, n: Math.abs(acc[k]) });
+    });
+    var genres = Object.keys(nGenre).map(Number);
+    if (genres.length) {
+      var rated = tous.filter(function (t) { return isRated(t) && t.statut !== 'deja_vu'; });
+      var adore = function (t) { return target(t).y >= 8 ? 1 : 0; };
+      var partTous = rated.length ? rated.reduce(function (a, t) { return a + adore(t); }, 0) / rated.length : 0;
+      genres.forEach(function (g) {
+        var dans = rated.filter(function (t) { return (t.genreIds || []).indexOf(g) >= 0; });
+        var part = dans.length ? dans.reduce(function (a, t) { return a + adore(t); }, 0) / dans.length : 0;
+        if (part <= partTous) { pen[g] = Math.min(1.5, 0.5 * nGenre[g]); liste.push({ cle: 'genre:' + g, sens: -1, n: nGenre[g] }); }
+      });
+    }
+    return { pref: pref, pen: pen, liste: liste };
+  }
+  function train(titles, alpha, priors, opts) {`;
+const GOUTS_PREDICT_JS = String.raw`
+    var gouts = null;
+    if (model.gouts) {
+      var adj = 0, pire = 0, cleG = null;
+      Object.keys(model.gouts.pref).forEach(function (k) { var c = model.gouts.pref[k] * tv(t, k) / 3; adj += c; if (c < pire) { pire = c; cleG = k; } });
+      var pg = Math.max.apply(null, [0].concat((t.genreIds || []).map(function (g) { return model.gouts.pen[g] || 0; })));
+      adj -= pg;
+      if (pg > -pire && pg > 0) cleG = 'genre';
+      if (adj !== 0) { m += adj; gouts = { adj: adj, cle: cleG }; }
+    }
+    var sd = Math.sqrt(SIG2 * 0.8`;
+CALCULS.push(
+  ['  function train(titles, alpha, priors, opts) {', GOUTS_JS],
+  [
+    `collectif: opts && opts.collectif ? COLLECTIF : null };`,
+    `collectif: opts && opts.collectif ? COLLECTIF : null, gouts: goutsOf(titles) };`,
+  ],
+  ['    var sd = Math.sqrt(SIG2 * 0.8', GOUTS_PREDICT_JS],
+  [
+    'saga: saga, collectif: collectif, partage:',
+    'saga: saga, collectif: collectif, ...(gouts ? { gouts: gouts } : {}), partage:',
   ],
 );
 global.window = {};
