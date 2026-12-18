@@ -228,11 +228,46 @@ export function repousserTri(uid: string | null, maintenant: number): void {
   memoriser('trier', uid, jourDe(maintenant));
 }
 
+/* ---------- lassitude : jours où un titre a été montré en haut de page (18/12/2026) ---------- */
+
+type Vus = Record<string, { j: string; n: number }>;
+export const VUS_MAX = 800;
+/** Nombre de jours où chaque titre a été montré (carrousel et début des rangées). */
+export function vusDe(uid: string | null): Record<string, number> {
+  const v = memo<Vus>('vus', uid, {});
+  const out: Record<string, number> = {};
+  for (const id of Object.keys(v)) out[id] = v[id]?.n ?? 0;
+  return out;
+}
+/** Compte un jour de plus pour les titres montrés aujourd'hui (une fois par jour et par titre). */
+export function noterVus(uid: string | null, ids: string[], maintenant: number): void {
+  const v = memo<Vus>('vus', uid, {});
+  const j = jourDe(maintenant);
+  let change = false;
+  for (const id of ids) {
+    const e = v[id];
+    if (e?.j === j) continue;
+    v[id] = { j, n: (e?.n ?? 0) + 1 };
+    change = true;
+  }
+  if (!change) return;
+  const cles = Object.keys(v);
+  if (cles.length > VUS_MAX)
+    cles
+      .sort((a, b) => ((v[a]?.j ?? '') < (v[b]?.j ?? '') ? -1 : 1))
+      .slice(0, cles.length - VUS_MAX)
+      .forEach((k) => {
+        delete v[k];
+      });
+  memoriser('vus', uid, v);
+}
+
 /* ---------- découverte (seule source d'appels au relais) ---------- */
 
 export const DIX_MINUTES = 10 * 60 * 1000;
 /**
- * Quand chercher de nouveaux titres : Nouveautés à élargir (une fois par jour au plus), ou moins de 15 titres prévus
+ * Quand chercher de nouveaux titres : Nouveautés à élargir (une fois par jour au plus), sinon une recherche ordinaire
+ * une fois par jour (18/12/2026 : avec une grosse réserve, plus rien n'était cherché), ou moins de 15 titres prévus
  * à 7 ou plus (une fois par 10 minutes au plus). Rien sous filtre, ni sans titre à montrer.
  */
 export function decouverteVoulue(
@@ -240,9 +275,10 @@ export function decouverteVoulue(
   derniere: { jour: string; ts: number } | null,
   maintenant: number,
   filtresActifs: boolean,
-): 'nouveau' | 'rare' | null {
+): 'nouveau' | 'quotidien' | 'rare' | null {
   if (filtresActifs) return null;
   if (page.elargir && derniere?.jour !== jourDe(maintenant)) return 'nouveau';
+  if (derniere?.jour !== jourDe(maintenant)) return 'quotidien';
   if (page.aSeptOuPlus < 15 && (!derniere || maintenant - derniere.ts >= DIX_MINUTES))
     return 'rare';
   return null;

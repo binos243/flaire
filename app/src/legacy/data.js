@@ -464,11 +464,24 @@
     if (n.indexOf('nouv') === 0) return 'nouveau';
     return null;
   }
-  function lovedSources() {
+  function lovedSources(max) {
     recompute();
     return state.titles.filter(function (t) {
       return t.tmdb && t.tmdb.id && t.statut === 'vu' && ((typeof t.note === 'number' && t.note >= 8) || t.etoiles === 4);
-    }).sort(function (a, b) { return (b.ajoute || b.maj || 0) - (a.ajoute || a.maj || 0); }).slice(0, 20);
+    }).sort(function (a, b) { return (b.ajoute || b.maj || 0) - (a.ajoute || a.maj || 0); }).slice(0, max || 20);
+  }
+  /* Fraîcheur (18/12/2026, retour d'Aubin : « il ne cherche pas de nouveaux titres ») : chaque jour, d'autres titres
+     adorés servent de point de départ et d'autres pages des listes TMDB sont lues ; seuls les titres bien reçus entrent. */
+  function jourNum() { return Math.floor(Date.now() / DAY); }
+  function sourcesDuJour() {
+    var tous = lovedSources(1000);
+    if (tous.length <= 16) return tous;
+    var recents = tous.slice(0, 6), reste = tous.slice(6), dep = (jourNum() * 10) % reste.length;
+    return recents.concat(reste.slice(dep, dep + 10), reste.slice(0, Math.max(0, dep + 10 - reste.length)));
+  }
+  function assezBon(c) {
+    var recent = !!c.sortie && c.sortie >= iso(Date.now() - 365 * DAY);
+    return (c.vote || 0) >= 6.6 && (c.votes || 0) >= (recent ? 30 : 300);
   }
   function srcScore(t) {
     var g = E().target(t);
@@ -489,17 +502,17 @@
     o = o || {};
     var n = o.n || 40, focus = focusKey(o.focus);
     var media = o.type === 'film' ? ['movie'] : o.type === 'serie' ? ['tv'] : ['movie', 'tv'];
-    var sources = lovedSources();
+    var sources = sourcesDuJour(), pageJour = function (k) { return 1 + (jourNum() % k); };
     var now = Date.now(), since = iso(now - 120 * DAY);
     var jobs = [];   // { kind: 'cf'|'pool', run: fn -> Promise<light[]> }
     var ctl;
     var opt = function () { return { signal: ctl.signal, decouverte: true }; };
 
     sources.forEach(function (s) {
-      jobs.push({ kind: 'cf', y: srcScore(s), run: function () { return TM().recommendations(s.tmdb.media, s.tmdb.id, opt()); } });
+      jobs.push({ kind: 'cf', y: srcScore(s), run: function () { return TM().recommendations(s.tmdb.media, s.tmdb.id, Object.assign(opt(), { page: pageJour(2) })); } });
     });
     function kwDiscover(m, key, ids) {
-      var p = { 'vote_count.gte': 1000, sort_by: 'vote_average.desc', with_keywords: ids.join('|'), without_genres: NO_GENRES[m], watch_region: 'FR' };
+      var p = { 'vote_count.gte': 1000, sort_by: 'vote_average.desc', with_keywords: ids.join('|'), without_genres: NO_GENRES[m], watch_region: 'FR', page: pageJour(3) };
       return TM().discover(m, depuis(m, p), opt());
     }
     function engineJob(key, m) {
@@ -509,7 +522,7 @@
     }
     function newJob(m) {
       return { kind: 'pool', run: function () {
-        var p = { watch_region: 'FR', with_watch_monetization_types: 'flatrate', sort_by: 'popularity.desc', 'vote_count.gte': focus === 'nouveau' ? 30 : 20, without_genres: NO_GENRES[m] };
+        var p = { watch_region: 'FR', with_watch_monetization_types: 'flatrate', sort_by: 'popularity.desc', 'vote_count.gte': 30, 'vote_average.gte': 6.6, without_genres: NO_GENRES[m], page: pageJour(2) };
         p[m === 'tv' ? 'first_air_date.gte' : 'primary_release_date.gte'] = since;
         return TM().discover(m, p, opt());
       } };
@@ -517,7 +530,7 @@
     function comedyJob(m) {
       return { kind: 'pool', run: function () {
         return TM().keywordIds(['satire', 'parody'], opt()).then(function (ids) {
-          var p = { with_genres: 35, 'vote_count.gte': 1000, sort_by: 'vote_average.desc', without_genres: NO_GENRES[m], watch_region: 'FR' };
+          var p = { with_genres: 35, 'vote_count.gte': 1000, sort_by: 'vote_average.desc', without_genres: NO_GENRES[m], watch_region: 'FR', page: pageJour(3) };
           if (ids.length) p.without_keywords = ids.join(',');
           return TM().discover(m, depuis(m, p), opt());
         });
@@ -563,7 +576,7 @@
       var keys = Object.keys(byKey).filter(function (k) {
         if (focus && !poolKeys[k]) return false;   // avec un axe : seulement les titres de ce moteur, classés par cf
         var c = byKey[k];
-        return acceptable(c) && releasedOrUnknown(c);
+        return acceptable(c) && releasedOrUnknown(c) && assezBon(c);
       });
       keys.sort(function (a, b) { return ((cfRaw[b] || 0) - (cfRaw[a] || 0)) || ((byKey[b].votes || 0) - (byKey[a].votes || 0)); });
       var max = 0;

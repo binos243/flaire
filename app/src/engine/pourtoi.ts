@@ -56,6 +56,8 @@ export interface ContextePourToi {
   consentement?: boolean;
   /* « les moins connus devant » : débranché par défaut (mesure dans docs/moteur-lot3.md) */
   moinsConnus?: boolean;
+  /* nombre de jours où chaque titre a déjà été montré en haut de page sans que la personne y touche */
+  vus?: Record<string, number> | null;
   /* « films » ou « séries » choisi à l'accueil : respecté tant qu'aucun filtre Films / Séries n'est posé à l'écran */
   format?: 'films' | 'series' | 'les deux' | null;
 }
@@ -393,6 +395,21 @@ function classer(pr: Prepa, titres: Title[], n: number, lambda: number): Carte[]
   }).map((x) => pr.carte(x.t));
 }
 
+/* Lassitude (18/12/2026, retour d'Aubin : « il recommande toujours les mêmes choses ») : un titre montré plus de
+   VUS_JOURS_LIBRES jours sans qu'on y touche recule de VUS_RECUL places par jour de plus. La note prévue ne change pas. */
+export const VUS_JOURS_LIBRES = 2;
+export const VUS_RECUL = 3;
+export function reculerVus<T extends { id: string }>(
+  liste: T[],
+  vus?: Record<string, number> | null,
+): T[] {
+  if (!vus) return liste;
+  return liste
+    .map((c, i) => ({ c, i, k: i + VUS_RECUL * Math.max(0, (vus[c.id] || 0) - VUS_JOURS_LIBRES) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.c);
+}
+
 /* Les moins connus devant : notoriété 1 remonte de MOINS_CONNUS_PLACES places, notoriété 2 de la moitié. */
 export function moinsConnusDevant<T extends { t: Title }>(liste: T[]): T[] {
   return liste
@@ -416,7 +433,7 @@ function ordre(pr: Prepa, n: number): Carte[] {
       .sort((a, b) => b.m - a.m)
       .slice(0, n);
   } else l = classer(pr, pr.carrouselPool, n, 0.6);
-  return pr.ctx.moinsConnus ? moinsConnusDevant(l) : l;
+  return reculerVus(pr.ctx.moinsConnus ? moinsConnusDevant(l) : l, pr.ctx.vus);
 }
 
 function choisirCarrousel(pr: Prepa, liste: Carte[]): Carte[] {
@@ -510,13 +527,17 @@ function choisirCarrousel(pr: Prepa, liste: Carte[]): Carte[] {
 /* ---------- rangées ---------- */
 
 function rangee(
+  pr: Prepa,
   id: IdRangee,
   textes: { titre: string; sous: string },
   items: Carte[],
   pris: Set<string>,
   trait?: string,
 ): Rangee | null {
-  const libres = items.filter((c) => !pris.has(c.id)).slice(0, RANGEE_MAX);
+  const libres = reculerVus(
+    items.filter((c) => !pris.has(c.id)),
+    pr.ctx.vus,
+  ).slice(0, RANGEE_MAX);
   if (libres.length < RANGEE_MIN) return null;
   libres.forEach((c) => {
     pris.add(c.id);
@@ -586,6 +607,7 @@ function rangeesAdn(pr: Prepa, jour: string, pris: Set<string>): Rangee[] {
     for (const k of ordreT) {
       if (out.length >= 2) break;
       const r = rangee(
+        pr,
         'adn',
         TEXTES_ADN[k] as { titre: string; sous: string },
         rangeeTrait(pr, k),
@@ -598,12 +620,14 @@ function rangeesAdn(pr: Prepa, jour: string, pris: Set<string>): Rangee[] {
   }
   const ouverts = pr.poolReco.map(pr.carte).filter((c) => !c.p.trap && c.m >= 6.5);
   const style = rangee(
+    pr,
     'dans_ton_style',
     TEXTES_RANGEES.dans_ton_style,
     ouverts.slice().sort((a, b) => b.p.knn - a.p.knn),
     pris,
   );
   const audace = rangee(
+    pr,
     'audace',
     TEXTES_RANGEES.audace,
     ouverts.slice().sort((a, b) => b.p.epi - a.p.epi),
@@ -618,6 +642,7 @@ function voirPlus(pr: Prepa, adn: Rangee[], pris: Set<string>): Rangee[] {
   const tous = pr.poolReco.map(pr.carte);
   const out: (Rangee | null)[] = [
     rangee(
+      pr,
       'choix_audacieux',
       TEXTES_RANGEES.choix_audacieux,
       tous
@@ -626,6 +651,7 @@ function voirPlus(pr: Prepa, adn: Rangee[], pris: Set<string>): Rangee[] {
       pris,
     ),
     rangee(
+      pr,
       'traite',
       TEXTES_RANGEES.traite,
       tous
@@ -642,6 +668,7 @@ function voirPlus(pr: Prepa, adn: Rangee[], pris: Set<string>): Rangee[] {
     adn.some((r) => r.trait === 'com')
       ? null
       : rangee(
+          pr,
           'comedie',
           TEXTES_RANGEES.comedie,
           tous
@@ -650,6 +677,7 @@ function voirPlus(pr: Prepa, adn: Rangee[], pris: Set<string>): Rangee[] {
           pris,
         ),
     rangee(
+      pr,
       'pieges',
       TEXTES_RANGEES.pieges,
       tous.filter((c) => c.m < E.LIKE && (c.t.notoriete || 0) >= 2).sort((a, b) => a.m - b.m),
@@ -724,6 +752,7 @@ export function pagePourToi(ctx: ContextePourToi): PagePourToi {
       return c.p.sure && !c.p.trap && c.surSesPlateformes && !pris.has(t.id);
     });
     const vs = rangee(
+      pr,
       'valeurs_sures',
       TEXTES_RANGEES.valeurs_sures,
       pr.aDeux ? surs.map(pr.carte).sort(parNote) : classer(pr, surs, RANGEE_MAX, 0.6),
@@ -737,6 +766,7 @@ export function pagePourToi(ctx: ContextePourToi): PagePourToi {
 
   const nv = nouveautes(pr, maintenant);
   const nouv = rangee(
+    pr,
     'nouveautes',
     nv.fenetre > 12 ? TEXTES_RANGEES.nouveautes_loin : TEXTES_RANGEES.nouveautes,
     nv.items,
@@ -755,7 +785,7 @@ export function pagePourToi(ctx: ContextePourToi): PagePourToi {
     sponsorise: sp,
     elargir: nv.items.filter((c) => !carrousel.some((x) => x.id === c.id)).length < NOUVEAUTES_MIN,
     fenetre: nv.fenetre,
-    aSeptOuPlus: pr.pool.filter((t) => pr.carte(t).m >= 7).length,
+    aSeptOuPlus: pr.poolReco.filter((t) => pr.carte(t).m >= 7).length,
     elargiPlateformes: pr.elargiPlateformes,
   };
 }

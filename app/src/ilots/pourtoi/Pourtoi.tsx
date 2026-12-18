@@ -42,10 +42,12 @@ import {
   memoriser,
   messageDejaVu,
   messagePasPourMoi,
+  noterVus,
   repousserTri,
   signature,
   triPropose,
   triRepousse,
+  vusDe,
 } from './logique';
 import { AbonnementDuMois, EnvieDuMoment } from './Plus';
 import { RangeeCartes } from './Rangees';
@@ -165,6 +167,7 @@ export function Pourtoi(_props: Record<string, string> = {}) {
   const contexteCourant = (o = {}) =>
     contexte(d, modele as Model, filtres, {
       exclure: [...ecartes, ...questionnaireVus()],
+      vus: vusDe(d.uid),
       ...o,
     });
 
@@ -196,6 +199,14 @@ export function Pourtoi(_props: Record<string, string> = {}) {
       );
       precedent.current = p.carrousel;
       setPage(p);
+      noterVus(
+        d.uid,
+        [
+          ...p.carrousel.map((c) => c.id),
+          ...p.rangees.flatMap((r) => r.items.slice(0, 4).map((c) => c.id)),
+        ],
+        Date.now(),
+      );
       void proposerValeursSures(d.uid, p, d.plateformes); // e-mail de la semaine : 1 fois par 24 h, si la case est cochée
     }, 0);
     return () => clearTimeout(h);

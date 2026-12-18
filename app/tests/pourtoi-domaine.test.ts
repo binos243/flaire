@@ -1,11 +1,18 @@
-/* Domaine de validité et mélange films / séries (16/12/2026, retour d'Aubin sur ses recommandations). */
+/* Domaine de validité, mélange films / séries (16/12/2026), lassitude et recherche quotidienne (18/12/2026). */
 
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { engine as E, type Title } from '../src/engine/engine';
-import { bienRecu, MELANGE_MIN, pagePourToi } from '../src/engine/pourtoi';
+import {
+  bienRecu,
+  MELANGE_MIN,
+  pagePourToi,
+  reculerVus,
+  VUS_JOURS_LIBRES,
+} from '../src/engine/pourtoi';
+import { decouverteVoulue } from '../src/ilots/pourtoi/logique';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(import.meta.url);
@@ -60,5 +67,36 @@ describe('mélange films et séries', () => {
   it('le choix Séries de l’accueil est respecté', () => {
     const c = page({ format: 'series' }).carrousel;
     expect(c.every((x) => x.t.type === 'serie')).toBe(true);
+  });
+});
+
+describe('toujours les mêmes titres', () => {
+  it('un titre montré plus de 2 jours sans réaction recule', () => {
+    const l = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id }));
+    expect(reculerVus(l, null).map((x) => x.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(reculerVus(l, { a: VUS_JOURS_LIBRES }).map((x) => x.id)[0]).toBe('a');
+    expect(
+      reculerVus(l, { a: VUS_JOURS_LIBRES + 2 })
+        .map((x) => x.id)
+        .indexOf('a'),
+    ).toBe(5);
+  });
+  it('le haut de page change quand ses titres ont été montrés plusieurs jours', () => {
+    const avant = page().carrousel.map((c) => c.id);
+    const vus = Object.fromEntries(avant.map((id) => [id, VUS_JOURS_LIBRES + 3]));
+    const apres = page({ vus }).carrousel.map((c) => c.id);
+    /* au plus les films ou séries que le mélange doit garder faute d'autres */
+    expect(apres.filter((id) => avant.includes(id)).length).toBeLessThanOrEqual(MELANGE_MIN);
+  });
+  it('une recherche de nouveaux titres par jour, même avec une grosse réserve', () => {
+    const t = Date.parse('2026-12-18T10:00:00Z');
+    const page0 = { elargir: false, aSeptOuPlus: 300 };
+    expect(decouverteVoulue(page0, null, t, false)).toBe('quotidien');
+    expect(decouverteVoulue(page0, { jour: '2026-12-17', ts: t - 864e5 }, t, false)).toBe(
+      'quotidien',
+    );
+    const ceJour = decouverteVoulue(page0, null, t, false) && { jour: '', ts: t };
+    expect(ceJour).toBeTruthy();
+    expect(decouverteVoulue(page0, null, t, true)).toBe(null);
   });
 });

@@ -209,7 +209,7 @@
   }
 
   function recommendations(media, id, opts) {
-    return get('/' + media + '/' + id + '/recommendations', { page: 1 }, opts).then(function (r) { return lightList(r, media); });
+    return get('/' + media + '/' + id + '/recommendations', { page: (opts && opts.page) || 1 }, opts).then(function (r) { return lightList(r, media); });
   }
   function discover(media, params, opts) {
     return get('/discover/' + media, params, opts).then(function (r) { return lightList(r, media); });
