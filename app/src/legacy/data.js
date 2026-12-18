@@ -163,13 +163,13 @@
   function saveTitle(t) {
     if (!t || !t.id) return Promise.reject(err('invalid', 'titre sans id'));
     exporterModeleBientot();
-    return writeDoc(t.id, Object.assign({}, t, { maj: Date.now() }));
+    return writeDoc(t.id, Object.assign({}, t, { maj: Date.now() })).then(function (d) { apresNote(d); return d; });
   }
   function patchTitle(id, patch) {
     exporterModeleBientot();
     var cur = currentById(id);
     if (!cur) return Promise.reject(err('not_found', 'titre inconnu : ' + id));
-    return writeDoc(id, Object.assign({}, cur, patch, { id: id, maj: Date.now() }));
+    return writeDoc(id, Object.assign({}, cur, patch, { id: id, maj: Date.now() })).then(function (d) { apresNote(d); return d; });
   }
   function removeTitle(id) {
     if (isSeed(state.profil) && (F.SEED || []).some(function (s) { return s.id === id; })) {
@@ -823,6 +823,31 @@
       }).then(null, function () { return null; }).then(function () { return pause(800); }).then(worker);
     }
     return Promise.all([worker(), worker()]).then(function () { return ajoutes; });
+  }
+  /* Juste après une note (18/12, retour d'Aubin : « ça ne se met pas à jour quand je note ») : la liste TMDB du titre
+     noté est récupérée tout de suite (2 appels), puis, s'il est adoré, les titres qu'il cite entrent dans la réserve.
+     L'écran se recalcule une fois, à la fin. */
+  var apresNoteFaits = {};
+  function apresNote(doc) {
+    var e = E();
+    if (!e || !doc || !doc.tmdb || !doc.tmdb.id || !e.isRated(doc) || Array.isArray(doc.voisins) || apresNoteFaits[doc.id]) return;
+    apresNoteFaits[doc.id] = 1;
+    var cles = [];
+    function page(n) {
+      return TM().recommendations(doc.tmdb.media, doc.tmdb.id, { page: n, decouverte: true }).then(function (l) {
+        (l || []).forEach(function (c) { var k = c.tmdb.media + ':' + c.tmdb.id; if (cles.indexOf(k) < 0) cles.push(k); });
+      });
+    }
+    page(1).then(function () { return page(2); }).then(function () {
+      var cur = currentById(doc.id);
+      if (!cur || state.compte.etat !== 'connecte') return null;
+      var d2 = shrink(Object.assign({}, cur, { voisins: cles.slice(0, 40), voisinsMaj: Date.now(), maj: Date.now() }));
+      dbDocs[doc.id] = d2;
+      return track(doc.id, CL().ecrire(d2));
+    }).then(function () {
+      var cur = currentById(doc.id), g = cur && E().target(cur);
+      return g && g.y >= 8 && !voisinsEnCours && !state.busy ? ajouterDepuisVoisins(5) : 0;
+    }).then(function () { recompute(); emit(); saveCache(); }, function () { delete apresNoteFaits[doc.id]; });
   }
   function remplirVoisins(o) {
     o = o || {};
