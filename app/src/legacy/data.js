@@ -768,6 +768,7 @@
      écrits dans t.voisins (clés « media:id », dans l'ordre TMDB). 4 appels en parallèle, jamais pendant une découverte
      (les appels comptent dans le plafond de la découverte). Une erreur sur un titre est ignorée. */
   var voisinsEnCours = false;
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function aVoisinsFrais(t, maintenant) { return Array.isArray(t.voisins) && !!t.voisinsMaj && maintenant - t.voisinsMaj < 60 * DAY; }   // liste vide = TMDB n'a rien proposé, pas de nouvel essai avant 60 jours
   function bienVu(t) { return (t.vote || 0) >= 6.6 && (t.votes || 0) >= 300 ? 1 : 0; }   // les candidats qui peuvent s'afficher d'abord
   function voisinsAFaire() {
@@ -776,7 +777,7 @@
     var sansVoisins = function (t) { return !aVoisinsFrais(t, now); };
     var yDe = function (t) { var g = e.target(t); return g ? g.y : 0; };
     return {
-      notes: notes.filter(sansVoisins).sort(function (a, b) { return yDe(b) - yDe(a); }).slice(0, 40).map(function (t) { return { t: t, pages: 2 }; }),
+      notes: notes.filter(sansVoisins).sort(function (a, b) { return yDe(b) - yDe(a); }).slice(0, 90).map(function (t) { return { t: t, pages: 2 }; }),
       candidats: tous.filter(function (t) { return t.statut === 'candidat' && !Array.isArray(t.voisins); }).sort(function (a, b) { return bienVu(b) - bienVu(a) || (b.votes || 0) - (a.votes || 0); }).slice(0, 15).map(function (t) { return { t: t, pages: 1 }; }),
       pctNotes: notes.length ? notes.filter(function (t) { return aVoisinsFrais(t, now); }).length / notes.length : 1
     };
@@ -800,7 +801,12 @@
         });
       }
       return page(1).then(function () { return job.pages > 1 ? page(2) : null; }).then(function () {
-        return patchTitle(t.id, { voisins: cles.slice(0, 40), voisinsMaj: Date.now() }).then(function () { ecrits++; });
+        /* écriture sans rafraîchir l'écran : la page ne bouge qu'une fois, à la fin */
+        var cur = currentById(t.id);
+        if (!cur || state.compte.etat !== 'connecte') return null;
+        var doc = shrink(Object.assign({}, cur, { voisins: cles.slice(0, 40), voisinsMaj: Date.now(), id: t.id, maj: Date.now() }));
+        dbDocs[t.id] = doc;
+        return track(t.id, CL().ecrire(doc)).then(function () { ecrits++; });
       });
     }
     function worker() {
@@ -808,12 +814,12 @@
       var job = file[i++];
       return Promise.resolve().then(function () { return un(job); }).then(null, function (e) {
         if (e && e.code === 'non_connecte') fatal = fatal || e;
-      }).then(worker);
+      }).then(function () { return i < file.length ? pause(1500) : null; }).then(worker);
     }
-    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+    /* 2 en parallèle, une pause entre deux titres : environ 2 appels par seconde, sous la limite du relais */
+    return Promise.all([worker(), worker()]).then(function () {
       voisinsEnCours = false;
-      /* patchTitle déclenche déjà emit() puis le recalcul du modèle (onChange) ; un seul emit à la fin, après le dernier titre. */
-      if (ecrits) emit();
+      if (ecrits) { recompute(); emit(); saveCache(); exporterModeleBientot(); }
       return ecrits;
     }, function () { voisinsEnCours = false; return 0; });
   }

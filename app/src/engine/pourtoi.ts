@@ -778,10 +778,15 @@ export function pagePourToi(ctx: ContextePourToi): PagePourToi {
     if (rangees.length < RANGEES_MAX) rangees.push(r);
   });
 
+  /* Partout, de la meilleure note prévue à la moins bonne : le choix des titres reste le même, seul l'ordre d'affichage suit la note. */
+  carrousel.sort(parNote);
+  for (const r of rangees) r.items.sort(parNote);
+  const plus = voirPlus(pr, adn, pris);
+  for (const r of plus) r.items.sort(parNote);
   return {
     carrousel,
     rangees,
-    voirPlus: voirPlus(pr, adn, pris),
+    voirPlus: plus,
     sponsorise: sp,
     elargir: nv.items.filter((c) => !carrousel.some((x) => x.id === c.id)).length < NOUVEAUTES_MIN,
     fenetre: nv.fenetre,
@@ -795,7 +800,10 @@ export function prochains(ctx: ContextePourToi, n = PROCHAINS): Carte[] {
   const pr = preparer(ctx);
   const liste = ordre(pr, CARROUSEL + n + 10);
   const car = new Set(choisirCarrousel(pr, liste).map((c) => c.id));
-  return liste.filter((c) => !car.has(c.id)).slice(0, n);
+  return liste
+    .filter((c) => !car.has(c.id))
+    .slice(0, n)
+    .sort(parNote);
 }
 
 /* Après Déjà vu ou Pas pour moi : le suivant prend la même place. Garde la règle des 3 sur 5 sur ses plateformes. */
@@ -816,5 +824,5 @@ export function remplacer(ctx: ContextePourToi, carrousel: Carte[], id: string):
   const out = carrousel.slice();
   if (c) out.splice(i, 1, c);
   else out.splice(i, 1);
-  return out;
+  return out.sort(parNote);
 }

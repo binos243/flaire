@@ -244,19 +244,31 @@ describe('filtres', () => {
   });
 });
 
+describe("ordre d'affichage", () => {
+  it('carrousel et rangées vont de la meilleure note prévue à la moins bonne', () => {
+    const p = pagePourToi(ctx({ plateformes: ['Netflix'] }));
+    for (const l of [
+      p.carrousel,
+      ...p.rangees.map((r) => r.items),
+      ...p.voirPlus.map((r) => r.items),
+    ])
+      for (let i = 1; i < l.length; i++) expect(l[i - 1]!.m).toBeGreaterThanOrEqual(l[i]!.m);
+  });
+});
+
 describe('remplacer et prochains', () => {
   const c0 = ctx({ plateformes: ['Netflix'] });
   const page = pagePourToi(c0);
 
-  it('le suivant prend la même place, sans doublon', () => {
+  it('le suivant remplace le titre écarté, sans doublon, et tout reste rangé par note', () => {
     const vise = page.carrousel[1]!.id;
     const titres = TITRES.map((t) => (t.id === vise ? { ...t, statut: 'pas_pour_moi' } : t));
     const apres = remplacer({ ...c0, titres }, page.carrousel, vise);
     expect(apres).toHaveLength(5);
     expect(apres.map((c) => c.id)).not.toContain(vise);
-    [0, 2, 3, 4].forEach((i) => {
-      expect(apres[i]!.id).toBe(page.carrousel[i]!.id);
-    });
+    for (const i of [0, 2, 3, 4]) expect(apres.map((c) => c.id)).toContain(page.carrousel[i]!.id);
+    for (let i = 1; i < apres.length; i++)
+      expect(apres[i - 1]!.m).toBeGreaterThanOrEqual(apres[i]!.m);
     expect(new Set(apres.map((c) => c.id)).size).toBe(5);
     expect(apres.filter((c) => c.surSesPlateformes).length).toBeGreaterThanOrEqual(
       Math.min(3, page.carrousel.filter((c) => c.surSesPlateformes).length),
