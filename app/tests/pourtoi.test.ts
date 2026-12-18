@@ -7,15 +7,19 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { engine as E, type Model, type Title } from '../src/engine/engine';
 import {
+  ANNEE_CARROUSEL,
   type CampagneSponsorisee,
   type ContextePourToi,
   estEtabli,
+  estNoel,
   filtrer,
+  genresHorsGout,
   moinsConnusDevant,
   moinsDeDeuxHeures,
   type PagePourToi,
   pagePourToi,
   paireDuJour,
+  prefereRecent,
   prochains,
   remplacer,
   SPONSORISE_MIN,
@@ -119,10 +123,18 @@ describe('pagePourToi : forme de la page', () => {
 describe('carrousel : au moins 3 titres sur 5 sur ses plateformes', () => {
   it('pour chaque plateforme qui a au moins 3 titres prévus à 7 ou plus', () => {
     let testees = 0;
+    // mêmes filtres de goût que la page : genres jamais aimés, Noël, et le contemporain si les notes le préfèrent
+    const hg = genresHorsGout(TITRES);
+    const recentSeul = prefereRecent(TITRES);
+    const aSonGout = (t: (typeof CATALOGUE)[number]) =>
+      !estNoel(t) &&
+      !(t.genreIds || []).some((g) => hg.has(g)) &&
+      (!recentSeul || (+(t.annee ?? 0) || 0) >= ANNEE_CARROUSEL);
     plateformesConnues.forEach((pl) => {
       const n = CATALOGUE.filter(
         (t) =>
           (t.plateformes || []).includes(pl) &&
+          aSonGout(t) &&
           estEtabli(t, Date.now()) &&
           E.predict(MODEL, t).m >= 7,
       ).length;

@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { engine as E, type Title } from '../src/engine/engine';
 import {
+  avecPreuve,
   bienRecu,
+  type Carte,
+  genresHorsGout,
   MELANGE_MIN,
   pagePourToi,
   reculerVus,
@@ -86,7 +89,7 @@ describe('toujours les mêmes titres', () => {
     const vus = Object.fromEntries(avant.map((id) => [id, VUS_JOURS_LIBRES + 3]));
     const apres = page({ vus }).carrousel.map((c) => c.id);
     /* au plus les films ou séries que le mélange doit garder faute d'autres */
-    expect(apres.filter((id) => avant.includes(id)).length).toBeLessThanOrEqual(MELANGE_MIN);
+    expect(apres.filter((id) => avant.includes(id)).length).toBeLessThanOrEqual(1); // un seul peut rester faute de remplaçant dans ce petit jeu de titres
   });
   it('une recherche de nouveaux titres par jour, même avec une grosse réserve', () => {
     const t = Date.parse('2026-12-18T10:00:00Z');
@@ -98,5 +101,38 @@ describe('toujours les mêmes titres', () => {
     const ceJour = decouverteVoulue(page0, null, t, false) && { jour: '', ts: t };
     expect(ceJour).toBeTruthy();
     expect(decouverteVoulue(page0, null, t, true)).toBe(null);
+  });
+});
+
+describe('goûts lus dans les notes (18/12)', () => {
+  const note = (id: string, g: number[], etoiles: number, annee = 2020) =>
+    ({
+      id,
+      titre: id,
+      type: 'serie',
+      statut: 'vu',
+      etoiles,
+      genreIds: g,
+      annee,
+    }) as unknown as Title;
+  it('un genre noté souvent et presque jamais adoré est écarté, un genre adoré reste', () => {
+    const ts = [
+      ...Array.from({ length: 10 }, (_, i) => note(`a${i}`, [9648], 4)),
+      ...Array.from({ length: 5 }, (_, i) => note(`b${i}`, [28], 2)),
+      note('c', [28], 4),
+    ];
+    const hg = genresHorsGout(ts);
+    expect(hg.has(28)).toBe(true);
+    expect(hg.has(9648)).toBe(false);
+    expect(hg.has(16)).toBe(true); // animation jamais adorée
+  });
+  it('sous 15 notes, rien n est écarté', () => {
+    expect(genresHorsGout([note('x', [28], 1)]).size).toBe(0);
+  });
+  it('avecPreuve garde les titres cités, sauf s il en manque', () => {
+    const c = (id: string, den: number) =>
+      ({ id, p: { voisins: { den, y: 8, aimes: [] } } }) as unknown as Carte;
+    expect(avecPreuve([c('a', 2), c('b', 0), c('c', 1)], 2).map((x) => x.id)).toEqual(['a', 'c']);
+    expect(avecPreuve([c('a', 2), c('b', 0)], 2).map((x) => x.id)).toEqual(['a', 'b']);
   });
 });

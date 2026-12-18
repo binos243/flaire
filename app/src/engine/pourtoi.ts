@@ -121,7 +121,63 @@ export interface PagePourToi {
 
 export const CARROUSEL = 5;
 /** Sans choix Films ou Séries : au moins 2 films et 2 séries dans le carrousel. */
-export const MELANGE_MIN = 2;
+export const MELANGE_MIN = 0; // 18/12 : plus de quota de films, ses séries sont bien mieux notées ; seul le classement décide
+/* Genres que la personne ne regarde pas : retirés de « Pour toi » (pas de la recherche). Calculé sur ses notes. */
+export const GENRES_RARES = [
+  16, 10762, 10751, 10749, 27, 37, 10752, 36, 99, 10402, 10764, 10766, 10767, 10763, 10770,
+];
+export const NOTES_MIN_GOUT = 15;
+export const ANNEE_CARROUSEL = 2012;
+export const PREUVE_MIN = 1;
+/* Le haut de page et « Dans ton style » ne montrent que des titres cités par des titres que tu as notés
+   (« Parce que tu as aimé… »), quand il y en a assez ; sinon on garde tout. */
+export function avecPreuve(l: Carte[], besoin: number, min = PREUVE_MIN): Carte[] {
+  if (!l.some((c) => c.p.voisins)) return l;
+  const f = l.filter((c) => (c.p.voisins?.den ?? 0) >= min);
+  return f.length >= besoin ? f : l;
+}
+const recent = (t: Title) => (+(t.annee ?? 0) || 0) >= ANNEE_CARROUSEL;
+/* Préférence pour le contemporain, lue dans les notes : les titres récents sont nettement plus souvent adorés. */
+export function prefereRecent(titres: Title[]): boolean {
+  let nr = 0,
+    ar = 0,
+    na = 0,
+    aa = 0;
+  for (const t of titres) {
+    if (!E.isRated(t)) continue;
+    const aime = (E.target(t) as { y: number }).y >= 8;
+    if (recent(t)) {
+      nr++;
+      if (aime) ar++;
+    } else {
+      na++;
+      if (aime) aa++;
+    }
+  }
+  return nr >= 10 && na >= 5 && ar / nr - aa / na >= 0.1;
+}
+export function genresHorsGout(titres: Title[]): Set<number> {
+  const n = new Map<number, number>(),
+    aime = new Map<number, number>();
+  let notes = 0;
+  for (const t of titres) {
+    if (!E.isRated(t)) continue;
+    notes++;
+    const y = (E.target(t) as { y: number }).y;
+    for (const g of new Set(t.genreIds || [])) {
+      n.set(g, (n.get(g) || 0) + 1);
+      if (y >= 8) aime.set(g, (aime.get(g) || 0) + 1);
+    }
+  }
+  const hors = new Set<number>();
+  if (notes < NOTES_MIN_GOUT) return hors;
+  for (const [g, k] of n) if (k >= 3 && ((aime.get(g) || 0) + 1) / (k + 2) <= 0.25) hors.add(g);
+  for (const g of GENRES_RARES) if ((aime.get(g) || 0) < 2) hors.add(g);
+  return hors;
+}
+export function estNoel(t: Title): boolean {
+  return (t.kw || []).concat(t.tags || []).some((k) => /christmas|no[eë]l/i.test(String(k)));
+}
 export const RANGEES_MAX = 4;
 export const RANGEE_MIN = 4;
 export const RANGEE_MAX = 15;
@@ -305,9 +361,14 @@ interface Prepa {
 
 function preparer(ctx: ContextePourToi): Prepa {
   const exclus = new Set(ctx.exclure || []);
-  const base = ctx.titres.filter(
+  const ouvertsTous = ctx.titres.filter(
     (t) => estOuvert(t) && !exclus.has(t.id) && E.epoqueOk(t, ctx.minYear),
   );
+  const horsGout = genresHorsGout(ctx.titres);
+  const aSonGout = ouvertsTous.filter(
+    (t) => !estNoel(t) && !(t.genreIds || []).some((g) => horsGout.has(g)),
+  );
+  const base = aSonGout.length >= CARROUSEL + 5 ? aSonGout : ouvertsTous;
   const fmt = ctx.filtres?.type
     ? null
     : ctx.format === 'films' || ctx.format === 'series'
@@ -321,7 +382,9 @@ function preparer(ctx: ContextePourToi): Prepa {
     ctx.plateformes,
   );
   const maintenant = ctx.maintenant ?? Date.now();
-  const recu = pool.filter((t) => bienRecu(t));
+  /* contemporain d'abord (retour d'Aubin) : les titres d'avant 2012 ne restent que si le reste est trop mince */
+  const recentsPool = prefereRecent(ctx.titres) ? pool.filter(recent) : pool;
+  const recu = (recentsPool.length >= RECO_MIN * 2 ? recentsPool : pool).filter((t) => bienRecu(t));
   const poolReco = recu.length >= RECO_MIN ? recu : pool;
   const recuNv = pool.filter((t) => bienRecu(t, true));
   const poolNouveautes = recuNv.length >= RECO_MIN ? recuNv : pool;
@@ -432,7 +495,7 @@ function ordre(pr: Prepa, n: number): Carte[] {
       .filter((c) => !c.p.trap || c.m >= 7.5)
       .sort((a, b) => b.m - a.m)
       .slice(0, n);
-  } else l = classer(pr, pr.carrouselPool, n, 0.6);
+  } else l = avecPreuve(classer(pr, pr.carrouselPool, n * 3, 0.6), CARROUSEL + 3).slice(0, n);
   return reculerVus(pr.ctx.moinsConnus ? moinsConnusDevant(l) : l, pr.ctx.vus);
 }
 
@@ -561,6 +624,7 @@ function nouveautes(pr: Prepa, maintenant: number): { items: Carte[]; fenetre: n
       .map((x) => pr.carte(x.t))
       .filter((c) => !c.p.trap)
       .sort(parNote);
+    items = avecPreuve(items, 3, 0.5);
     if (items.length >= NOUVEAUTES_MIN) break;
   }
   return { items, fenetre };
@@ -623,7 +687,7 @@ function rangeesAdn(pr: Prepa, jour: string, pris: Set<string>): Rangee[] {
     pr,
     'dans_ton_style',
     TEXTES_RANGEES.dans_ton_style,
-    ouverts.slice().sort((a, b) => b.p.knn - a.p.knn),
+    avecPreuve(ouverts, RANGEE_MAX).sort((a, b) => b.p.knn - a.p.knn),
     pris,
   );
   const audace = rangee(
@@ -634,7 +698,7 @@ function rangeesAdn(pr: Prepa, jour: string, pris: Set<string>): Rangee[] {
     pris,
   );
   if (style) out.push(style);
-  if (audace) out.push(audace);
+  void audace; // 18/12 : « Un peu d'audace » (les titres les plus incertains) n'est plus sur la page principale
   return out;
 }
 

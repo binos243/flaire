@@ -778,6 +778,7 @@
     var yDe = function (t) { var g = e.target(t); return g ? g.y : 0; };
     return {
       notes: notes.filter(sansVoisins).sort(function (a, b) { return yDe(b) - yDe(a); }).slice(0, 90).map(function (t) { return { t: t, pages: 2 }; }),
+      ecartes: tous.filter(function (t) { return (t.statut === 'refuse' || t.statut === 'pas_pour_moi') && !Array.isArray(t.voisins); }).slice(0, 20).map(function (t) { return { t: t, pages: 1 }; }),
       candidats: tous.filter(function (t) { return t.statut === 'candidat' && !Array.isArray(t.voisins); }).sort(function (a, b) { return bienVu(b) - bienVu(a) || (b.votes || 0) - (a.votes || 0); }).slice(0, 15).map(function (t) { return { t: t, pages: 1 }; }),
       pctNotes: notes.length ? notes.filter(function (t) { return aVoisinsFrais(t, now); }).length / notes.length : 1
     };
@@ -785,14 +786,14 @@
   function voisinsUtiles() {
     if (voisinsEnCours || state.busy || state.compte.etat !== 'connecte' || !E()) return false;
     var a = voisinsAFaire();
-    return a.notes.length > 0 && a.pctNotes < 0.9 || a.candidats.length > 0;
+    return a.notes.length > 0 && a.pctNotes < 0.9 || a.ecartes.length > 0 || a.candidats.length > 0;
   }
   function remplirVoisins(o) {
     o = o || {};
     var occupe = o.occupe || function () { return false; };
     if (!voisinsUtiles() || occupe()) return Promise.resolve(0);
     voisinsEnCours = true;
-    var a = voisinsAFaire(), file = a.notes.concat(a.candidats), i = 0, ecrits = 0, fatal = null;
+    var a = voisinsAFaire(), file = a.notes.concat(a.ecartes, a.candidats), i = 0, ecrits = 0, fatal = null;
     function un(job) {
       var t = job.t, media = t.tmdb.media, id = t.tmdb.id, cles = [];
       function page(n) {

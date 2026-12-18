@@ -686,6 +686,10 @@ const VOISINS_MIN = 10;
 const VOISINS_PART = 0.6;
 function voisinsOf(titles?: Title[] | null): VoisinsModel | null {
   const rated = (titles || []).filter(isRated);
+  /* « Pas pour moi » et refus comptent aussi (18/12) : ce qu'on écarte fait baisser ses voisins. */
+  const ecartes = (titles || []).filter(
+    (t) => !isRated(t) && (t.statut === 'refuse' || t.statut === 'pas_pour_moi'),
+  );
   const idx: VoisinsModel['idx'] = {},
     y: VoisinsModel['y'] = {},
     titre: VoisinsModel['titre'] = {};
@@ -696,6 +700,17 @@ function voisinsOf(titles?: Title[] | null): VoisinsModel | null {
     titre[kr] = r.titre;
     if (!r.voisins || !r.voisins.length) return;
     avec++;
+    r.voisins.forEach((h, i) => {
+      const s = 1 / (1 + i / 10);
+      if (!idx[h]) idx[h] = {};
+      idx[h][kr] = Math.max(idx[h][kr] || 0, s);
+    });
+  });
+  ecartes.forEach((r) => {
+    if (!r.voisins || !r.voisins.length) return;
+    const kr = cleOf(r) as string;
+    y[kr] = 4; // comme un titre « bof »
+    titre[kr] = r.titre;
     r.voisins.forEach((h, i) => {
       const s = 1 / (1 + i / 10);
       if (!idx[h]) idx[h] = {};
@@ -923,11 +938,13 @@ function predict(model: Model, t: Title): Prediction {
       d: crowd - model.mean,
     };
   }
+  let penalite = 0; // retraits « hors de ton domaine », gardés entiers après le mélange avec les voisins
   const gid = t.genreIds || [],
     hors: string[] = [];
   if (gid.indexOf(16) >= 0 || gid.indexOf(10762) >= 0) {
     hors.push("Animation : tu n'en as noté aucune");
     m -= 0.8;
+    penalite += 0.8;
   }
   if (typeof t.vote === 'number' && t.vote > 0 && t.vote < 6.2) {
     hors.push(
@@ -936,6 +953,7 @@ function predict(model: Model, t: Title): Prediction {
         ' auprès du public)',
     );
     m -= (6.2 - t.vote) * 1.5;
+    penalite += (6.2 - t.vote) * 1.5;
   }
   if (typeof t.votes === 'number' && t.votes < 150) hors.push('Peu connu : prévision moins sûre');
   if (inf) hors.push('Prévision faite avec peu d’informations');
@@ -966,7 +984,10 @@ function predict(model: Model, t: Title): Prediction {
       if (c > 0 && V.y[r]! >= 8) part.push({ r: r, c: c });
     });
     const vy = model.mean + num / (den + LAMBDA_VOISINS);
-    m = (1 - POIDS_VOISINS) * m + POIDS_VOISINS * vy;
+    /* Mélange mesuré (toujours 70 %) : un titre que personne parmi tes titres notés ne cite est ramené vers ta
+       moyenne. Les retraits hors domaine (animation, mal reçu) restent entiers, ils ne sont pas dilués. */
+    const w = POIDS_VOISINS;
+    m = (1 - w) * m + w * vy - w * penalite;
     part.sort((p, q) => q.c - p.c);
     voisins = {
       den: den,
