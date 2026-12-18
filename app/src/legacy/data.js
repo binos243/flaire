@@ -55,6 +55,11 @@
 
   /* ---------- fusion ---------- */
   function isSeed(profil) { return !!(profil && profil.reglages && profil.reglages.seed === true); }
+  /* Un titre classé seulement par mots-clés prend l'ADN étiqueté par Claude (adn.js) quand il existe ; rien n'est écrit. */
+  function avecAdn(t) {
+    var a = t && t.tInf && t.tmdb && F.ADN && F.ADN[t.tmdb.media + ':' + t.tmdb.id];
+    return a && a.t ? Object.assign({}, t, { t: Object.assign({}, a.t), tInf: false, tCat: true, enfant: a.enfant ? 1 : 0 }) : t;
+  }
   function mergeDocs(seedOn, docs) {
     var out = {};
     if (seedOn) (F.SEED || []).forEach(function (s) { out[s.id] = Object.assign({}, s); });
@@ -63,7 +68,7 @@
   }
   var allMerged = [];
   function recompute() {
-    allMerged = mergeDocs(isSeed(state.profil), dbDocs);
+    allMerged = mergeDocs(isSeed(state.profil), dbDocs).map(avecAdn);
     state.titles = allMerged.filter(function (t) { return t.statut !== 'retire'; });
     var r = Object.assign({}, state.profil && state.profil.reglages || {});
     state.settings = Object.assign({}, DEFAULTS, r);
@@ -788,6 +793,37 @@
     var a = voisinsAFaire();
     return a.notes.length > 0 && a.pctNotes < 0.9 || a.ecartes.length > 0 || a.candidats.length > 0;
   }
+  /* Réserve nourrie par les voisins (18/12) : les titres les plus cités par les titres notés (adorés en plus,
+     ratés en moins), absents de la liste, deviennent candidats. Écriture sans rafraîchir l'écran à chaque titre. */
+  function ajouterDepuisVoisins(n) {
+    var e = E(); if (!e) return Promise.resolve(0);
+    var connus = {}, notes = [];
+    state.titles.forEach(function (t) {
+      if (t && t.tmdb) connus[t.tmdb.media + ':' + t.tmdb.id] = 1;
+      if (t && e.isRated(t) && Array.isArray(t.voisins) && t.voisins.length) notes.push(t);
+    });
+    if (notes.length < 10) return Promise.resolve(0);
+    var ys = notes.map(function (t) { return e.target(t).y; });
+    var moy = ys.reduce(function (a, b) { return a + b; }, 0) / ys.length, sc = {};
+    notes.forEach(function (r, j) {
+      var d = ys[j] - moy;
+      r.voisins.forEach(function (h, i) { if (!connus[h]) sc[h] = (sc[h] || 0) + d / (1 + i / 10); });
+    });
+    var top = Object.keys(sc).filter(function (h) { return sc[h] > 0.5; }).sort(function (a, b) { return sc[b] - sc[a]; }).slice(0, n);
+    var ajoutes = 0, i = 0;
+    function worker() {
+      if (i >= top.length || state.busy || state.compte.etat !== 'connecte') return Promise.resolve();
+      var k = top[i++].split(':');
+      return TM().details(k[0], +k[1], { decouverte: true }).then(function (full) {
+        if (!full || !acceptable(full) || !releasedOrUnknown(full) || !(full.vote >= 6.6 && full.votes >= 100)) return null;
+        full.statut = 'candidat'; full.source = 'voisins'; full.aNoter = true;
+        full.note = null; full.etoiles = null; full.raisons = []; full.ajoute = full.maj = Date.now();
+        dbDocs[full.id] = shrink(full);
+        return track(full.id, CL().ecrire(dbDocs[full.id])).then(function () { ajoutes++; });
+      }).then(null, function () { return null; }).then(function () { return pause(800); }).then(worker);
+    }
+    return Promise.all([worker(), worker()]).then(function () { return ajoutes; });
+  }
   function remplirVoisins(o) {
     o = o || {};
     var occupe = o.occupe || function () { return false; };
@@ -819,8 +855,10 @@
     }
     /* 2 en parallèle, une pause entre deux titres : environ 2 appels par seconde, sous la limite du relais */
     return Promise.all([worker(), worker()]).then(function () {
+      return state.busy || occupe() ? 0 : ajouterDepuisVoisins(15);
+    }).then(function (ajoutes) {
       voisinsEnCours = false;
-      if (ecrits) { recompute(); emit(); saveCache(); exporterModeleBientot(); }
+      if (ecrits || ajoutes) { recompute(); emit(); saveCache(); exporterModeleBientot(); }
       return ecrits;
     }, function () { voisinsEnCours = false; return 0; });
   }

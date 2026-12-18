@@ -7,6 +7,7 @@ import './legacy/library.js';
 import './engine-entry';
 import './legacy/traits.js';
 import './legacy/catalog.js';
+import './legacy/adn.js';
 import './legacy/tmdb.js';
 import './legacy/cloud.js';
 import './legacy/mesure.js';

@@ -176,6 +176,7 @@ export function genresHorsGout(titres: Title[]): Set<number> {
   return hors;
 }
 export function estNoel(t: Title): boolean {
+  if ((t as { enfant?: number }).enfant === 1) return true; // pensé d'abord pour les enfants ou la famille (adn.js)
   return (t.kw || []).concat(t.tags || []).some((k) => /christmas|no[eë]l/i.test(String(k)));
 }
 export const RANGEES_MAX = 4;
@@ -366,7 +367,13 @@ function preparer(ctx: ContextePourToi): Prepa {
   );
   const horsGout = genresHorsGout(ctx.titres);
   const aSonGout = ouvertsTous.filter(
-    (t) => !estNoel(t) && !(t.genreIds || []).some((g) => horsGout.has(g)),
+    (t) =>
+      !estNoel(t) &&
+      !(t.genreIds || []).some((g) => horsGout.has(g)) &&
+      // les séries n'ont pas de genre « romance » chez TMDB : l'ADN le dit à leur place
+      !(
+        horsGout.has(10749) && (+((t.t as Record<string, number> | undefined)?.rom ?? 0) || 0) >= 3
+      ),
   );
   const base = aSonGout.length >= CARROUSEL + 5 ? aSonGout : ouvertsTous;
   const fmt = ctx.filtres?.type

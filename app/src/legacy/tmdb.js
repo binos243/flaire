@@ -197,7 +197,9 @@
       };
       T.t = F.traits.infer({ type: T.type, genreIds: genreIds, kw: kw, statut_prod: statut, saisons: T.saisons, episodes: T.episodes, duree: duree });
       var cat = F.CATALOG && F.CATALOG[media + ':' + d.id];
+      var adn = F.ADN && F.ADN[media + ':' + d.id];
       if (cat && cat.t) { T.t = Object.assign({}, cat.t); T.tCat = true; } // ADN étiqueté par Claude (catalogue)
+      else if (adn && adn.t) { T.t = Object.assign({}, adn.t); T.tCat = true; if (adn.enfant) T.enfant = 1; } // ADN étiqueté par Claude (adn.js)
       else T.tInf = true; // ADN déduit des mots-clés : le moteur élargit son incertitude (voir engine.predict)
       if (T.resume) return T;
       // Pas de résumé en français : on prend le résumé anglais plutôt que rien.
